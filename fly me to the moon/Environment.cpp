@@ -184,7 +184,9 @@ void UpdateEnvironment(LevelEnvironment& env, float dt)
                 p.direction = 1;
             }
 
+            Vector2f oldPos = p.position;
             p.position = p.startPos + diff * p.progress;
+            p.lastDelta = p.position - oldPos;
         }
     }
 

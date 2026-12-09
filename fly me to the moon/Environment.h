@@ -22,7 +22,6 @@ struct EnvironmentTextures
     Texture snowGround;
     bool loaded = false;
 };
-
 // 2. A static block (hitbox + visual info)
 struct SolidBlock
 {
@@ -45,6 +44,7 @@ struct MovingPlatform
     float speed = 100.0f;
     float progress = 0.0f;   // 0.0 = at startPos, 1.0 = at endPos
     int direction = 1;       // 1 = going to endPos, -1 = returning to startPos
+    Vector2f lastDelta = { 0.0f, 0.0f };
 
     FloatRect getBounds() const { return FloatRect(position, size); }
 };
@@ -104,7 +104,6 @@ struct LevelEnvironment
 
     Vector2f spawnPoint = { 100.0f, 450.0f };
     FloatRect exitZone = FloatRect({ 3400.0f, 300.0f }, { 60.0f, 110.0f });
-
     vector<SolidBlock> solidBlocks;
     vector<MovingPlatform> movingPlatforms;
     vector<Hazard> hazards;
