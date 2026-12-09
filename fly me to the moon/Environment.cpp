@@ -224,7 +224,7 @@ void UpdateEnvironment(LevelEnvironment& env, float dt)
     }
 }
 
-static void DrawBox(RenderWindow& window, Vector2f pos, Vector2f size, Color fill)
+static void DrawBox(RenderTarget& window, Vector2f pos, Vector2f size, Color fill)
 {
     RectangleShape rect(size);
     rect.setPosition(pos);
@@ -259,7 +259,7 @@ bool LoadEnvironmentTextures(EnvironmentTextures& textures)
     return true;
 }
 
-void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnvironment& env,
+void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnvironment& env,
                      const EnvironmentTextures& textures, bool showHitboxes)
 {
     // --------------------------------------------------------
@@ -268,19 +268,20 @@ void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnviro
     if (textures.loaded)
     {
         window.setView(window.getDefaultView());
+        Vector2f screen = window.getDefaultView().getSize();   // 800x600 in the old main(); any size works
 
-        // 1. Sky + cloud (fills 800x600 window)
+        // 1. Sky + cloud (fills the whole window)
         Sprite skySprite(textures.sky);
         Vector2u skySize = textures.sky.getSize();
-        skySprite.setScale({ 800.0f / (float)skySize.x, 600.0f / (float)skySize.y });
+        skySprite.setScale({ screen.x / (float)skySize.x, screen.y / (float)skySize.y });
         window.draw(skySprite);
 
         // 2. Mountains (scrolls slower than camera using fmod)
         Sprite mtnSprite(textures.mountains);
         Vector2u mtnSize = textures.mountains.getSize();
-        float scrollX = fmod((camera.getCenter().x - 400.0f) * 0.35f, (float)mtnSize.x);
+        float scrollX = fmod((camera.getCenter().x - camera.getSize().x / 2.0f) * 0.35f, (float)mtnSize.x);
         mtnSprite.setTextureRect(IntRect({ (int)scrollX, 0 }, { (int)mtnSize.x, (int)mtnSize.y }));
-        mtnSprite.setScale({ 800.0f / (float)mtnSize.x, 600.0f / (float)mtnSize.y });
+        mtnSprite.setScale({ screen.x / (float)mtnSize.x, screen.y / (float)mtnSize.y });
         window.draw(mtnSprite);
     }
 

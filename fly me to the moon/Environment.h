@@ -118,5 +118,5 @@ void LoadLevel(LevelEnvironment& env, int levelNumber);
 bool AdvanceToNextLevel(LevelEnvironment& env);
 bool IsAtLevelExit(const LevelEnvironment& env, const FloatRect& playerBounds);
 void UpdateEnvironment(LevelEnvironment& env, float dt);
-void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnvironment& env,
+void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnvironment& env,
                      const EnvironmentTextures& textures, bool showHitboxes = false);

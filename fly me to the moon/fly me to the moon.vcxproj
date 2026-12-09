@@ -142,10 +142,29 @@
     <ClCompile Include="Environment.cpp" />
     <ClCompile Include="fly me to the moon.cpp" />
     <ClCompile Include="Movement.cpp" />
+    <ClCompile Include="src\Core\Game.cpp" />
+    <ClCompile Include="src\Screens\CreditsScreen.cpp" />
+    <ClCompile Include="src\Screens\GameScreen.cpp" />
+    <ClCompile Include="src\Screens\TitleScreen.cpp" />
+    <ClCompile Include="src\UI\ControlsPanel.cpp" />
+    <ClCompile Include="src\UI\Hud.cpp" />
+    <ClCompile Include="src\UI\MenuButton.cpp" />
+    <ClCompile Include="src\UI\SnowBackdrop.cpp" />
+    <ClCompile Include="src\UI\UiStyle.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Environment.h" />
     <ClInclude Include="Movement.h" />
+    <ClInclude Include="src\Core\Controls.h" />
+    <ClInclude Include="src\Core\Game.h" />
+    <ClInclude Include="src\Screens\CreditsScreen.h" />
+    <ClInclude Include="src\Screens\GameScreen.h" />
+    <ClInclude Include="src\Screens\TitleScreen.h" />
+    <ClInclude Include="src\UI\ControlsPanel.h" />
+    <ClInclude Include="src\UI\Hud.h" />
+    <ClInclude Include="src\UI\MenuButton.h" />
+    <ClInclude Include="src\UI\SnowBackdrop.h" />
+    <ClInclude Include="src\UI\UiStyle.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
