@@ -1,7 +1,6 @@
-UI font goes here as:  UI.ttf
+UI font: Lilita One (LilitaOne-Regular.ttf), by Juan Montoreano.
+License: SIL Open Font License 1.1 (OFL.txt in this folder). Free to use, bundle and share with the game.
+Keep OFL.txt next to the font, and keep the file unmodified (the name "Lilita" is reserved for the original).
 
-The game loads "assets/fonts/UI.ttf" for all menu, credits and HUD text (see src/Core/Game.cpp).
-Without it, the screens still run but text is invisible.
-
-Use a font with a license that allows sharing (e.g. an SIL Open Font License font such as Lilita One).
+Loaded in src/Core/Game.cpp (UI_FONT_PATH). To swap fonts, drop a new .ttf here and change that one line.
 Do NOT commit fonts copied from C:\Windows\Fonts (they are licensed to that PC only).

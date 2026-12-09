@@ -8,7 +8,7 @@
 // Paths are relative to the working directory, which is the project folder "fly me to the moon/"
 // (Visual Studio's default when you press F5).
 // ---------------------------------------------------------------------------------------------
-static const char* UI_FONT_PATH = "assets/fonts/UI.ttf";
+static const char* UI_FONT_PATH = "assets/fonts/LilitaOne-Regular.ttf";   // SIL Open Font License, see assets/fonts/OFL.txt
 static const char* TILE_ATLAS_PATH = "assets/tiles/tiles_atlas.png";
 
 Game::Game()
