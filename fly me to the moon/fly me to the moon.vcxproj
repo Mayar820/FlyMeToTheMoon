@@ -140,6 +140,26 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="fly me to the moon.cpp" />
+    <ClCompile Include="src\Core\Game.cpp" />
+    <ClCompile Include="src\Screens\CreditsScreen.cpp" />
+    <ClCompile Include="src\Screens\GameScreen.cpp" />
+    <ClCompile Include="src\Screens\TitleScreen.cpp" />
+    <ClCompile Include="src\UI\Button.cpp" />
+    <ClCompile Include="src\UI\Hud.cpp" />
+    <ClCompile Include="src\UI\SnowBackdrop.cpp" />
+    <ClCompile Include="src\UI\UiStyle.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Core\Game.h" />
+    <ClInclude Include="src\Core\GameState.h" />
+    <ClInclude Include="src\Core\Screen.h" />
+    <ClInclude Include="src\Screens\CreditsScreen.h" />
+    <ClInclude Include="src\Screens\GameScreen.h" />
+    <ClInclude Include="src\Screens\TitleScreen.h" />
+    <ClInclude Include="src\UI\Button.h" />
+    <ClInclude Include="src\UI\Hud.h" />
+    <ClInclude Include="src\UI\SnowBackdrop.h" />
+    <ClInclude Include="src\UI\UiStyle.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

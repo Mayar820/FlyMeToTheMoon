@@ -1,21 +1,17 @@
-#include <SFML/Graphics.hpp>
-#include <optional>
+// Entry point. Everything else lives in src/ (see src/Core/Game.h to understand the flow).
+//
+// Optional debug use:  "fly me to the moon.exe" --screenshot <title|credits|game|hud> <output.png>
 
-int main()
+#include "src/Core/Game.h"
+#include <string>
+
+int main(int argc, char** argv)
 {
-    sf::RenderWindow window(sf::VideoMode({ 800, 600 }), "Fly me to the moon");
+	Game TheGame;
 
+	if (argc == 4 && std::string(argv[1]) == "--screenshot")
+		return TheGame.SaveScreenshot(argv[2], argv[3]) ? 0 : 1;
 
-    while (window.isOpen())
-    {
-        while (const std::optional event = window.pollEvent())
-        {
-            if (event->is<sf::Event::Closed>())
-                window.close();
-        }
-
-        window.clear(sf::Color(25, 25, 35));
-       
-        window.display();
-    }
+	TheGame.Run();
+	return 0;
 }

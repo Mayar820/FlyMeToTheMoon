@@ -1,0 +1,42 @@
+// In-game HUD: three ship-part slots (top-left), level name (top-right) and short hint messages (bottom).
+
+#pragma once
+
+#include "../Core/GameState.h"
+#include <SFML/Graphics.hpp>
+#include <array>
+#include <string>
+
+/**
+ * Reads GameState every frame; gameplay never calls the HUD to change the slots.
+ * When a part becomes collected, its slot "pops" (scale bounce + glow) automatically.
+ *
+ * ShowHint() is the one call gameplay may use, e.g. for the small tutorial texts:
+ *     Hud.ShowHint("PUSH THE ROCK INTO THE GAP", 4.f);
+ */
+class Hud
+{
+public:
+	Hud(const sf::Font& InFont, sf::Texture* InTileAtlas, sf::Vector2f InScreenSize);
+
+	void ShowHint(const std::string& Message, float Seconds = 3.f);
+
+	void Update(const GameState& State, float DeltaSeconds);
+	void Draw(sf::RenderTarget& Target, const GameState& State) const;
+
+private:
+	void DrawPartSlots(sf::RenderTarget& Target, const GameState& State) const;
+	void DrawPartIcon(sf::RenderTarget& Target, EShipPart Part, sf::Vector2f Center, float Size, bool bCollected) const;
+	void DrawLevelName(sf::RenderTarget& Target, const GameState& State) const;
+	void DrawHint(sf::RenderTarget& Target) const;
+
+	const sf::Font& Font;
+	sf::Texture* TileAtlas;   // the artists' 64 px atlas; null = draw simple shapes instead
+	sf::Vector2f ScreenSize;
+
+	std::array<bool, 3> PreviouslyCollected = { false, false, false };
+	std::array<float, 3> PopTimers = { 0.f, 0.f, 0.f };   // counts down from POP_DURATION after a pickup
+
+	std::string HintMessage;
+	float HintTimeLeft = 0.f;
+};
