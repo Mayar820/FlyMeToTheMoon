@@ -11,8 +11,8 @@ namespace FlyMoon
 // Paths are relative to the working directory, which is the project folder "fly me to the moon/"
 // (Visual Studio's default when you press F5).
 // ---------------------------------------------------------------------------------------------
-static const char* UI_FONT_PATH = "assets/fonts/Cinzel-Bold.ttf";                   // SIL Open Font License, see assets/fonts/OFL.txt
-static const char* TITLE_FONT_PATH = "assets/fonts/CinzelDecorative-Black.ttf";
+static const char* UI_FONT_PATH = "assets/fonts/Frostmoon.otf";      // our own font (tools/font/trace_specimen.py builds it)
+static const char* TITLE_FONT_PATH = "assets/fonts/Frostmoon.otf";   // same face for titles, just drawn bigger
 static const char* TILE_ATLAS_PATH = "assets/tiles/tiles_atlas.png";
 
 Game::Game()
