@@ -8,13 +8,16 @@
 // Paths are relative to the working directory, which is the project folder "fly me to the moon/"
 // (Visual Studio's default when you press F5).
 // ---------------------------------------------------------------------------------------------
-static const char* UI_FONT_PATH = "assets/fonts/LilitaOne-Regular.ttf";   // SIL Open Font License, see assets/fonts/OFL.txt
+static const char* UI_FONT_PATH = "assets/fonts/Cinzel-Bold.ttf";                   // SIL Open Font License, see assets/fonts/OFL.txt
+static const char* TITLE_FONT_PATH = "assets/fonts/CinzelDecorative-Black.ttf";
 static const char* TILE_ATLAS_PATH = "assets/tiles/tiles_atlas.png";
 
 Game::Game()
 {
 	if (!UiFont.openFromFile(UI_FONT_PATH))
 		std::cerr << "Missing font: " << UI_FONT_PATH << "\n";
+	if (!TitleFont.openFromFile(TITLE_FONT_PATH))
+		std::cerr << "Missing font: " << TITLE_FONT_PATH << "\n";
 
 	bHasTileAtlas = TileAtlas.loadFromFile(TILE_ATLAS_PATH);
 	if (bHasTileAtlas)
@@ -71,9 +74,11 @@ std::unique_ptr<Screen> Game::MakeScreenByName(const std::string& ScreenName)
 {
 	if (ScreenName == "title")   return std::make_unique<TitleScreen>(*this);
 	if (ScreenName == "credits") return std::make_unique<CreditsScreen>(*this);
-	if (ScreenName == "game")    return std::make_unique<GameScreen>(*this);
+	if (ScreenName == "controls") return std::make_unique<GameScreen>(*this);   // first entry shows "how to play"
+	if (ScreenName == "game")    { bHasSeenControls = true; return std::make_unique<GameScreen>(*this); }
 	if (ScreenName == "hud")     // gameplay screen with two parts already collected, to preview the HUD
 	{
+		bHasSeenControls = true;
 		State.Reset();
 		State.CollectedParts[(int)EShipPart::Crystal] = true;
 		State.CollectedParts[(int)EShipPart::Gear] = true;

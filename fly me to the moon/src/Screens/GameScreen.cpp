@@ -27,9 +27,17 @@ static const PropPlacement PROPS[] = {
 
 
 GameScreen::GameScreen(Game& InGame)
-	: Screen(InGame), TheHud(InGame.GetUiFont(), InGame.GetTileAtlas(), InGame.GetSize())
+	: Screen(InGame), TheHud(InGame.GetUiFont(), InGame.GetTileAtlas(), InGame.GetSize()),
+	  HowToPlay(InGame.GetUiFont(), InGame.GetTitleFont(), InGame.GetSize())
 {
-	TheHud.ShowHint("FIND THE 3 LOST SHIP PARTS", 4.f);
+	if (!TheGame.HasSeenControls())
+	{
+		HowToPlay.Show();
+		TheGame.MarkControlsSeen();
+		bWasShowingControls = true;   // the goal hint appears once the panel closes (see Update)
+	}
+	else
+		TheHud.ShowHint("FIND THE 3 LOST SHIP PARTS", 4.f);
 
 	const sf::Vector2f ScreenSize = TheGame.GetSize();
 	for (int I = 0; I < 80; I++)
@@ -39,6 +47,14 @@ GameScreen::GameScreen(Game& InGame)
 
 void GameScreen::HandleEvent(const sf::Event& Event)
 {
+	// While "how to play" is open, any key or click closes it and nothing else reacts
+	if (HowToPlay.IsVisible())
+	{
+		if (Event.is<sf::Event::KeyPressed>() || Event.is<sf::Event::MouseButtonPressed>())
+			HowToPlay.Dismiss();
+		return;
+	}
+
 	const auto* Key = Event.getIf<sf::Event::KeyPressed>();
 	if (!Key)
 		return;
@@ -60,6 +76,12 @@ void GameScreen::HandleEvent(const sf::Event& Event)
 void GameScreen::Update(float DeltaSeconds)
 {
 	Time += DeltaSeconds;
+	HowToPlay.Update(DeltaSeconds);
+	if (bWasShowingControls && !HowToPlay.IsVisible())   // panel just finished closing
+	{
+		bWasShowingControls = false;
+		TheHud.ShowHint("FIND THE 3 LOST SHIP PARTS", 4.f);
+	}
 	TheHud.Update(TheGame.GetState(), DeltaSeconds);
 
 	const sf::Vector2f ScreenSize = TheGame.GetSize();
@@ -75,7 +97,8 @@ void GameScreen::Update(float DeltaSeconds)
 void GameScreen::Draw(sf::RenderTarget& Target)
 {
 	DrawWorld(Target);
-	TheHud.Draw(Target, TheGame.GetState());   // HUD always last, on top of the world
+	TheHud.Draw(Target, TheGame.GetState());   // HUD on top of the world
+	HowToPlay.Draw(Target);                    // panel on top of everything (draws nothing when hidden)
 }
 
 

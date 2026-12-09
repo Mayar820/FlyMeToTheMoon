@@ -4,6 +4,7 @@
 
 #include "../Core/Screen.h"
 #include "../UI/Hud.h"
+#include "../UI/ControlsPanel.h"
 #include <vector>
 
 /**
@@ -31,6 +32,8 @@ private:
 	void DrawTile(sf::RenderTarget& Target, int TileId, sf::Vector2f Position) const;
 
 	Hud TheHud;
+	ControlsPanel HowToPlay;        // shown once, the first time the player presses Start
+	bool bWasShowingControls = false;
 	std::vector<sf::Vector3f> Snowflakes;   // x, y, radius (light snowfall over the preview scene)
 	float Time = 0.f;
 };

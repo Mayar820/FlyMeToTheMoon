@@ -139,6 +139,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\UI\ControlsPanel.cpp" />
     <ClCompile Include="fly me to the moon.cpp" />
     <ClCompile Include="src\Core\Game.cpp" />
     <ClCompile Include="src\Screens\CreditsScreen.cpp" />
@@ -150,6 +151,8 @@
     <ClCompile Include="src\UI\UiStyle.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\UI\ControlsPanel.h" />
+    <ClInclude Include="src\Core\Controls.h" />
     <ClInclude Include="src\Core\Game.h" />
     <ClInclude Include="src\Core\GameState.h" />
     <ClInclude Include="src\Core\Screen.h" />

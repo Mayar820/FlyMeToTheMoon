@@ -164,11 +164,11 @@ void CreditsScreen::DrawHeader(sf::RenderTarget& Target) const
 	float Appear = EaseOutCubic(Time / 0.6f);
 	float Drop = (1.f - Appear) * -30.f;   // header settles down from above
 
-	sf::Text Small = UiStyle::MakeCenteredText(Font, "FLY ME TO THE MOON", UiStyle::SMALL_SIZE, { ScreenSize.x / 2.f, 82.f + Drop }, WithAlpha(UiStyle::Amber, Appear));
+	sf::Text Small = UiStyle::MakeCenteredText(Font, "FLY ME TO THE MOON", UiStyle::SMALL_SIZE, { ScreenSize.x / 2.f, 58.f + Drop }, WithAlpha(UiStyle::Amber, Appear));
 	Small.setLetterSpacing(3.f);
 	Target.draw(Small);
 
-	sf::Text Title = UiStyle::MakeCenteredText(Font, "MADE  BY", UiStyle::TITLE_SIZE - 12, { ScreenSize.x / 2.f, 135.f + Drop }, WithAlpha(UiStyle::Snow, Appear));
+	sf::Text Title = UiStyle::MakeCenteredText(TheGame.GetTitleFont(), "MADE  BY", UiStyle::TITLE_SIZE - 16, { ScreenSize.x / 2.f, 135.f + Drop }, WithAlpha(UiStyle::Snow, Appear));
 	Title.setOutlineThickness(5.f);
 	Title.setOutlineColor(WithAlpha(UiStyle::Navy, Appear));
 	Target.draw(Title);
@@ -305,7 +305,4 @@ void CreditsScreen::DrawFooter(sf::RenderTarget& Target) const
 	Thanks.setOutlineColor(WithAlpha(UiStyle::Navy, Appear));
 	Thanks.setLetterSpacing(2.f);
 	Target.draw(Thanks);
-
-	sf::Text Back = UiStyle::MakeCenteredText(Font, "ESC  -  BACK", UiStyle::SMALL_SIZE - 2, { ScreenSize.x / 2.f, ScreenSize.y - 36.f }, WithAlpha(UiStyle::Slate, Appear));
-	Target.draw(Back);
 }

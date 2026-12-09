@@ -33,7 +33,10 @@ public:
 	void Quit() { bQuitRequested = true; }
 
 	sf::Vector2f GetSize() const { return { (float)WIDTH, (float)HEIGHT }; }
-	const sf::Font& GetUiFont() const { return UiFont; }
+	const sf::Font& GetUiFont() const { return UiFont; }         // buttons, HUD, body text
+	const sf::Font& GetTitleFont() const { return TitleFont; }   // big decorative headings only
+	bool HasSeenControls() const { return bHasSeenControls; }
+	void MarkControlsSeen() { bHasSeenControls = true; }
 	sf::Texture* GetTileAtlas() { return bHasTileAtlas ? &TileAtlas : nullptr; }   // null if the art is missing
 	GameState& GetState() { return State; }
 
@@ -43,6 +46,8 @@ private:
 
 	sf::RenderWindow Window;
 	sf::Font UiFont;
+	sf::Font TitleFont;
+	bool bHasSeenControls = false;   // the controls panel shows once, the first time the player presses Start
 	sf::Texture TileAtlas;
 	bool bHasTileAtlas = false;
 	GameState State;

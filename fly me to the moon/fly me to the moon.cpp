@@ -1,6 +1,6 @@
 // Entry point. Everything else lives in src/ (see src/Core/Game.h to understand the flow).
 //
-// Optional debug use:  "fly me to the moon.exe" --screenshot <title|credits|game|hud> <output.png>
+// Optional debug use:  "fly me to the moon.exe" --screenshot <title|credits|controls|game|hud> <output.png>
 
 #include "src/Core/Game.h"
 #include <string>

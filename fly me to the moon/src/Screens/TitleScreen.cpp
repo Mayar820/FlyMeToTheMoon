@@ -87,11 +87,6 @@ void TitleScreen::Draw(sf::RenderTarget& Target)
 	DrawTitle(Target);
 	for (const Button& Each : Buttons)
 		Each.Draw(Target);
-
-	const sf::Vector2f ScreenSize = TheGame.GetSize();
-	sf::Text Hint = UiStyle::MakeCenteredText(TheGame.GetUiFont(), "ARROWS / MOUSE TO CHOOSE   -   ENTER TO SELECT",
-		UiStyle::SMALL_SIZE, { ScreenSize.x / 2.f, ScreenSize.y - 40.f }, UiStyle::Slate);
-	Target.draw(Hint);
 }
 
 
@@ -109,7 +104,7 @@ void TitleScreen::DrawTitle(sf::RenderTarget& Target) const
 	Moon.setOutlineColor(sf::Color(250, 236, 200, 45));
 	Target.draw(Moon);
 
-	sf::Text Title = UiStyle::MakeCenteredText(TheGame.GetUiFont(), "FLY ME TO THE MOON", UiStyle::TITLE_SIZE,
+	sf::Text Title = UiStyle::MakeCenteredText(TheGame.GetTitleFont(), "FLY ME TO THE MOON", UiStyle::TITLE_SIZE - 8,
 		{ ScreenSize.x / 2.f, 190.f + Bob }, UiStyle::Snow);
 	Title.setOutlineThickness(6.f);
 	Title.setOutlineColor(UiStyle::Navy);

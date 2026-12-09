@@ -27,6 +27,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\UI\ControlsPanel.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
     <ClCompile Include="fly me to the moon.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -56,6 +59,12 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\UI\ControlsPanel.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Controls.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\Game.h">
       <Filter>src\Core</Filter>
     </ClInclude>
