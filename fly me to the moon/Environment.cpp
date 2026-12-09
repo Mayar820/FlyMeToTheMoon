@@ -304,14 +304,14 @@ void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnviro
         {
             Vector2u gSize = textures.snowGround.getSize();
             float scale = 600.0f / (float)gSize.y;
-            int cropTop = (int)(gSize.y * 0.57f);
+            int cropTop = (int)(gSize.y * 0.59f);
             int cropHeight = (int)gSize.y - cropTop;
             int rectWidth = max(1, (int)(b.size.x / scale));
 
             Sprite groundSprite(textures.snowGround);
             groundSprite.setTextureRect(IntRect({ 0, cropTop }, { rectWidth, cropHeight }));
             groundSprite.setScale({ scale, scale });
-            groundSprite.setPosition({ b.position.x, b.position.y - 12.0f });
+            groundSprite.setPosition({ b.position.x, b.position.y - 6.0f });
             window.draw(groundSprite);
 
             if (showHitboxes)
