@@ -1,57 +1,59 @@
 #include "UiStyle.h"
+#include <algorithm>
 #include <cmath>
 
-namespace FlyMoon
+ConvexShape MakeRoundedRect(Vector2f position, Vector2f size, float radius, int pointsPerCorner)
 {
+	const float PI = 3.14159265f;
+	ConvexShape shape(pointsPerCorner * 4);
 
-namespace UiStyle
-{
-	sf::ConvexShape MakeRoundedRect(sf::Vector2f Position, sf::Vector2f Size, float Radius, int PointsPerCorner)
+	// Corner centers clockwise from top-left, and the angle where each corner's arc starts
+	Vector2f centers[4] = { { radius, radius }, { size.x - radius, radius }, { size.x - radius, size.y - radius }, { radius, size.y - radius } };
+	float startAngles[4] = { PI, 1.5f * PI, 0, 0.5f * PI };
+
+	int index = 0;
+	for (int corner = 0; corner < 4; corner++)
 	{
-		const float PI = 3.14159265f;
-		sf::ConvexShape Shape(PointsPerCorner * 4);
-
-		// Corner centers, clockwise from top-left, with the angle each corner arc starts at
-		const sf::Vector2f Centers[4] = {
-			{ Radius, Radius }, { Size.x - Radius, Radius },
-			{ Size.x - Radius, Size.y - Radius }, { Radius, Size.y - Radius } };
-		const float StartAngles[4] = { PI, 1.5f * PI, 0.f, 0.5f * PI };
-
-		int Index = 0;
-		for (int Corner = 0; Corner < 4; Corner++)
+		for (int step = 0; step < pointsPerCorner; step++)
 		{
-			for (int Step = 0; Step < PointsPerCorner; Step++)
-			{
-				float Angle = StartAngles[Corner] + (0.5f * PI) * Step / (PointsPerCorner - 1);
-				Shape.setPoint(Index++, Centers[Corner] + sf::Vector2f(std::cos(Angle), std::sin(Angle)) * Radius);
-			}
+			float angle = startAngles[corner] + (0.5f * PI) * step / (pointsPerCorner - 1);
+			shape.setPoint(index, centers[corner] + Vector2f(cos(angle), sin(angle)) * radius);
+			index++;
 		}
-
-		Shape.setPosition(Position);
-		return Shape;
 	}
 
-
-	sf::Text MakeCenteredText(const sf::Font& Font, const std::string& String, unsigned Size, sf::Vector2f Center, sf::Color Fill)
-	{
-		sf::Text Text(Font, String, Size);
-		Text.setFillColor(Fill);
-		sf::FloatRect Bounds = Text.getLocalBounds();
-		Text.setOrigin(Bounds.position + Bounds.size / 2.f);
-		Text.setPosition(Center);
-		return Text;
-	}
-
-
-	sf::VertexArray MakeVerticalGradient(sf::Vector2f Size, sf::Color Top, sf::Color Bottom)
-	{
-		sf::VertexArray Quad(sf::PrimitiveType::TriangleStrip, 4);
-		Quad[0] = sf::Vertex{ { 0.f, 0.f }, Top };
-		Quad[1] = sf::Vertex{ { Size.x, 0.f }, Top };
-		Quad[2] = sf::Vertex{ { 0.f, Size.y }, Bottom };
-		Quad[3] = sf::Vertex{ { Size.x, Size.y }, Bottom };
-		return Quad;
-	}
+	shape.setPosition(position);
+	return shape;
 }
 
-}   // namespace FlyMoon
+Text MakeCenteredText(const Font& font, const string& str, unsigned size, Vector2f center, Color color)
+{
+	Text text(font, str, size);
+	text.setFillColor(color);
+	FloatRect bounds = text.getLocalBounds();
+	text.setOrigin(bounds.position + bounds.size / 2.f);
+	text.setPosition(center);
+	return text;
+}
+
+VertexArray MakeVerticalGradient(Vector2f size, Color top, Color bottom)
+{
+	VertexArray quad(PrimitiveType::TriangleStrip, 4);
+	quad[0] = Vertex{ { 0, 0 }, top };
+	quad[1] = Vertex{ { size.x, 0 }, top };
+	quad[2] = Vertex{ { 0, size.y }, bottom };
+	quad[3] = Vertex{ { size.x, size.y }, bottom };
+	return quad;
+}
+
+Color Faded(Color color, float alpha01)
+{
+	color.a = (uint8_t)(color.a * clamp(alpha01, 0.f, 1.f));
+	return color;
+}
+
+float EaseOutCubic(float t)
+{
+	t = clamp(t, 0.f, 1.f);
+	return 1 - pow(1 - t, 3.f);
+}

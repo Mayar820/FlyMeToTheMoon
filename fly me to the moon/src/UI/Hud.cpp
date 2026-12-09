@@ -1,195 +1,198 @@
 #include "Hud.h"
 #include "UiStyle.h"
+#include "../Core/Game.h"
 #include <algorithm>
 #include <cmath>
 
-namespace FlyMoon
-{
-
-// ---------------------------------------------------------------------------------------------
 // Layout (pixels at 1280x720) and timings
-// ---------------------------------------------------------------------------------------------
-static const float HUD_OPACITY = 0.78f;       // whole HUD; the level stays visible through it
-static const float MARGIN = 18.f;             // distance from the screen edges
-static const float SLOT_SIZE = 52.f;
-static const float SLOT_GAP = 8.f;
-static const float STRIP_PAD = 7.f;           // dark strip around the three slots
+static const float HUD_OPACITY = 0.78f;        // whole HUD; the level stays visible through it
+static const float MARGIN = 18;                // distance from the screen edges
+static const float SLOT_SIZE = 52;
+static const float SLOT_GAP = 8;
+static const float STRIP_PAD = 7;              // dark strip around the three slots
 static const float POP_DURATION = 0.6f;
 static const float HINT_FADE = 0.4f;
-static const float LEVEL_TITLE_HOLD = 3.5f;   // the level title stays this long, then fades
+static const float LEVEL_TITLE_HOLD = 3.5f;    // the level title stays this long, then fades
 static const float LEVEL_TITLE_FADE = 0.8f;
 
-// Atlas cells (8 columns x 64 px) for each part, in EShipPart order: power crystal 25, gear 24, tail fin 26
+// Atlas cells (8 columns x 64 px) for each part: power crystal 25, gear 24, tail fin 26
 static const int TILE = 64;
 static const int ATLAS_COLUMNS = 8;
 static const int PART_TILE_IDS[3] = { 25, 24, 26 };
 
 
-Hud::Hud(const sf::Font& InFont, sf::Texture* InTileAtlas, sf::Vector2f InScreenSize)
-	: Font(InFont), TileAtlas(InTileAtlas), ScreenSize(InScreenSize),
-	  Layer({ (unsigned)InScreenSize.x, (unsigned)InScreenSize.y })
+void ResetHud(Hud& hud)
 {
-}
+	if (!hud.layerReady)
+		hud.layerReady = hud.layer.resize({ WIDTH, HEIGHT });
 
-
-void Hud::ShowHint(const std::string& Message, float Seconds)
-{
-	HintMessage = Message;
-	HintTimeLeft = Seconds;
-}
-
-
-void Hud::Update(const GameState& State, float DeltaSeconds)
-{
-	for (int I = 0; I < 3; I++)
+	for (int i = 0; i < 3; i++)
 	{
-		bool bNowCollected = State.CollectedParts[I];
-		if (bNowCollected && !PreviouslyCollected[I])
-			PopTimers[I] = POP_DURATION;   // just picked up: start the pop
-		PreviouslyCollected[I] = bNowCollected;
-		PopTimers[I] = std::max(0.f, PopTimers[I] - DeltaSeconds);
+		hud.previouslyCollected[i] = false;
+		hud.popTimers[i] = 0;
+	}
+	hud.shownLevelName = "";
+	hud.levelNameTime = 0;
+	hud.hintMessage = "";
+	hud.hintTimeLeft = 0;
+}
+
+void ShowHint(Hud& hud, const string& message, float seconds)
+{
+	hud.hintMessage = message;
+	hud.hintTimeLeft = seconds;
+}
+
+void UpdateHud(Hud& hud, float deltaTime)
+{
+	for (int i = 0; i < 3; i++)
+	{
+		bool collected = game.collectedParts[i];
+		if (collected && !hud.previouslyCollected[i])
+			hud.popTimers[i] = POP_DURATION;   // just picked up: start the pop
+		hud.previouslyCollected[i] = collected;
+		hud.popTimers[i] = max(0.f, hud.popTimers[i] - deltaTime);
 	}
 
-	if (State.LevelName != ShownLevelName)   // new level: show its title again
+	if (game.levelName != hud.shownLevelName)   // new level: show its title again
 	{
-		ShownLevelName = State.LevelName;
-		LevelNameTime = 0.f;
+		hud.shownLevelName = game.levelName;
+		hud.levelNameTime = 0;
 	}
-	LevelNameTime += DeltaSeconds;
-	HintTimeLeft = std::max(0.f, HintTimeLeft - DeltaSeconds);
+	hud.levelNameTime += deltaTime;
+	hud.hintTimeLeft = max(0.f, hud.hintTimeLeft - deltaTime);
 }
 
 
-void Hud::Draw(sf::RenderTarget& Target, const GameState& State) const
+// ==========================================
+// DRAWING
+// ==========================================
+
+static void DrawPartIcon(RenderTarget& target, int part, Vector2f center, float size, bool collected)
 {
-	// Draw everything opaque into the layer, then show the layer once at HUD_OPACITY
-	// (fading each piece separately would make overlapping pieces look patchy).
-	Layer.clear(sf::Color::Transparent);
-	DrawPartSlots(Layer, State);
-	DrawLevelName(Layer, State);
-	DrawHint(Layer);
-	Layer.display();
+	// Parts not found yet are a faint silhouette, so the player knows what to look for
+	Color tint = collected ? Color::White : Color(140, 160, 190, 70);
 
-	// The layer holds premultiplied colors, so blend with (One, OneMinusSrcAlpha) and scale all four channels
-	const std::uint8_t A = (std::uint8_t)(255 * HUD_OPACITY);
-	sf::Sprite Sprite(Layer.getTexture());
-	Sprite.setColor(sf::Color(A, A, A, A));
-	Target.draw(Sprite, sf::RenderStates(sf::BlendMode(sf::BlendMode::Factor::One, sf::BlendMode::Factor::OneMinusSrcAlpha)));
-}
-
-
-void Hud::DrawPartSlots(sf::RenderTarget& Target, const GameState& State) const
-{
-	const sf::Vector2f StripPos = { MARGIN, MARGIN };
-	const sf::Vector2f StripSize = { SLOT_SIZE * 3 + SLOT_GAP * 2 + STRIP_PAD * 2, SLOT_SIZE + STRIP_PAD * 2 };
-	sf::ConvexShape Strip = UiStyle::MakeRoundedRect(StripPos, StripSize, 14.f);
-	Strip.setFillColor(sf::Color(32, 37, 53, 190));
-	Target.draw(Strip);
-
-	for (int I = 0; I < 3; I++)
+	if (game.hasTileAtlas)
 	{
-		bool bCollected = State.CollectedParts[I];
-		sf::Vector2f Center = StripPos + sf::Vector2f(STRIP_PAD + I * (SLOT_SIZE + SLOT_GAP) + SLOT_SIZE / 2.f, STRIP_PAD + SLOT_SIZE / 2.f);
+		int id = PART_TILE_IDS[part];
+		Sprite icon(game.tileAtlas, IntRect({ (id % ATLAS_COLUMNS) * TILE, (id / ATLAS_COLUMNS) * TILE }, { TILE, TILE }));
+		icon.setOrigin({ TILE / 2.f, TILE / 2.f });
+		icon.setScale({ size / TILE, size / TILE });
+		icon.setPosition(center);
+		icon.setColor(tint);
+		target.draw(icon);
+		return;
+	}
 
-		// Pop: quick overshoot then settle (sin over the pop duration)
-		float PopProgress = PopTimers[I] / POP_DURATION;   // 1 -> 0
-		float Scale = 1.f + 0.3f * std::sin(PopProgress * 3.14159f);
+	// No atlas: crystal = diamond, gear = circle, fin = triangle
+	Color fill = tint;
+	if (collected) fill = (part == PART_FIN) ? RED : (part == PART_GEAR) ? AMBER : SKY;
+	int corners = (part == PART_CRYSTAL) ? 4 : (part == PART_FIN) ? 3 : 24;
+	CircleShape shape(size * 0.35f, corners);
+	shape.setOrigin({ shape.getRadius(), shape.getRadius() });
+	shape.setPosition(center);
+	shape.setFillColor(fill);
+	target.draw(shape);
+}
 
-		if (PopTimers[I] > 0.f)   // glow ring while popping
+static void DrawPartSlots(RenderTarget& target, const Hud& hud)
+{
+	Vector2f stripPos = { MARGIN, MARGIN };
+	Vector2f stripSize = { SLOT_SIZE * 3 + SLOT_GAP * 2 + STRIP_PAD * 2, SLOT_SIZE + STRIP_PAD * 2 };
+	ConvexShape strip = MakeRoundedRect(stripPos, stripSize, 14);
+	strip.setFillColor(Color(32, 37, 53, 190));
+	target.draw(strip);
+
+	for (int i = 0; i < 3; i++)
+	{
+		bool collected = game.collectedParts[i];
+		Vector2f center = stripPos + Vector2f(STRIP_PAD + i * (SLOT_SIZE + SLOT_GAP) + SLOT_SIZE / 2, STRIP_PAD + SLOT_SIZE / 2);
+
+		// Pop: quick grow then settle back
+		float popProgress = hud.popTimers[i] / POP_DURATION;   // 1 -> 0
+		float scale = 1 + 0.3f * sin(popProgress * 3.14159f);
+
+		if (hud.popTimers[i] > 0)   // glow ring while popping
 		{
-			sf::CircleShape Glow(SLOT_SIZE * 0.72f * Scale);
-			Glow.setOrigin({ Glow.getRadius(), Glow.getRadius() });
-			Glow.setPosition(Center);
-			Glow.setFillColor(sf::Color(242, 160, 61, (std::uint8_t)(140 * PopProgress)));
-			Target.draw(Glow);
+			CircleShape glow(SLOT_SIZE * 0.72f * scale);
+			glow.setOrigin({ glow.getRadius(), glow.getRadius() });
+			glow.setPosition(center);
+			glow.setFillColor(Color(242, 160, 61, (uint8_t)(140 * popProgress)));
+			target.draw(glow);
 		}
 
-		sf::Vector2f Size = { SLOT_SIZE * Scale, SLOT_SIZE * Scale };
-		sf::ConvexShape Slot = UiStyle::MakeRoundedRect(Center - Size / 2.f, Size, 11.f);
-		Slot.setFillColor(bCollected ? sf::Color(67, 89, 125, 235) : sf::Color(22, 26, 40, 200));
-		Slot.setOutlineThickness(2.f);
-		Slot.setOutlineColor(bCollected ? UiStyle::Amber : sf::Color(67, 89, 125));
-		Target.draw(Slot);
+		Vector2f size = { SLOT_SIZE * scale, SLOT_SIZE * scale };
+		ConvexShape slot = MakeRoundedRect(center - size / 2.f, size, 11);
+		slot.setFillColor(collected ? Color(67, 89, 125, 235) : Color(22, 26, 40, 200));
+		slot.setOutlineThickness(2);
+		slot.setOutlineColor(collected ? AMBER : SLATE);
+		target.draw(slot);
 
-		DrawPartIcon(Target, (EShipPart)I, Center, SLOT_SIZE * 0.8f * Scale, bCollected);
+		DrawPartIcon(target, i, center, SLOT_SIZE * 0.8f * scale, collected);
 	}
 }
 
-
-void Hud::DrawPartIcon(sf::RenderTarget& Target, EShipPart Part, sf::Vector2f Center, float Size, bool bCollected) const
+static void DrawLevelName(RenderTarget& target, const Hud& hud)
 {
-	// Missing parts are shown as a faint silhouette so the player knows what to look for
-	sf::Color Tint = bCollected ? sf::Color::White : sf::Color(140, 160, 190, 70);
-
-	if (TileAtlas)
-	{
-		int Id = PART_TILE_IDS[(int)Part];
-		sf::Sprite Icon(*TileAtlas, sf::IntRect({ (Id % ATLAS_COLUMNS) * TILE, (Id / ATLAS_COLUMNS) * TILE }, { TILE, TILE }));
-		Icon.setOrigin({ TILE / 2.f, TILE / 2.f });
-		Icon.setScale({ Size / TILE, Size / TILE });
-		Icon.setPosition(Center);
-		Icon.setColor(Tint);
-		Target.draw(Icon);
-		return;
-	}
-
-	// Fallback shapes (no atlas): crystal = diamond, gear = circle, fin = triangle
-	sf::Color Fill = bCollected ? (Part == EShipPart::Fin ? UiStyle::Red : Part == EShipPart::Gear ? UiStyle::Amber : UiStyle::Sky) : Tint;
-	sf::CircleShape Shape(Size * 0.35f, Part == EShipPart::Crystal ? 4 : Part == EShipPart::Fin ? 3 : 24);
-	Shape.setOrigin({ Shape.getRadius(), Shape.getRadius() });
-	Shape.setPosition(Center);
-	Shape.setFillColor(Fill);
-	Target.draw(Shape);
-}
-
-
-void Hud::DrawLevelName(sf::RenderTarget& Target, const GameState& State) const
-{
-	// Appears when a level starts, holds, then fades out so it doesn't sit on screen all game
-	float Alpha = 1.f - std::clamp((LevelNameTime - LEVEL_TITLE_HOLD) / LEVEL_TITLE_FADE, 0.f, 1.f);
-	Alpha *= std::clamp(LevelNameTime / 0.35f, 0.f, 1.f);   // quick fade-in
-	if (Alpha <= 0.f)
+	// Appears when a level starts, stays a moment, then fades out
+	float alpha = 1 - clamp((hud.levelNameTime - LEVEL_TITLE_HOLD) / LEVEL_TITLE_FADE, 0.f, 1.f);
+	alpha *= clamp(hud.levelNameTime / 0.35f, 0.f, 1.f);   // quick fade-in
+	if (alpha <= 0)
 		return;
 
-	sf::Text Name(Font, State.LevelName, UiStyle::SMALL_SIZE);
-	sf::FloatRect Bounds = Name.getLocalBounds();
-	sf::Vector2f PanelSize = { Bounds.size.x + 32.f, 40.f };
-	sf::Vector2f PanelTopLeft = { ScreenSize.x - PanelSize.x - MARGIN, MARGIN };
+	Text name(game.uiFont, game.levelName, SMALL_SIZE);
+	FloatRect bounds = name.getLocalBounds();
+	Vector2f panelSize = { bounds.size.x + 32, 40 };
+	Vector2f panelPos = { WIDTH - panelSize.x - MARGIN, MARGIN };
 
-	sf::ConvexShape Panel = UiStyle::MakeRoundedRect(PanelTopLeft, PanelSize, 14.f);
-	Panel.setFillColor(sf::Color(32, 37, 53, (std::uint8_t)(190 * Alpha)));
-	Target.draw(Panel);
+	ConvexShape panel = MakeRoundedRect(panelPos, panelSize, 14);
+	panel.setFillColor(Color(32, 37, 53, (uint8_t)(190 * alpha)));
+	target.draw(panel);
 
-	Name.setOrigin(Bounds.position + Bounds.size / 2.f);
-	Name.setPosition(PanelTopLeft + PanelSize / 2.f);
-	Name.setFillColor(sf::Color(197, 209, 219, (std::uint8_t)(255 * Alpha)));
-	Target.draw(Name);
+	name.setOrigin(bounds.position + bounds.size / 2.f);
+	name.setPosition(panelPos + panelSize / 2.f);
+	name.setFillColor(Faded(FROST, alpha));
+	target.draw(name);
 }
 
-
-void Hud::DrawHint(sf::RenderTarget& Target) const
+static void DrawHint(RenderTarget& target, const Hud& hud)
 {
-	if (HintTimeLeft <= 0.f)
+	if (hud.hintTimeLeft <= 0)
 		return;
 
-	// Fades out during the last HINT_FADE seconds
-	float Alpha = std::min(1.f, HintTimeLeft / HINT_FADE);
+	float alpha = min(1.f, hud.hintTimeLeft / HINT_FADE);   // fades out at the end
 
-	sf::Text Text(Font, HintMessage, UiStyle::SMALL_SIZE + 2);
-	sf::FloatRect Bounds = Text.getLocalBounds();
-	sf::Vector2f PanelSize = { Bounds.size.x + 44.f, 46.f };
-	sf::Vector2f PanelTopLeft = { (ScreenSize.x - PanelSize.x) / 2.f, MARGIN };   // top center: the level's ground is at the bottom
+	Text text(game.uiFont, hud.hintMessage, SMALL_SIZE + 2);
+	FloatRect bounds = text.getLocalBounds();
+	Vector2f panelSize = { bounds.size.x + 44, 46 };
+	Vector2f panelPos = { (WIDTH - panelSize.x) / 2, MARGIN };   // top center: the level's ground is at the bottom
 
-	sf::ConvexShape Panel = UiStyle::MakeRoundedRect(PanelTopLeft, PanelSize, 16.f);
-	Panel.setFillColor(sf::Color(32, 37, 53, (std::uint8_t)(210 * Alpha)));
-	Panel.setOutlineThickness(2.f);
-	Panel.setOutlineColor(sf::Color(242, 160, 61, (std::uint8_t)(255 * Alpha)));
-	Target.draw(Panel);
+	ConvexShape panel = MakeRoundedRect(panelPos, panelSize, 16);
+	panel.setFillColor(Color(32, 37, 53, (uint8_t)(210 * alpha)));
+	panel.setOutlineThickness(2);
+	panel.setOutlineColor(Faded(AMBER, alpha));
+	target.draw(panel);
 
-	Text.setOrigin(Bounds.position + Bounds.size / 2.f);
-	Text.setPosition(PanelTopLeft + PanelSize / 2.f);
-	Text.setFillColor(sf::Color(246, 248, 248, (std::uint8_t)(255 * Alpha)));
-	Target.draw(Text);
+	text.setOrigin(bounds.position + bounds.size / 2.f);
+	text.setPosition(panelPos + panelSize / 2.f);
+	text.setFillColor(Faded(SNOW, alpha));
+	target.draw(text);
 }
 
-}   // namespace FlyMoon
+void DrawHud(RenderTarget& target, Hud& hud)
+{
+	// Draw everything solid into the layer, then show the layer once at HUD_OPACITY
+	// (fading each piece on its own would make overlapping pieces look patchy)
+	hud.layer.clear(Color::Transparent);
+	DrawPartSlots(hud.layer, hud);
+	DrawLevelName(hud.layer, hud);
+	DrawHint(hud.layer, hud);
+	hud.layer.display();
+
+	// The layer's colors are already multiplied by their alpha, so this blend mode keeps the edges clean
+	uint8_t a = (uint8_t)(255 * HUD_OPACITY);
+	Sprite sprite(hud.layer.getTexture());
+	sprite.setColor(Color(a, a, a, a));
+	target.draw(sprite, RenderStates(BlendMode(BlendMode::Factor::One, BlendMode::Factor::OneMinusSrcAlpha)));
+}

@@ -1,172 +1,167 @@
 #include "ControlsPanel.h"
 #include "UiStyle.h"
+#include "../Core/Game.h"
 #include <algorithm>
 #include <cmath>
 
-namespace FlyMoon
-{
-
-// ---------------------------------------------------------------------------------------------
 // What the panel lists, top to bottom. Key labels must match Core/Controls.h.
-// ---------------------------------------------------------------------------------------------
 struct ControlRow
 {
-	const char* Keys[3];   // up to three keycaps, null = unused
-	const char* Action;
-	const char* Note;      // small grey text under the action, may be null
+	const char* keys[3];   // up to three keys, nullptr = unused
+	const char* action;
+	const char* note;      // small text under the action, can be nullptr
 };
 
-static const ControlRow ROWS[] = {
+static const ControlRow ROWS[4] = {
 	{ { "A", "D", nullptr },         "MOVE",        "or the arrow keys" },
 	{ { "SPACE", nullptr, nullptr }, "JUMP",        nullptr },
 	{ { "E", nullptr, nullptr },     "PUSH / PULL", "hold next to a block, then walk" },
 	{ { "ESC", nullptr, nullptr },   "MENU",        nullptr },
 };
 
-static const sf::Vector2f PANEL_SIZE = { 680.f, 480.f };
-static const float KEY_HEIGHT = 54.f;
-static const float ROW_SPACING = 78.f;
+static const Vector2f PANEL_SIZE = { 680, 480 };
+static const float KEY_HEIGHT = 54;
+static const float ROW_SPACING = 78;
 static const float OPEN_TIME = 0.45f;
 static const float CLOSE_TIME = 0.3f;
 
-static float EaseOutBack(float T)   // slight overshoot, so the panel "lands"
+
+void ShowControlsPanel(ControlsPanel& panel)
 {
-	T = std::clamp(T, 0.f, 1.f);
-	const float C = 1.4f;
-	return 1.f + (C + 1.f) * std::pow(T - 1.f, 3.f) + C * std::pow(T - 1.f, 2.f);
+	panel.visible = true;
+	panel.closing = false;
+	panel.time = 0;
+	panel.closeAmount = 0;
 }
 
-static sf::Color Faded(sf::Color Color, float Alpha01)
+void CloseControlsPanel(ControlsPanel& panel)
 {
-	Color.a = (std::uint8_t)(Color.a * std::clamp(Alpha01, 0.f, 1.f));
-	return Color;
+	if (panel.visible)
+		panel.closing = true;
 }
 
-
-ControlsPanel::ControlsPanel(const sf::Font& InUiFont, const sf::Font& InTitleFont, sf::Vector2f InScreenSize)
-	: UiFont(InUiFont), TitleFont(InTitleFont), ScreenSize(InScreenSize)
+void UpdateControlsPanel(ControlsPanel& panel, float deltaTime)
 {
-}
-
-
-void ControlsPanel::Update(float DeltaSeconds)
-{
-	if (!bVisible)
+	if (!panel.visible)
 		return;
 
-	Time += DeltaSeconds;
-	if (bClosing)
+	panel.time += deltaTime;
+	if (panel.closing)
 	{
-		CloseAmount += DeltaSeconds / CLOSE_TIME;
-		if (CloseAmount >= 1.f)
+		panel.closeAmount += deltaTime / CLOSE_TIME;
+		if (panel.closeAmount >= 1)
 		{
-			bVisible = false;
-			bClosing = false;
-			CloseAmount = 0.f;
+			panel.visible = false;
+			panel.closing = false;
+			panel.closeAmount = 0;
 		}
 	}
 }
 
 
-float ControlsPanel::DrawKeycap(sf::RenderTarget& Target, const char* Label, sf::Vector2f TopLeft, float Alpha) const
+// 0 -> 1 with a small overshoot, so the panel "lands"
+static float EaseOutBack(float t)
 {
-	sf::Text Text(UiFont, Label, UiStyle::SMALL_SIZE + 2);
-	float Width = std::max(KEY_HEIGHT, Text.getLocalBounds().size.x + 34.f);
-
-	// Darker base gives the key depth; the face sits 5 px higher
-	sf::ConvexShape Base = UiStyle::MakeRoundedRect(TopLeft + sf::Vector2f(0.f, 5.f), { Width, KEY_HEIGHT }, 10.f);
-	Base.setFillColor(Faded(sf::Color(150, 166, 186), Alpha));
-	Target.draw(Base);
-
-	sf::ConvexShape Face = UiStyle::MakeRoundedRect(TopLeft, { Width, KEY_HEIGHT }, 10.f);
-	Face.setFillColor(Faded(UiStyle::Snow, Alpha));
-	Face.setOutlineThickness(2.f);
-	Face.setOutlineColor(Faded(UiStyle::Frost, Alpha));
-	Target.draw(Face);
-
-	sf::Text Centered = UiStyle::MakeCenteredText(UiFont, Label, UiStyle::SMALL_SIZE + 2, TopLeft + sf::Vector2f(Width, KEY_HEIGHT) / 2.f, Faded(UiStyle::Navy, Alpha));
-	Target.draw(Centered);
-	return Width;
+	t = clamp(t, 0.f, 1.f);
+	const float c = 1.4f;
+	return 1 + (c + 1) * pow(t - 1, 3.f) + c * pow(t - 1, 2.f);
 }
 
-
-void ControlsPanel::Draw(sf::RenderTarget& Target) const
+static float KeyWidth(const Font& font, const char* label)
 {
-	if (!bVisible)
+	Text text(font, label, SMALL_SIZE + 2);
+	return max(KEY_HEIGHT, text.getLocalBounds().size.x + 34);   // long labels like SPACE get wider keys
+}
+
+// One drawn key: darker base under a lighter face, like a real keycap
+static void DrawKey(RenderTarget& target, const Font& font, const char* label, Vector2f topLeft, float alpha)
+{
+	float width = KeyWidth(font, label);
+
+	ConvexShape base = MakeRoundedRect(topLeft + Vector2f(0, 5), { width, KEY_HEIGHT }, 10);
+	base.setFillColor(Faded(Color(150, 166, 186), alpha));
+	target.draw(base);
+
+	ConvexShape face = MakeRoundedRect(topLeft, { width, KEY_HEIGHT }, 10);
+	face.setFillColor(Faded(SNOW, alpha));
+	face.setOutlineThickness(2);
+	face.setOutlineColor(Faded(FROST, alpha));
+	target.draw(face);
+
+	target.draw(MakeCenteredText(font, label, SMALL_SIZE + 2, topLeft + Vector2f(width, KEY_HEIGHT) / 2.f, Faded(NAVY, alpha)));
+}
+
+void DrawControlsPanel(RenderTarget& target, const ControlsPanel& panel, const Font& uiFont, const Font& titleFont)
+{
+	if (!panel.visible)
 		return;
 
-	float Open = EaseOutBack(Time / OPEN_TIME);
-	float Alpha = std::clamp(Time / OPEN_TIME, 0.f, 1.f) * (1.f - CloseAmount);
+	float open = EaseOutBack(panel.time / OPEN_TIME);
+	float alpha = clamp(panel.time / OPEN_TIME, 0.f, 1.f) * (1 - panel.closeAmount);
 
-	// Dim the world behind the panel
-	sf::RectangleShape Dim(ScreenSize);
-	Dim.setFillColor(sf::Color(14, 18, 40, (std::uint8_t)(150 * Alpha)));
-	Target.draw(Dim);
+	// Dim the game behind the panel
+	RectangleShape dim({ (float)WIDTH, (float)HEIGHT });
+	dim.setFillColor(Color(14, 18, 40, (uint8_t)(150 * alpha)));
+	target.draw(dim);
 
-	// Panel scales up from 90% with a small overshoot
-	float Scale = 0.9f + 0.1f * Open;
-	sf::Vector2f Size = PANEL_SIZE * Scale;
-	sf::Vector2f TopLeft = (ScreenSize - Size) / 2.f;
+	// Panel grows from 90% with a small overshoot
+	float scale = 0.9f + 0.1f * open;
+	Vector2f size = PANEL_SIZE * scale;
+	Vector2f topLeft = (Vector2f((float)WIDTH, (float)HEIGHT) - size) / 2.f;
 
-	sf::ConvexShape Panel = UiStyle::MakeRoundedRect(TopLeft, Size, 28.f);
-	Panel.setFillColor(sf::Color(32, 37, 53, (std::uint8_t)(235 * Alpha)));
-	Panel.setOutlineThickness(3.f);
-	Panel.setOutlineColor(Faded(UiStyle::Amber, Alpha));
-	Target.draw(Panel);
+	ConvexShape box = MakeRoundedRect(topLeft, size, 28);
+	box.setFillColor(Color(32, 37, 53, (uint8_t)(235 * alpha)));
+	box.setOutlineThickness(3);
+	box.setOutlineColor(Faded(AMBER, alpha));
+	target.draw(box);
 
-	const float CenterX = ScreenSize.x / 2.f;
-	sf::Text Title = UiStyle::MakeCenteredText(TitleFont, "HOW TO PLAY", UiStyle::HEADING_SIZE, { CenterX, TopLeft.y + 52.f }, Faded(UiStyle::Snow, Alpha));
-	Target.draw(Title);
+	float centerX = WIDTH / 2.f;
+	target.draw(MakeCenteredText(titleFont, "HOW TO PLAY", HEADING_SIZE, { centerX, topLeft.y + 52 }, Faded(SNOW, alpha)));
 
-	sf::RectangleShape Divider({ 220.f, 2.f });
-	Divider.setOrigin({ 110.f, 1.f });
-	Divider.setPosition({ CenterX, TopLeft.y + 88.f });
-	Divider.setFillColor(Faded(UiStyle::Amber, Alpha));
-	Target.draw(Divider);
+	RectangleShape divider({ 220, 2 });
+	divider.setOrigin({ 110, 1 });
+	divider.setPosition({ centerX, topLeft.y + 88 });
+	divider.setFillColor(Faded(AMBER, alpha));
+	target.draw(divider);
 
-	// Rows: keycaps right-aligned to the middle column, action text left-aligned after it
-	const float KEYS_RIGHT = CenterX - 70.f;
-	const float ACTION_LEFT = CenterX - 40.f;
-	float RowY = TopLeft.y + 120.f;
-	for (const ControlRow& Row : ROWS)
+	// Rows: keys end at keysRight, the action text starts at actionLeft
+	float keysRight = centerX - 70;
+	float actionLeft = centerX - 40;
+	float rowY = topLeft.y + 120;
+	for (const ControlRow& row : ROWS)
 	{
-		// Measure total key width first so the keys end exactly at KEYS_RIGHT
-		float TotalWidth = 0.f;
-		int KeyCount = 0;
-		for (const char* Key : Row.Keys)
+		float keysWidth = 0;
+		int keyCount = 0;
+		for (int k = 0; k < 3 && row.keys[k]; k++)
 		{
-			if (!Key) break;
-			sf::Text Measure(UiFont, Key, UiStyle::SMALL_SIZE + 2);
-			TotalWidth += std::max(KEY_HEIGHT, Measure.getLocalBounds().size.x + 34.f);
-			KeyCount++;
+			keysWidth += KeyWidth(uiFont, row.keys[k]);
+			keyCount++;
 		}
-		TotalWidth += (KeyCount - 1) * 12.f;
+		keysWidth += (keyCount - 1) * 12;
 
-		float X = KEYS_RIGHT - TotalWidth;
-		for (int K = 0; K < KeyCount; K++)
-			X += DrawKeycap(Target, Row.Keys[K], { X, RowY }, Alpha) + 12.f;
-
-		sf::Text Action(UiFont, Row.Action, UiStyle::BODY_SIZE);
-		Action.setFillColor(Faded(UiStyle::Snow, Alpha));
-		float ActionY = Row.Note ? RowY + 2.f : RowY + 12.f;
-		Action.setPosition({ ACTION_LEFT, ActionY });
-		Target.draw(Action);
-
-		if (Row.Note)
+		float x = keysRight - keysWidth;
+		for (int k = 0; k < keyCount; k++)
 		{
-			sf::Text Note(UiFont, Row.Note, UiStyle::SMALL_SIZE - 4);
-			Note.setFillColor(Faded(UiStyle::Sky, Alpha));
-			Note.setPosition({ ACTION_LEFT, RowY + 34.f });
-			Target.draw(Note);
+			DrawKey(target, uiFont, row.keys[k], { x, rowY }, alpha);
+			x += KeyWidth(uiFont, row.keys[k]) + 12;
 		}
-		RowY += ROW_SPACING;
+
+		Text action(uiFont, row.action, BODY_SIZE);
+		action.setFillColor(Faded(SNOW, alpha));
+		action.setPosition({ actionLeft, row.note ? rowY + 2 : rowY + 12 });
+		target.draw(action);
+
+		if (row.note)
+		{
+			Text note(uiFont, row.note, SMALL_SIZE - 4);
+			note.setFillColor(Faded(SKY, alpha));
+			note.setPosition({ actionLeft, rowY + 34 });
+			target.draw(note);
+		}
+		rowY += ROW_SPACING;
 	}
 
-	// Pulsing prompt
-	float Pulse = 0.7f + 0.3f * std::sin(Time * 3.f);
-	sf::Text Prompt = UiStyle::MakeCenteredText(UiFont, "PRESS ANY KEY TO BEGIN", UiStyle::SMALL_SIZE,
-		{ CenterX, TopLeft.y + Size.y - 34.f }, Faded(UiStyle::Amber, Alpha * Pulse));
-	Target.draw(Prompt);
+	// Pulsing prompt at the bottom
+	float pulse = 0.7f + 0.3f * sin(panel.time * 3);
+	target.draw(MakeCenteredText(uiFont, "PRESS ANY KEY TO BEGIN", SMALL_SIZE, { centerX, topLeft.y + size.y - 34 }, Faded(AMBER, alpha * pulse)));
 }
-
-}   // namespace FlyMoon

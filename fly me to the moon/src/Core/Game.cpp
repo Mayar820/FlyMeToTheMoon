@@ -3,112 +3,165 @@
 #include "../Screens/CreditsScreen.h"
 #include "../Screens/GameScreen.h"
 #include <iostream>
+#include <optional>
 
-namespace FlyMoon
-{
-
-// ---------------------------------------------------------------------------------------------
-// Paths are relative to the working directory, which is the project folder "fly me to the moon/"
-// (Visual Studio's default when you press F5).
-// ---------------------------------------------------------------------------------------------
-static const char* UI_FONT_PATH = "assets/fonts/Frostmoon.otf";      // our own font (tools/font/trace_specimen.py builds it)
-static const char* TITLE_FONT_PATH = "assets/fonts/Frostmoon.otf";   // same face for titles, just drawn bigger
+// Paths are relative to the project folder "fly me to the moon/" (Visual Studio's working folder on F5)
+static const char* UI_FONT_PATH = "assets/fonts/Frostmoon.otf";   // our own font (tools/font/trace_specimen.py builds it)
+static const char* TITLE_FONT_PATH = "assets/fonts/Frostmoon.otf";
 static const char* TILE_ATLAS_PATH = "assets/tiles/tiles_atlas.png";
 
-Game::Game()
-{
-	if (!UiFont.openFromFile(UI_FONT_PATH))
-		std::cerr << "Missing font: " << UI_FONT_PATH << "\n";
-	if (!TitleFont.openFromFile(TITLE_FONT_PATH))
-		std::cerr << "Missing font: " << TITLE_FONT_PATH << "\n";
+GameData game;
 
-	bHasTileAtlas = TileAtlas.loadFromFile(TILE_ATLAS_PATH);
-	if (bHasTileAtlas)
-		TileAtlas.setSmooth(true);
-	else
-		std::cerr << "Missing tile atlas (HUD will draw simple icons): " << TILE_ATLAS_PATH << "\n";
+
+void ChangeScreen(ScreenType screen)
+{
+	game.nextScreen = screen;
+	game.screenChangeRequested = true;
+}
+
+void ResetParts()
+{
+	for (int i = 0; i < PART_COUNT; i++)
+		game.collectedParts[i] = false;
+	game.levelName = "LEVEL 1 - CRASH SITE";
 }
 
 
-void Game::Run()
+// ==========================================
+// SCREENS
+// ==========================================
+
+// "static" = only this file can call it
+static void StartScreen(ScreenType screen)
 {
-	Window.create(sf::VideoMode({ WIDTH, HEIGHT }), "Fly Me To The Moon", sf::Style::Titlebar | sf::Style::Close);
-	Window.setFramerateLimit(60);
+	game.screen = screen;
+	if (screen == TITLE_SCREEN) StartTitleScreen();
+	if (screen == GAME_SCREEN) StartGameScreen();
+	if (screen == CREDITS_SCREEN) StartCreditsScreen();
+}
 
-	CurrentScreen = std::make_unique<TitleScreen>(*this);
-	sf::Clock FrameClock;
+static void ApplyScreenChange()
+{
+	if (!game.screenChangeRequested)
+		return;
+	game.screenChangeRequested = false;
+	StartScreen(game.nextScreen);
+}
 
-	while (Window.isOpen() && !bQuitRequested)
+static void HandleScreenEvent(const Event& event)
+{
+	if (game.screen == TITLE_SCREEN) HandleTitleEvent(event);
+	if (game.screen == GAME_SCREEN) HandleGameEvent(event);
+	if (game.screen == CREDITS_SCREEN) HandleCreditsEvent(event);
+}
+
+static void UpdateScreen(float deltaTime)
+{
+	if (game.screen == TITLE_SCREEN) UpdateTitleScreen(deltaTime);
+	if (game.screen == GAME_SCREEN) UpdateGameScreen(deltaTime);
+	if (game.screen == CREDITS_SCREEN) UpdateCreditsScreen(deltaTime);
+}
+
+// RenderTarget = a window OR an off-screen image, so the same drawing code works for screenshots
+static void DrawScreen(RenderTarget& target)
+{
+	if (game.screen == TITLE_SCREEN) DrawTitleScreen(target);
+	if (game.screen == GAME_SCREEN) DrawGameScreen(target);
+	if (game.screen == CREDITS_SCREEN) DrawCreditsScreen(target);
+}
+
+
+// ==========================================
+// SETUP
+// ==========================================
+
+static void LoadAssets()
+{
+	if (!game.uiFont.openFromFile(UI_FONT_PATH))
+		cout << "Missing font: " << UI_FONT_PATH << endl;
+	if (!game.titleFont.openFromFile(TITLE_FONT_PATH))
+		cout << "Missing font: " << TITLE_FONT_PATH << endl;
+
+	game.hasTileAtlas = game.tileAtlas.loadFromFile(TILE_ATLAS_PATH);
+	if (game.hasTileAtlas)
+		game.tileAtlas.setSmooth(true);
+	else
+		cout << "Missing tile atlas (HUD will draw simple icons): " << TILE_ATLAS_PATH << endl;
+}
+
+
+// Debug helper: "fly me to the moon.exe" --screenshot <title|credits|controls|game|hud> out.png
+// Renders 1.5 s of one screen off-screen (no window) and saves a PNG.
+static bool SaveScreenshot(const string& name, const string& path)
+{
+	if (name == "title") StartScreen(TITLE_SCREEN);
+	else if (name == "credits") StartScreen(CREDITS_SCREEN);
+	else if (name == "controls") StartScreen(GAME_SCREEN);   // first time in the game: "how to play" is open
+	else if (name == "game")
 	{
-		while (const std::optional Event = Window.pollEvent())
+		game.controlsSeen = true;
+		StartScreen(GAME_SCREEN);
+	}
+	else if (name == "hud")   // game screen with two parts already found, to preview the HUD slots
+	{
+		game.controlsSeen = true;
+		ResetParts();
+		game.collectedParts[PART_CRYSTAL] = true;
+		game.collectedParts[PART_GEAR] = true;
+		StartScreen(GAME_SCREEN);
+	}
+	else return false;
+
+	RenderTexture canvas({ WIDTH, HEIGHT });
+	for (int frame = 0; frame < 90; frame++)   // 1.5 s of simulated time so animations settle
+	{
+		UpdateScreen(1.f / 60.f);
+		ApplyScreenChange();
+	}
+
+	canvas.clear(Color::Black);
+	DrawScreen(canvas);
+	canvas.display();
+	return canvas.getTexture().copyToImage().saveToFile(path);
+}
+
+
+// ==========================================
+// MAIN LOOP
+// ==========================================
+
+int RunGame(int argc, char** argv)
+{
+	LoadAssets();
+
+	if (argc == 4 && string(argv[1]) == "--screenshot")
+		return SaveScreenshot(argv[2], argv[3]) ? 0 : 1;
+
+	RenderWindow window(VideoMode({ WIDTH, HEIGHT }), "Fly Me To The Moon", Style::Titlebar | Style::Close);
+	window.setFramerateLimit(60);
+
+	StartScreen(TITLE_SCREEN);
+	Clock clock;
+
+	while (window.isOpen() && !game.quitRequested)
+	{
+		while (const optional event = window.pollEvent())
 		{
-			if (Event->is<sf::Event::Closed>())
-				Window.close();
+			if (event->is<Event::Closed>())
+				window.close();
 			else
-				CurrentScreen->HandleEvent(*Event);
+				HandleScreenEvent(*event);
 		}
 
-		float DeltaSeconds = FrameClock.restart().asSeconds();
-		CurrentScreen->Update(DeltaSeconds);
+		float deltaTime = clock.restart().asSeconds();
+		UpdateScreen(deltaTime);
 
-		Window.clear(sf::Color::Black);
-		CurrentScreen->Draw(Window);
-		Window.display();
+		window.clear(Color::Black);
+		DrawScreen(window);
+		window.display();
 
-		ApplyPendingScreen();
-	}
-}
-
-
-void Game::ChangeScreen(std::unique_ptr<Screen> NewScreen)
-{
-	PendingScreen = std::move(NewScreen);
-}
-
-
-void Game::ApplyPendingScreen()
-{
-	if (PendingScreen)
-		CurrentScreen = std::move(PendingScreen);
-}
-
-
-std::unique_ptr<Screen> Game::MakeScreenByName(const std::string& ScreenName)
-{
-	if (ScreenName == "title")   return std::make_unique<TitleScreen>(*this);
-	if (ScreenName == "credits") return std::make_unique<CreditsScreen>(*this);
-	if (ScreenName == "controls") return std::make_unique<GameScreen>(*this);   // first entry shows "how to play"
-	if (ScreenName == "game")    { bHasSeenControls = true; return std::make_unique<GameScreen>(*this); }
-	if (ScreenName == "hud")     // gameplay screen with two parts already collected, to preview the HUD slots
-	{
-		bHasSeenControls = true;
-		State.Reset();
-		State.CollectedParts[(int)EShipPart::Crystal] = true;
-		State.CollectedParts[(int)EShipPart::Gear] = true;
-		return std::make_unique<GameScreen>(*this);
-	}
-	return nullptr;
-}
-
-
-bool Game::SaveScreenshot(const std::string& ScreenName, const std::string& OutputPath)
-{
-	CurrentScreen = MakeScreenByName(ScreenName);
-	if (!CurrentScreen)
-		return false;
-
-	// Off-screen target: no window pops up
-	sf::RenderTexture Canvas({ WIDTH, HEIGHT });
-	for (int Frame = 0; Frame < 90; Frame++)   // 1.5 s of simulated time so animations settle
-	{
-		CurrentScreen->Update(1.f / 60.f);
-		ApplyPendingScreen();
+		ApplyScreenChange();
 	}
 
-	Canvas.clear(sf::Color::Black);
-	CurrentScreen->Draw(Canvas);
-	Canvas.display();
-	return Canvas.getTexture().copyToImage().saveToFile(OutputPath);
+	return 0;
 }
-
-}   // namespace FlyMoon

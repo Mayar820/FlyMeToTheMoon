@@ -1,112 +1,105 @@
 #include "SnowBackdrop.h"
 #include "UiStyle.h"
+#include "../Core/Game.h"
 #include <cmath>
 #include <cstdlib>
 
-namespace FlyMoon
+static float RandomRange(float minValue, float maxValue)
 {
-
-static float RandomRange(float Min, float Max)
-{
-	return Min + (Max - Min) * (std::rand() / (float)RAND_MAX);
+	return minValue + (maxValue - minValue) * (rand() / (float)RAND_MAX);
 }
 
-
-SnowBackdrop::SnowBackdrop(sf::Vector2f InScreenSize, int SnowflakeCount)
-	: ScreenSize(InScreenSize)
+void CreateBackdrop(Backdrop& backdrop, int snowflakeCount)
 {
-	Snowflakes.resize(SnowflakeCount);
-	for (Snowflake& Flake : Snowflakes)
+	backdrop.time = 0;
+	backdrop.snowflakes.clear();
+	for (int i = 0; i < snowflakeCount; i++)
 	{
-		Flake.Position = { RandomRange(0.f, ScreenSize.x), RandomRange(0.f, ScreenSize.y) };
-		Flake.Radius = RandomRange(1.2f, 3.6f);
-		Flake.FallSpeed = 25.f + Flake.Radius * 18.f;   // bigger flakes look closer, so they fall faster
-		Flake.SwayPhase = RandomRange(0.f, 6.28f);
+		Snowflake flake;
+		flake.position = { RandomRange(0, WIDTH), RandomRange(0, HEIGHT) };
+		flake.radius = RandomRange(1.2f, 3.6f);
+		flake.fallSpeed = 25 + flake.radius * 18;   // bigger flakes look closer, so they fall faster
+		flake.swayPhase = RandomRange(0, 6.28f);
+		backdrop.snowflakes.push_back(flake);
 	}
 }
 
-
-void SnowBackdrop::Update(float DeltaSeconds)
+void UpdateBackdrop(Backdrop& backdrop, float deltaTime)
 {
-	Time += DeltaSeconds;
-	for (Snowflake& Flake : Snowflakes)
+	backdrop.time += deltaTime;
+	for (Snowflake& flake : backdrop.snowflakes)
 	{
-		Flake.Position.y += Flake.FallSpeed * DeltaSeconds;
-		Flake.Position.x += std::sin(Time * 1.3f + Flake.SwayPhase) * 12.f * DeltaSeconds;
-		if (Flake.Position.y > ScreenSize.y + 5.f)   // recycle at the top
+		flake.position.y += flake.fallSpeed * deltaTime;
+		flake.position.x += sin(backdrop.time * 1.3f + flake.swayPhase) * 12 * deltaTime;
+		if (flake.position.y > HEIGHT + 5)   // fell off the bottom: start again at the top
 		{
-			Flake.Position.y = -5.f;
-			Flake.Position.x = RandomRange(0.f, ScreenSize.x);
+			flake.position.y = -5;
+			flake.position.x = RandomRange(0, WIDTH);
 		}
 	}
 }
 
-
-void SnowBackdrop::Draw(sf::RenderTarget& Target) const
+static void DrawAurora(RenderTarget& target, float time)
 {
-	Target.draw(UiStyle::MakeVerticalGradient(ScreenSize, sf::Color(14, 18, 40), UiStyle::Slate));
-	DrawAurora(Target);
-	DrawMountains(Target);
-
-	sf::CircleShape FlakeShape;
-	FlakeShape.setFillColor(sf::Color(246, 248, 248, 200));
-	for (const Snowflake& Flake : Snowflakes)
+	// Two soft wavy ribbons glowing from transparent to color
+	Color glow[2] = { Color(60, 220, 190), Color(120, 110, 230) };
+	for (int ribbon = 0; ribbon < 2; ribbon++)
 	{
-		FlakeShape.setRadius(Flake.Radius);
-		FlakeShape.setPosition(Flake.Position);
-		Target.draw(FlakeShape);
-	}
-}
-
-
-void SnowBackdrop::DrawAurora(sf::RenderTarget& Target) const
-{
-	// Two soft wavy ribbons; each column fades from transparent to a teal glow and back
-	const sf::Color Glow[2] = { sf::Color(60, 220, 190), sf::Color(120, 110, 230) };
-	for (int Ribbon = 0; Ribbon < 2; Ribbon++)
-	{
-		sf::VertexArray Strip(sf::PrimitiveType::TriangleStrip);
-		for (float X = 0.f; X <= ScreenSize.x; X += 20.f)
+		VertexArray strip(PrimitiveType::TriangleStrip);
+		for (float x = 0; x <= WIDTH; x += 20)
 		{
-			float Wave = std::sin(X * 0.006f + Time * 0.4f + Ribbon * 2.f) * 40.f;
-			float BaseY = 90.f + Ribbon * 70.f + Wave;
-			sf::Color Top = Glow[Ribbon];
-			Top.a = 0;
-			sf::Color Bottom = Glow[Ribbon];
-			Bottom.a = (std::uint8_t)(70 + 40 * std::sin(X * 0.01f + Time));
-			Strip.append(sf::Vertex{ { X, BaseY - 60.f }, Top });
-			Strip.append(sf::Vertex{ { X, BaseY + 30.f }, Bottom });
+			float wave = sin(x * 0.006f + time * 0.4f + ribbon * 2) * 40;
+			float baseY = 90 + ribbon * 70 + wave;
+			Color top = glow[ribbon];
+			top.a = 0;
+			Color bottom = glow[ribbon];
+			bottom.a = (uint8_t)(70 + 40 * sin(x * 0.01f + time));
+			strip.append(Vertex{ { x, baseY - 60 }, top });
+			strip.append(Vertex{ { x, baseY + 30 }, bottom });
 		}
-		Target.draw(Strip, sf::BlendAdd);
+		target.draw(strip, BlendAdd);
 	}
 }
 
-
-void SnowBackdrop::DrawMountains(sf::RenderTarget& Target) const
+static void DrawMountains(RenderTarget& target)
 {
-	// Far range (lighter) then near range (darker): fixed peaks, no randomness, so screenshots are stable
-	const float FarPeaks[] = { 430, 300, 380, 250, 360, 290, 400, 320, 430 };
-	const float NearPeaks[] = { 560, 470, 520, 440, 500, 460, 540, 480, 560 };
-	const sf::Color Colors[2] = { sf::Color(96, 118, 160), sf::Color(52, 68, 100) };
+	// Far range (lighter) then near range (darker). Fixed peaks, so screenshots always match.
+	float farPeaks[9] = { 430, 300, 380, 250, 360, 290, 400, 320, 430 };
+	float nearPeaks[9] = { 560, 470, 520, 440, 500, 460, 540, 480, 560 };
+	Color colors[2] = { Color(96, 118, 160), Color(52, 68, 100) };
 
-	for (int Layer = 0; Layer < 2; Layer++)
+	for (int layer = 0; layer < 2; layer++)
 	{
-		const float* Peaks = Layer == 0 ? FarPeaks : NearPeaks;
-		sf::VertexArray Range(sf::PrimitiveType::TriangleStrip);
-		for (int I = 0; I < 9; I++)
+		VertexArray range(PrimitiveType::TriangleStrip);
+		for (int i = 0; i < 9; i++)
 		{
-			float X = ScreenSize.x * I / 8.f;
-			Range.append(sf::Vertex{ { X, Peaks[I] }, Colors[Layer] });
-			Range.append(sf::Vertex{ { X, ScreenSize.y }, Colors[Layer] });
+			float x = WIDTH * i / 8.f;
+			float peak = (layer == 0) ? farPeaks[i] : nearPeaks[i];
+			range.append(Vertex{ { x, peak }, colors[layer] });
+			range.append(Vertex{ { x, (float)HEIGHT }, colors[layer] });
 		}
-		Target.draw(Range);
+		target.draw(range);
 	}
 
-	// Snow ground strip
-	sf::RectangleShape Ground({ ScreenSize.x, 90.f });
-	Ground.setPosition({ 0.f, ScreenSize.y - 90.f });
-	Ground.setFillColor(UiStyle::Frost);
-	Target.draw(Ground);
+	// Snowy ground strip
+	RectangleShape ground({ (float)WIDTH, 90 });
+	ground.setPosition({ 0, HEIGHT - 90.f });
+	ground.setFillColor(FROST);
+	target.draw(ground);
 }
 
-}   // namespace FlyMoon
+void DrawBackdrop(RenderTarget& target, const Backdrop& backdrop)
+{
+	target.draw(MakeVerticalGradient({ (float)WIDTH, (float)HEIGHT }, Color(14, 18, 40), SLATE));
+	DrawAurora(target, backdrop.time);
+	DrawMountains(target);
+
+	CircleShape flakeShape;
+	flakeShape.setFillColor(Color(246, 248, 248, 200));
+	for (const Snowflake& flake : backdrop.snowflakes)
+	{
+		flakeShape.setRadius(flake.radius);
+		flakeShape.setPosition(flake.position);
+		target.draw(flakeShape);
+	}
+}

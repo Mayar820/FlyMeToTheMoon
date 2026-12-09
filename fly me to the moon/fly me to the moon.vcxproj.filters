@@ -42,9 +42,6 @@
     <ClCompile Include="src\Core\Game.cpp">
       <Filter>src\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Gameplay\LevelSession.cpp">
-      <Filter>src\Gameplay</Filter>
-    </ClCompile>
     <ClCompile Include="src\Screens\CreditsScreen.cpp">
       <Filter>src\Screens</Filter>
     </ClCompile>
@@ -82,15 +79,6 @@
     </ClInclude>
     <ClInclude Include="src\Core\Game.h">
       <Filter>src\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Core\GameState.h">
-      <Filter>src\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Core\Screen.h">
-      <Filter>src\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Gameplay\LevelSession.h">
-      <Filter>src\Gameplay</Filter>
     </ClInclude>
     <ClInclude Include="src\Screens\CreditsScreen.h">
       <Filter>src\Screens</Filter>

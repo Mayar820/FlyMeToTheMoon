@@ -1,123 +1,114 @@
 #include "TitleScreen.h"
-#include "CreditsScreen.h"
-#include "GameScreen.h"
 #include "../Core/Game.h"
+#include "../UI/MenuButton.h"
+#include "../UI/SnowBackdrop.h"
 #include "../UI/UiStyle.h"
 #include <cmath>
 
-namespace FlyMoon
-{
+// Menu items, in the order they appear on screen
+enum MenuItem { MENU_START, MENU_CREDITS, MENU_QUIT };
+const int MENU_COUNT = 3;
 
-TitleScreen::TitleScreen(Game& InGame)
-	: Screen(InGame), Backdrop(InGame.GetSize())
-{
-	const sf::Vector2f ScreenSize = TheGame.GetSize();
-	const sf::Vector2f BUTTON_SIZE = { 320.f, 66.f };
-	const float FIRST_BUTTON_Y = 390.f;
-	const float BUTTON_SPACING = 88.f;
+// This screen's data ("static" = only this file can see it)
+static Backdrop backdrop;
+static MenuButton buttons[MENU_COUNT];
+static int selected = 0;
+static float titleTime = 0;   // makes the title float up and down
 
-	const char* Labels[] = { "START", "CREDITS", "QUIT" };
-	for (int I = 0; I < 3; I++)
-		Buttons.emplace_back(TheGame.GetUiFont(), Labels[I], sf::Vector2f(ScreenSize.x / 2.f, FIRST_BUTTON_Y + I * BUTTON_SPACING), BUTTON_SIZE);
+
+static void Select(int index)
+{
+	selected = (index + MENU_COUNT) % MENU_COUNT;   // wraps around both ways
+	for (int i = 0; i < MENU_COUNT; i++)
+		buttons[i].selected = (i == selected);
+}
+
+static void Press(int item)
+{
+	if (item == MENU_START)
+	{
+		ResetParts();
+		ChangeScreen(GAME_SCREEN);
+	}
+	if (item == MENU_CREDITS) ChangeScreen(CREDITS_SCREEN);
+	if (item == MENU_QUIT) game.quitRequested = true;
+}
+
+
+void StartTitleScreen()
+{
+	CreateBackdrop(backdrop, 140);
+	titleTime = 0;
+
+	const char* labels[MENU_COUNT] = { "START", "CREDITS", "QUIT" };
+	for (int i = 0; i < MENU_COUNT; i++)
+		buttons[i] = CreateMenuButton(labels[i], { WIDTH / 2.f, 390.f + i * 88 }, { 320, 66 });
 
 	Select(0);
 }
 
-
-void TitleScreen::Select(int Index)
+void HandleTitleEvent(const Event& event)
 {
-	SelectedIndex = (Index + (int)Buttons.size()) % (int)Buttons.size();   // wraps around both ways
-	for (int I = 0; I < (int)Buttons.size(); I++)
-		Buttons[I].SetSelected(I == SelectedIndex);
-}
-
-
-void TitleScreen::Press(EMenuItem Item)
-{
-	switch (Item)
+	if (const auto* key = event.getIf<Event::KeyPressed>())
 	{
-	case EMenuItem::Start:
-		TheGame.GetState().Reset();
-		TheGame.ChangeScreen(std::make_unique<GameScreen>(TheGame));
-		break;
-	case EMenuItem::Credits:
-		TheGame.ChangeScreen(std::make_unique<CreditsScreen>(TheGame));
-		break;
-	case EMenuItem::Quit:
-		TheGame.Quit();
-		break;
+		if (key->code == Keyboard::Key::Up || key->code == Keyboard::Key::W) Select(selected - 1);
+		else if (key->code == Keyboard::Key::Down || key->code == Keyboard::Key::S) Select(selected + 1);
+		else if (key->code == Keyboard::Key::Enter || key->code == Keyboard::Key::Space) Press(selected);
+		else if (key->code == Keyboard::Key::Escape) Press(MENU_QUIT);
+	}
+	else if (const auto* move = event.getIf<Event::MouseMoved>())
+	{
+		Vector2f mouse((float)move->position.x, (float)move->position.y);
+		for (int i = 0; i < MENU_COUNT; i++)
+		{
+			if (IsInsideButton(buttons[i], mouse) && i != selected)
+				Select(i);
+		}
+	}
+	else if (const auto* click = event.getIf<Event::MouseButtonPressed>())
+	{
+		Vector2f mouse((float)click->position.x, (float)click->position.y);
+		for (int i = 0; i < MENU_COUNT; i++)
+		{
+			if (click->button == Mouse::Button::Left && IsInsideButton(buttons[i], mouse))
+				Press(i);
+		}
 	}
 }
 
-
-void TitleScreen::HandleEvent(const sf::Event& Event)
+void UpdateTitleScreen(float deltaTime)
 {
-	if (const auto* Key = Event.getIf<sf::Event::KeyPressed>())
-	{
-		using K = sf::Keyboard::Key;
-		if (Key->code == K::Up || Key->code == K::W)          Select(SelectedIndex - 1);
-		else if (Key->code == K::Down || Key->code == K::S)   Select(SelectedIndex + 1);
-		else if (Key->code == K::Enter || Key->code == K::Space) Press((EMenuItem)SelectedIndex);
-		else if (Key->code == K::Escape)                      Press(EMenuItem::Quit);
-	}
-	else if (const auto* Move = Event.getIf<sf::Event::MouseMoved>())
-	{
-		sf::Vector2f Mouse((float)Move->position.x, (float)Move->position.y);
-		for (int I = 0; I < (int)Buttons.size(); I++)
-			if (Buttons[I].Contains(Mouse) && I != SelectedIndex) Select(I);
-	}
-	else if (const auto* Click = Event.getIf<sf::Event::MouseButtonPressed>())
-	{
-		sf::Vector2f Mouse((float)Click->position.x, (float)Click->position.y);
-		for (int I = 0; I < (int)Buttons.size(); I++)
-			if (Click->button == sf::Mouse::Button::Left && Buttons[I].Contains(Mouse)) Press((EMenuItem)I);
-	}
+	titleTime += deltaTime;
+	UpdateBackdrop(backdrop, deltaTime);
+	for (int i = 0; i < MENU_COUNT; i++)
+		UpdateMenuButton(buttons[i], deltaTime);
 }
 
-
-void TitleScreen::Update(float DeltaSeconds)
+void DrawTitleScreen(RenderTarget& target)
 {
-	Time += DeltaSeconds;
-	Backdrop.Update(DeltaSeconds);
-	for (MenuButton& Each : Buttons)
-		Each.Update(DeltaSeconds);
-}
+	DrawBackdrop(target, backdrop);
 
-
-void TitleScreen::Draw(sf::RenderTarget& Target)
-{
-	Backdrop.Draw(Target);
-	DrawTitle(Target);
-	for (const MenuButton& Each : Buttons)
-		Each.Draw(Target);
-}
-
-
-void TitleScreen::DrawTitle(sf::RenderTarget& Target) const
-{
-	const sf::Vector2f ScreenSize = TheGame.GetSize();
-	float Bob = std::sin(Time * 1.5f) * 6.f;   // the title floats gently, like it's flying to the moon
+	float bob = sin(titleTime * 1.5f) * 6;   // the title floats gently, like it's flying to the moon
 
 	// Moon behind the title
-	sf::CircleShape Moon(70.f);
-	Moon.setOrigin({ 70.f, 70.f });
-	Moon.setPosition({ ScreenSize.x / 2.f + 330.f, 120.f + Bob * 0.5f });
-	Moon.setFillColor(sf::Color(250, 236, 200));
-	Moon.setOutlineThickness(14.f);
-	Moon.setOutlineColor(sf::Color(250, 236, 200, 45));
-	Target.draw(Moon);
+	CircleShape moon(70);
+	moon.setOrigin({ 70, 70 });
+	moon.setPosition({ WIDTH / 2.f + 330, 120 + bob * 0.5f });
+	moon.setFillColor(Color(250, 236, 200));
+	moon.setOutlineThickness(14);
+	moon.setOutlineColor(Color(250, 236, 200, 45));
+	target.draw(moon);
 
-	sf::Text Title = UiStyle::MakeCenteredText(TheGame.GetTitleFont(), "FLY ME TO THE MOON", UiStyle::TITLE_SIZE - 8,
-		{ ScreenSize.x / 2.f, 190.f + Bob }, UiStyle::Snow);
-	Title.setOutlineThickness(6.f);
-	Title.setOutlineColor(UiStyle::Navy);
-	Target.draw(Title);
+	Text title = MakeCenteredText(game.titleFont, "FLY ME TO THE MOON", TITLE_SIZE - 8, { WIDTH / 2.f, 190 + bob }, SNOW);
+	title.setOutlineThickness(6);
+	title.setOutlineColor(NAVY);
+	target.draw(title);
 
-	sf::Text Subtitle = UiStyle::MakeCenteredText(TheGame.GetUiFont(), "TINY WORLD,  BIG PROBLEMS", UiStyle::BODY_SIZE,
-		{ ScreenSize.x / 2.f, 270.f + Bob }, UiStyle::Amber);
-	Subtitle.setOutlineThickness(3.f);
-	Subtitle.setOutlineColor(UiStyle::Navy);
-	Target.draw(Subtitle);
+	Text subtitle = MakeCenteredText(game.uiFont, "TINY WORLD,  BIG PROBLEMS", BODY_SIZE, { WIDTH / 2.f, 270 + bob }, AMBER);
+	subtitle.setOutlineThickness(3);
+	subtitle.setOutlineColor(NAVY);
+	target.draw(subtitle);
+
+	for (int i = 0; i < MENU_COUNT; i++)
+		DrawMenuButton(target, buttons[i], game.uiFont);
 }
-
-}   // namespace FlyMoon

@@ -2,62 +2,54 @@
 #include "UiStyle.h"
 #include <algorithm>
 
-namespace FlyMoon
+MenuButton CreateMenuButton(const string& label, Vector2f center, Vector2f size)
 {
-
-MenuButton::MenuButton(const sf::Font& InFont, const std::string& InLabel, sf::Vector2f InCenter, sf::Vector2f InSize)
-	: Font(InFont), Label(InLabel), Center(InCenter), Size(InSize)
-{
+	MenuButton button;
+	button.label = label;
+	button.center = center;
+	button.size = size;
+	return button;
 }
 
-
-bool MenuButton::Contains(sf::Vector2f Point) const
+bool IsInsideButton(const MenuButton& button, Vector2f point)
 {
-	sf::FloatRect Area(Center - Size / 2.f, Size);
-	return Area.contains(Point);
+	FloatRect area(button.center - button.size / 2.f, button.size);
+	return area.contains(point);
 }
 
-
-void MenuButton::Update(float DeltaSeconds)
+void UpdateMenuButton(MenuButton& button, float deltaTime)
 {
-	const float EASE_SPEED = 10.f;
-	float Target = bSelected ? 1.f : 0.f;
-	HighlightAmount += (Target - HighlightAmount) * std::min(1.f, EASE_SPEED * DeltaSeconds);
+	const float EASE_SPEED = 10;
+	float goal = button.selected ? 1.f : 0.f;
+	button.highlight += (goal - button.highlight) * min(1.f, EASE_SPEED * deltaTime);
 }
 
-
-static sf::Color Lerp(sf::Color A, sf::Color B, float T)
+static Color Mix(Color a, Color b, float t)
 {
-	return sf::Color(
-		(std::uint8_t)(A.r + (B.r - A.r) * T),
-		(std::uint8_t)(A.g + (B.g - A.g) * T),
-		(std::uint8_t)(A.b + (B.b - A.b) * T),
-		(std::uint8_t)(A.a + (B.a - A.a) * T));
+	return Color((uint8_t)(a.r + (b.r - a.r) * t), (uint8_t)(a.g + (b.g - a.g) * t),
+		(uint8_t)(a.b + (b.b - a.b) * t), (uint8_t)(a.a + (b.a - a.a) * t));
 }
 
-
-void MenuButton::Draw(sf::RenderTarget& Target) const
+void DrawMenuButton(RenderTarget& target, const MenuButton& button, const Font& font)
 {
-	float Scale = 1.f + 0.08f * HighlightAmount;
-	sf::Vector2f DrawSize = Size * Scale;
-	sf::Vector2f TopLeft = Center - DrawSize / 2.f;
+	float scale = 1 + 0.08f * button.highlight;
+	Vector2f drawSize = button.size * scale;
+	Vector2f topLeft = button.center - drawSize / 2.f;
 
 	// Shadow, then panel
-	sf::ConvexShape Shadow = UiStyle::MakeRoundedRect(TopLeft + sf::Vector2f(0.f, 6.f), DrawSize, 18.f);
-	Shadow.setFillColor(sf::Color(0, 0, 0, 90));
-	Target.draw(Shadow);
+	ConvexShape shadow = MakeRoundedRect(topLeft + Vector2f(0, 6), drawSize, 18);
+	shadow.setFillColor(Color(0, 0, 0, 90));
+	target.draw(shadow);
 
-	sf::ConvexShape Panel = UiStyle::MakeRoundedRect(TopLeft, DrawSize, 18.f);
-	Panel.setFillColor(Lerp(UiStyle::Slate, UiStyle::Amber, HighlightAmount));
-	Panel.setOutlineThickness(3.f);
-	Panel.setOutlineColor(Lerp(UiStyle::Sky, UiStyle::Snow, HighlightAmount));
-	Target.draw(Panel);
+	ConvexShape panel = MakeRoundedRect(topLeft, drawSize, 18);
+	panel.setFillColor(Mix(SLATE, AMBER, button.highlight));
+	panel.setOutlineThickness(3);
+	panel.setOutlineColor(Mix(SKY, SNOW, button.highlight));
+	target.draw(panel);
 
-	sf::Text Text = UiStyle::MakeCenteredText(Font, Label, UiStyle::BUTTON_SIZE, Center, UiStyle::Snow);
-	Text.setScale({ Scale, Scale });
-	Text.setOutlineThickness(2.f);
-	Text.setOutlineColor(sf::Color(0, 0, 0, 80));
-	Target.draw(Text);
+	Text text = MakeCenteredText(font, button.label, BUTTON_SIZE, button.center, SNOW);
+	text.setScale({ scale, scale });
+	text.setOutlineThickness(2);
+	text.setOutlineColor(Color(0, 0, 0, 80));
+	target.draw(text);
 }
-
-}   // namespace FlyMoon

@@ -143,7 +143,6 @@
     <ClCompile Include="fly me to the moon.cpp" />
     <ClCompile Include="Movement.cpp" />
     <ClCompile Include="src\Core\Game.cpp" />
-    <ClCompile Include="src\Gameplay\LevelSession.cpp" />
     <ClCompile Include="src\Screens\CreditsScreen.cpp" />
     <ClCompile Include="src\Screens\GameScreen.cpp" />
     <ClCompile Include="src\Screens\TitleScreen.cpp" />
@@ -158,9 +157,6 @@
     <ClInclude Include="Movement.h" />
     <ClInclude Include="src\Core\Controls.h" />
     <ClInclude Include="src\Core\Game.h" />
-    <ClInclude Include="src\Core\GameState.h" />
-    <ClInclude Include="src\Core\Screen.h" />
-    <ClInclude Include="src\Gameplay\LevelSession.h" />
     <ClInclude Include="src\Screens\CreditsScreen.h" />
     <ClInclude Include="src\Screens\GameScreen.h" />
     <ClInclude Include="src\Screens\TitleScreen.h" />

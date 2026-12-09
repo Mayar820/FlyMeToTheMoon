@@ -1,63 +1,54 @@
-// Owns the window, the main loop, shared resources and the active screen.
-
 #pragma once
 
-#include "Screen.h"
-#include "GameState.h"
 #include <SFML/Graphics.hpp>
-#include <memory>
-#include <optional>
 #include <string>
 
-namespace FlyMoon
+using namespace std;
+using namespace sf;
+
+// ==========================================
+// GAME SETTINGS
+// ==========================================
+
+const unsigned WIDTH = 1280;
+const unsigned HEIGHT = 720;
+
+// Ship parts, in the order the HUD shows them
+const int PART_COUNT = 3;
+const int PART_CRYSTAL = 0;   // level 1
+const int PART_GEAR = 1;      // level 2
+const int PART_FIN = 2;       // level 3
+
+enum ScreenType { TITLE_SCREEN, GAME_SCREEN, CREDITS_SCREEN };
+
+// ==========================================
+// SHARED GAME DATA
+// ==========================================
+
+struct GameData
 {
+	Font uiFont;              // buttons, HUD, body text
+	Font titleFont;           // big headings
+	Texture tileAtlas;        // the artists' 64 px tiles (HUD part icons)
+	bool hasTileAtlas = false;
 
-/**
- * The whole program. main() only creates a Game and calls Run().
- *
- * Screens never delete themselves: they ask for a change with ChangeScreen(), and the switch
- * happens at the end of the frame, so the old screen finishes its frame safely.
- */
-class Game
-{
-public:
-	static constexpr unsigned WIDTH = 1280;
-	static constexpr unsigned HEIGHT = 720;
+	ScreenType screen = TITLE_SCREEN;
+	ScreenType nextScreen = TITLE_SCREEN;
+	bool screenChangeRequested = false;   // the switch happens at the end of the frame
+	bool quitRequested = false;
+	bool controlsSeen = false;            // "how to play" shows only the first time Start is pressed
 
-	Game();
-
-	/** Normal play: opens the window and loops until it is closed. */
-	void Run();
-
-	/** Debug helper: renders a few frames of one screen and saves a PNG ("title", "credits", "game"). */
-	bool SaveScreenshot(const std::string& ScreenName, const std::string& OutputPath);
-
-	void ChangeScreen(std::unique_ptr<Screen> NewScreen);
-	void Quit() { bQuitRequested = true; }
-
-	sf::Vector2f GetSize() const { return { (float)WIDTH, (float)HEIGHT }; }
-	const sf::Font& GetUiFont() const { return UiFont; }         // buttons, HUD, body text
-	const sf::Font& GetTitleFont() const { return TitleFont; }   // big decorative headings only
-	bool HasSeenControls() const { return bHasSeenControls; }
-	void MarkControlsSeen() { bHasSeenControls = true; }
-	sf::Texture* GetTileAtlas() { return bHasTileAtlas ? &TileAtlas : nullptr; }   // null if the art is missing
-	GameState& GetState() { return State; }
-
-private:
-	void ApplyPendingScreen();
-	std::unique_ptr<Screen> MakeScreenByName(const std::string& ScreenName);
-
-	sf::RenderWindow Window;
-	sf::Font UiFont;
-	sf::Font TitleFont;
-	bool bHasSeenControls = false;   // the controls panel shows once, the first time the player presses Start
-	sf::Texture TileAtlas;
-	bool bHasTileAtlas = false;
-	GameState State;
-
-	std::unique_ptr<Screen> CurrentScreen;
-	std::unique_ptr<Screen> PendingScreen;   // applied at the end of the frame
-	bool bQuitRequested = false;
+	// Gameplay writes these, the HUD only reads them
+	bool collectedParts[PART_COUNT] = {};
+	string levelName = "LEVEL 1 - CRASH SITE";
 };
 
-}   // namespace FlyMoon
+extern GameData game;   // the one shared copy is in Game.cpp
+
+// ==========================================
+// HELPER METHODS
+// ==========================================
+
+int RunGame(int argc, char** argv);
+void ChangeScreen(ScreenType screen);
+void ResetParts();

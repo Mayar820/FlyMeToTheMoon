@@ -1,37 +1,27 @@
-// Animated winter background for menu screens: night sky, aurora, mountain silhouettes, falling snow.
-// Drawn entirely in code so menus work before the artists' backgrounds exist.
-
 #pragma once
 
 #include <SFML/Graphics.hpp>
 #include <vector>
 
-namespace FlyMoon
+using namespace std;
+using namespace sf;
+
+// Animated winter background for the menus: night sky, aurora, mountains, falling snow (all drawn in code).
+
+struct Snowflake
 {
-
-class SnowBackdrop
-{
-public:
-	explicit SnowBackdrop(sf::Vector2f InScreenSize, int SnowflakeCount = 140);
-
-	void Update(float DeltaSeconds);
-	void Draw(sf::RenderTarget& Target) const;
-
-private:
-	struct Snowflake
-	{
-		sf::Vector2f Position;
-		float Radius = 2.f;
-		float FallSpeed = 40.f;   // pixels per second
-		float SwayPhase = 0.f;    // offsets the side-to-side drift so flakes don't move in sync
-	};
-
-	void DrawAurora(sf::RenderTarget& Target) const;
-	void DrawMountains(sf::RenderTarget& Target) const;
-
-	sf::Vector2f ScreenSize;
-	std::vector<Snowflake> Snowflakes;
-	float Time = 0.f;
+	Vector2f position;
+	float radius = 2;
+	float fallSpeed = 40;   // pixels per second
+	float swayPhase = 0;    // so the flakes don't all drift in sync
 };
 
-}   // namespace FlyMoon
+struct Backdrop
+{
+	vector<Snowflake> snowflakes;
+	float time = 0;
+};
+
+void CreateBackdrop(Backdrop& backdrop, int snowflakeCount);
+void UpdateBackdrop(Backdrop& backdrop, float deltaTime);
+void DrawBackdrop(RenderTarget& target, const Backdrop& backdrop);
