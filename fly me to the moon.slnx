@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="fly me to the moon/fly me to the moon.vcxproj" Id="739bf9e9-7a16-4a1a-87a6-d71af5a7fdda" />
+  <Project Path="fly me to the moon/fly me to the moon.vcxproj" />
 </Solution>
