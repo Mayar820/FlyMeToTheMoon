@@ -1,4 +1,4 @@
-// In-game HUD: three ship-part slots (top-left), level name (top-right) and short hint messages (top center).
+// In-game HUD: three ship-part slots (top-left), level title (top-right, fades out) and hint messages (top center).
 
 #pragma once
 
@@ -13,6 +13,9 @@ namespace FlyMoon
 /**
  * Reads GameState every frame; gameplay never calls the HUD to change the slots.
  * When a part becomes collected, its slot "pops" (scale bounce + glow) automatically.
+ * When GameState.LevelName changes, the level title shows for a few seconds, then fades away.
+ *
+ * The whole HUD is drawn into one layer and shown at HUD_OPACITY, so the level stays readable behind it.
  *
  * ShowHint() is the one call gameplay may use, e.g. for the small tutorial texts:
  *     Hud.ShowHint("PUSH THE ROCK INTO THE GAP", 4.f);
@@ -36,9 +39,13 @@ private:
 	const sf::Font& Font;
 	sf::Texture* TileAtlas;   // the artists' 64 px atlas; null = draw simple shapes instead
 	sf::Vector2f ScreenSize;
+	mutable sf::RenderTexture Layer;   // the HUD is drawn here first, then shown semi-transparent in one pass
 
 	std::array<bool, 3> PreviouslyCollected = { false, false, false };
 	std::array<float, 3> PopTimers = { 0.f, 0.f, 0.f };   // counts down from POP_DURATION after a pickup
+
+	std::string ShownLevelName;
+	float LevelNameTime = 0.f;   // seconds since the level title appeared
 
 	std::string HintMessage;
 	float HintTimeLeft = 0.f;
