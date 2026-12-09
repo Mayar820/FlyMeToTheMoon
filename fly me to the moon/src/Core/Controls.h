@@ -5,6 +5,9 @@
 
 #include <SFML/Window/Keyboard.hpp>
 
+namespace FlyMoon
+{
+
 namespace Controls
 {
 	using Key = sf::Keyboard::Key;
@@ -17,3 +20,5 @@ namespace Controls
 	const Key PUSH_PULL = Key::E;        // hold next to a block, then walk to push or pull it
 	const Key MENU = Key::Escape;
 }
+
+}   // namespace FlyMoon

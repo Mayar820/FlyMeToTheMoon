@@ -5,6 +5,9 @@
 
 #include <SFML/Graphics.hpp>
 
+namespace FlyMoon
+{
+
 /**
  * Owned by GameScreen. While IsVisible(), the game should ignore gameplay input;
  * any key or click starts the closing fade (Dismiss), and the panel hides itself when the fade ends.
@@ -34,3 +37,5 @@ private:
 	float Time = 0.f;          // time since Show(), drives the open animation and the pulsing prompt
 	float CloseAmount = 0.f;   // 0 -> 1 while closing
 };
+
+}   // namespace FlyMoon

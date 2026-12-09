@@ -6,6 +6,9 @@
 #include <cmath>
 #include <cstdlib>
 
+namespace FlyMoon
+{
+
 // ---------------------------------------------------------------------------------------------
 // The only place to edit names. Each group gets its own panel, left to right.
 // (Group titles are a guess: please confirm with the team.)
@@ -306,3 +309,5 @@ void CreditsScreen::DrawFooter(sf::RenderTarget& Target) const
 	Thanks.setLetterSpacing(2.f);
 	Target.draw(Thanks);
 }
+
+}   // namespace FlyMoon

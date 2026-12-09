@@ -4,6 +4,9 @@
 #include "../Screens/GameScreen.h"
 #include <iostream>
 
+namespace FlyMoon
+{
+
 // ---------------------------------------------------------------------------------------------
 // Paths are relative to the working directory, which is the project folder "fly me to the moon/"
 // (Visual Studio's default when you press F5).
@@ -76,13 +79,12 @@ std::unique_ptr<Screen> Game::MakeScreenByName(const std::string& ScreenName)
 	if (ScreenName == "credits") return std::make_unique<CreditsScreen>(*this);
 	if (ScreenName == "controls") return std::make_unique<GameScreen>(*this);   // first entry shows "how to play"
 	if (ScreenName == "game")    { bHasSeenControls = true; return std::make_unique<GameScreen>(*this); }
-	if (ScreenName == "hud")     // gameplay screen with two parts already collected, to preview the HUD
+	if (ScreenName == "hud")     // gameplay screen with two parts already collected, to preview the HUD slots
 	{
 		bHasSeenControls = true;
 		State.Reset();
 		State.CollectedParts[(int)EShipPart::Crystal] = true;
 		State.CollectedParts[(int)EShipPart::Gear] = true;
-		State.LevelName = "LEVEL 2 - GIANT MOUNTAINS";
 		return std::make_unique<GameScreen>(*this);
 	}
 	return nullptr;
@@ -108,3 +110,5 @@ bool Game::SaveScreenshot(const std::string& ScreenName, const std::string& Outp
 	Canvas.display();
 	return Canvas.getTexture().copyToImage().saveToFile(OutputPath);
 }
+
+}   // namespace FlyMoon

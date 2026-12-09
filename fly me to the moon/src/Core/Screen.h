@@ -4,6 +4,9 @@
 
 #include <SFML/Graphics.hpp>
 
+namespace FlyMoon
+{
+
 class Game;
 
 /**
@@ -25,3 +28,5 @@ public:
 protected:
 	Game& TheGame;   // access to the window size, shared font, game state and screen switching
 };
+
+}   // namespace FlyMoon

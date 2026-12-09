@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 
+namespace FlyMoon
+{
+
 /**
  * Names and group titles live in the CREDIT_GROUPS table in CreditsScreen.cpp; edit only that table.
  * Esc / Enter / Backspace / Space / click returns to the title screen.
@@ -39,3 +42,5 @@ private:
 	std::vector<Star> Stars;
 	float Time = 0.f;   // drives the fade-ins, the twinkle and the moon glow
 };
+
+}   // namespace FlyMoon

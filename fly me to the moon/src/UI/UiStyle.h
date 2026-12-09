@@ -6,6 +6,9 @@
 #include <SFML/Graphics.hpp>
 #include <string>
 
+namespace FlyMoon
+{
+
 namespace UiStyle
 {
 	// --- Mood board palette -------------------------------------------------------------------
@@ -41,3 +44,5 @@ namespace UiStyle
 	/** Vertical gradient filling a rectangle (used for skies). */
 	sf::VertexArray MakeVerticalGradient(sf::Vector2f Size, sf::Color Top, sf::Color Bottom);
 }
+
+}   // namespace FlyMoon

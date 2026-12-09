@@ -3,9 +3,12 @@
 #pragma once
 
 #include "../Core/Screen.h"
-#include "../UI/Button.h"
+#include "../UI/MenuButton.h"
 #include "../UI/SnowBackdrop.h"
 #include <vector>
+
+namespace FlyMoon
+{
 
 /**
  * Controls: Up/Down or W/S to choose, Enter/Space to press, mouse hover + click also work.
@@ -28,7 +31,9 @@ private:
 	void DrawTitle(sf::RenderTarget& Target) const;
 
 	SnowBackdrop Backdrop;
-	std::vector<Button> Buttons;   // index matches EMenuItem
+	std::vector<MenuButton> Buttons;   // index matches EMenuItem
 	int SelectedIndex = 0;
 	float Time = 0.f;              // drives the title's gentle bobbing
 };
+
+}   // namespace FlyMoon

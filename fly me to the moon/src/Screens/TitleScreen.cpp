@@ -5,6 +5,9 @@
 #include "../UI/UiStyle.h"
 #include <cmath>
 
+namespace FlyMoon
+{
+
 TitleScreen::TitleScreen(Game& InGame)
 	: Screen(InGame), Backdrop(InGame.GetSize())
 {
@@ -76,7 +79,7 @@ void TitleScreen::Update(float DeltaSeconds)
 {
 	Time += DeltaSeconds;
 	Backdrop.Update(DeltaSeconds);
-	for (Button& Each : Buttons)
+	for (MenuButton& Each : Buttons)
 		Each.Update(DeltaSeconds);
 }
 
@@ -85,7 +88,7 @@ void TitleScreen::Draw(sf::RenderTarget& Target)
 {
 	Backdrop.Draw(Target);
 	DrawTitle(Target);
-	for (const Button& Each : Buttons)
+	for (const MenuButton& Each : Buttons)
 		Each.Draw(Target);
 }
 
@@ -116,3 +119,5 @@ void TitleScreen::DrawTitle(sf::RenderTarget& Target) const
 	Subtitle.setOutlineColor(UiStyle::Navy);
 	Target.draw(Subtitle);
 }
+
+}   // namespace FlyMoon

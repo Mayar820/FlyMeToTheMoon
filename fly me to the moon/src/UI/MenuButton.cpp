@@ -1,21 +1,24 @@
-#include "Button.h"
+#include "MenuButton.h"
 #include "UiStyle.h"
 #include <algorithm>
 
-Button::Button(const sf::Font& InFont, const std::string& InLabel, sf::Vector2f InCenter, sf::Vector2f InSize)
+namespace FlyMoon
+{
+
+MenuButton::MenuButton(const sf::Font& InFont, const std::string& InLabel, sf::Vector2f InCenter, sf::Vector2f InSize)
 	: Font(InFont), Label(InLabel), Center(InCenter), Size(InSize)
 {
 }
 
 
-bool Button::Contains(sf::Vector2f Point) const
+bool MenuButton::Contains(sf::Vector2f Point) const
 {
 	sf::FloatRect Area(Center - Size / 2.f, Size);
 	return Area.contains(Point);
 }
 
 
-void Button::Update(float DeltaSeconds)
+void MenuButton::Update(float DeltaSeconds)
 {
 	const float EASE_SPEED = 10.f;
 	float Target = bSelected ? 1.f : 0.f;
@@ -33,7 +36,7 @@ static sf::Color Lerp(sf::Color A, sf::Color B, float T)
 }
 
 
-void Button::Draw(sf::RenderTarget& Target) const
+void MenuButton::Draw(sf::RenderTarget& Target) const
 {
 	float Scale = 1.f + 0.08f * HighlightAmount;
 	sf::Vector2f DrawSize = Size * Scale;
@@ -56,3 +59,5 @@ void Button::Draw(sf::RenderTarget& Target) const
 	Text.setOutlineColor(sf::Color(0, 0, 0, 80));
 	Target.draw(Text);
 }
+
+}   // namespace FlyMoon

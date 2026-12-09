@@ -9,6 +9,9 @@
 #include <optional>
 #include <string>
 
+namespace FlyMoon
+{
+
 /**
  * The whole program. main() only creates a Game and calls Run().
  *
@@ -56,3 +59,5 @@ private:
 	std::unique_ptr<Screen> PendingScreen;   // applied at the end of the frame
 	bool bQuitRequested = false;
 };
+
+}   // namespace FlyMoon

@@ -1,18 +1,22 @@
-// Gameplay screen. PLACEHOLDER for the gameplay devs: shows a still snowy scene built from the tile atlas + the HUD.
+// Gameplay screen: runs the team's levels (through LevelSession) with the HUD and the how-to-play panel on top.
 
 #pragma once
 
 #include "../Core/Screen.h"
+#include "../Gameplay/LevelSession.h"
 #include "../UI/Hud.h"
 #include "../UI/ControlsPanel.h"
-#include <vector>
+
+namespace FlyMoon
+{
 
 /**
- * Gameplay code goes in HandleEvent / Update / DrawWorld (replace the preview scene with the real level).
- * The HUD is already wired: change TheGame.GetState() (e.g. CollectedParts) and the HUD reacts.
+ * Where gameplay lives now that main() is tiny:
+ *   - level / player / environment code: the team's Environment.cpp and Movement.cpp (unchanged API)
+ *   - how this screen talks to it:       Gameplay/LevelSession.cpp
+ *   - what the HUD shows:                TheGame.GetState() (parts, level name), plus GetHud().ShowHint(...)
  *
- * Debug keys (not shown on screen; remove when real gameplay exists):
- *   1 / 2 / 3  toggle the crystal / gear / fin     H  show a sample hint     Esc  back to title
+ * Keys: the team's debug keys still work (1 / 2 / 3 load a level, H shows hitboxes). Esc goes back to the title.
  */
 class GameScreen : public Screen
 {
@@ -26,14 +30,14 @@ public:
 	Hud& GetHud() { return TheHud; }
 
 private:
-	void DrawWorld(sf::RenderTarget& Target) const;        // gameplay devs: replace with the level
-	void DrawMountains(sf::RenderTarget& Target) const;
-	void DrawGroundAndProps(sf::RenderTarget& Target) const;
-	void DrawTile(sf::RenderTarget& Target, int TileId, sf::Vector2f Position) const;
+	void OnLevelExitReached();
+	void SyncLevelName();
 
+	LevelSession Level;
 	Hud TheHud;
-	ControlsPanel HowToPlay;        // shown once, the first time the player presses Start
+	ControlsPanel HowToPlay;          // shown once, the first time the player presses Start
 	bool bWasShowingControls = false;
-	std::vector<sf::Vector3f> Snowflakes;   // x, y, radius (light snowfall over the preview scene)
-	float Time = 0.f;
+	float EndingTimer = -1.f;         // counts down after the last level, then the credits roll
 };
+
+}   // namespace FlyMoon

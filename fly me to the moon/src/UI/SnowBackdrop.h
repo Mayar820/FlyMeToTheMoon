@@ -6,6 +6,9 @@
 #include <SFML/Graphics.hpp>
 #include <vector>
 
+namespace FlyMoon
+{
+
 class SnowBackdrop
 {
 public:
@@ -30,3 +33,5 @@ private:
 	std::vector<Snowflake> Snowflakes;
 	float Time = 0.f;
 };
+
+}   // namespace FlyMoon

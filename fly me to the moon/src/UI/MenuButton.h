@@ -5,14 +5,17 @@
 #include <SFML/Graphics.hpp>
 #include <string>
 
+namespace FlyMoon
+{
+
 /**
  * Looks: rounded slate panel with white text; when selected it turns amber and grows a little.
  * The owner (a menu) decides which button is selected and what pressing it does.
  */
-class Button
+class MenuButton
 {
 public:
-	Button(const sf::Font& Font, const std::string& Label, sf::Vector2f Center, sf::Vector2f Size);
+	MenuButton(const sf::Font& Font, const std::string& Label, sf::Vector2f Center, sf::Vector2f Size);
 
 	void SetSelected(bool bInSelected) { bSelected = bInSelected; }
 	bool IsSelected() const { return bSelected; }
@@ -29,3 +32,5 @@ private:
 	bool bSelected = false;
 	float HighlightAmount = 0.f;   // 0 = idle, 1 = fully selected (eased for a smooth grow)
 };
+
+}   // namespace FlyMoon

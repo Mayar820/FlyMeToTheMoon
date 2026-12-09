@@ -1,4 +1,4 @@
-// In-game HUD: three ship-part slots (top-left), level name (top-right) and short hint messages (bottom).
+// In-game HUD: three ship-part slots (top-left), level name (top-right) and short hint messages (top center).
 
 #pragma once
 
@@ -6,6 +6,9 @@
 #include <SFML/Graphics.hpp>
 #include <array>
 #include <string>
+
+namespace FlyMoon
+{
 
 /**
  * Reads GameState every frame; gameplay never calls the HUD to change the slots.
@@ -40,3 +43,5 @@ private:
 	std::string HintMessage;
 	float HintTimeLeft = 0.f;
 };
+
+}   // namespace FlyMoon

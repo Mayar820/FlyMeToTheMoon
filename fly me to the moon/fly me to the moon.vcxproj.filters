@@ -25,16 +25,25 @@
     <Filter Include="src\UI">
       <UniqueIdentifier>{d67580d5-c819-4318-a015-5951c2c36b87}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\Gameplay">
+      <UniqueIdentifier>{b1c9bbc6-4610-42af-8c8e-d9d7c69cbcdd}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\UI\ControlsPanel.cpp">
-      <Filter>src\UI</Filter>
+    <ClCompile Include="Environment.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="fly me to the moon.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Movement.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\Game.cpp">
       <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Gameplay\LevelSession.cpp">
+      <Filter>src\Gameplay</Filter>
     </ClCompile>
     <ClCompile Include="src\Screens\CreditsScreen.cpp">
       <Filter>src\Screens</Filter>
@@ -45,10 +54,13 @@
     <ClCompile Include="src\Screens\TitleScreen.cpp">
       <Filter>src\Screens</Filter>
     </ClCompile>
-    <ClCompile Include="src\UI\Button.cpp">
+    <ClCompile Include="src\UI\ControlsPanel.cpp">
       <Filter>src\UI</Filter>
     </ClCompile>
     <ClCompile Include="src\UI\Hud.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UI\MenuButton.cpp">
       <Filter>src\UI</Filter>
     </ClCompile>
     <ClCompile Include="src\UI\SnowBackdrop.cpp">
@@ -59,8 +71,11 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\UI\ControlsPanel.h">
-      <Filter>src\UI</Filter>
+    <ClInclude Include="Environment.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Movement.h">
+      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\Controls.h">
       <Filter>src\Core</Filter>
@@ -74,6 +89,9 @@
     <ClInclude Include="src\Core\Screen.h">
       <Filter>src\Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Gameplay\LevelSession.h">
+      <Filter>src\Gameplay</Filter>
+    </ClInclude>
     <ClInclude Include="src\Screens\CreditsScreen.h">
       <Filter>src\Screens</Filter>
     </ClInclude>
@@ -83,10 +101,13 @@
     <ClInclude Include="src\Screens\TitleScreen.h">
       <Filter>src\Screens</Filter>
     </ClInclude>
-    <ClInclude Include="src\UI\Button.h">
+    <ClInclude Include="src\UI\ControlsPanel.h">
       <Filter>src\UI</Filter>
     </ClInclude>
     <ClInclude Include="src\UI\Hud.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\MenuButton.h">
       <Filter>src\UI</Filter>
     </ClInclude>
     <ClInclude Include="src\UI\SnowBackdrop.h">

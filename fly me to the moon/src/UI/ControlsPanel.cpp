@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+namespace FlyMoon
+{
+
 // ---------------------------------------------------------------------------------------------
 // What the panel lists, top to bottom. Key labels must match Core/Controls.h.
 // ---------------------------------------------------------------------------------------------
@@ -165,3 +168,5 @@ void ControlsPanel::Draw(sf::RenderTarget& Target) const
 		{ CenterX, TopLeft.y + Size.y - 34.f }, Faded(UiStyle::Amber, Alpha * Pulse));
 	Target.draw(Prompt);
 }
+
+}   // namespace FlyMoon

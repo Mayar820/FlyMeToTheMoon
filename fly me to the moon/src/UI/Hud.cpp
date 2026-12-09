@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+namespace FlyMoon
+{
+
 // ---------------------------------------------------------------------------------------------
 // Layout (pixels) and timings
 // ---------------------------------------------------------------------------------------------
@@ -156,7 +159,7 @@ void Hud::DrawHint(sf::RenderTarget& Target) const
 	sf::Text Text(Font, HintMessage, UiStyle::BODY_SIZE);
 	sf::FloatRect Bounds = Text.getLocalBounds();
 	sf::Vector2f PanelSize = { Bounds.size.x + 56.f, 60.f };
-	sf::Vector2f PanelTopLeft = { (ScreenSize.x - PanelSize.x) / 2.f, ScreenSize.y - PanelSize.y - 36.f };
+	sf::Vector2f PanelTopLeft = { (ScreenSize.x - PanelSize.x) / 2.f, 22.f };   // top center: the level's ground is at the bottom
 
 	sf::ConvexShape Panel = UiStyle::MakeRoundedRect(PanelTopLeft, PanelSize, 22.f);
 	Panel.setFillColor(sf::Color(32, 37, 53, (std::uint8_t)(200 * Alpha)));
@@ -169,3 +172,5 @@ void Hud::DrawHint(sf::RenderTarget& Target) const
 	Text.setFillColor(sf::Color(246, 248, 248, (std::uint8_t)(255 * Alpha)));
 	Target.draw(Text);
 }
+
+}   // namespace FlyMoon

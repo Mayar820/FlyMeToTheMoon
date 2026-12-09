@@ -1,6 +1,9 @@
 #include "UiStyle.h"
 #include <cmath>
 
+namespace FlyMoon
+{
+
 namespace UiStyle
 {
 	sf::ConvexShape MakeRoundedRect(sf::Vector2f Position, sf::Vector2f Size, float Radius, int PointsPerCorner)
@@ -50,3 +53,5 @@ namespace UiStyle
 		return Quad;
 	}
 }
+
+}   // namespace FlyMoon

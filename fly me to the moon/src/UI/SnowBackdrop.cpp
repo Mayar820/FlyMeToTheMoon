@@ -3,6 +3,9 @@
 #include <cmath>
 #include <cstdlib>
 
+namespace FlyMoon
+{
+
 static float RandomRange(float Min, float Max)
 {
 	return Min + (Max - Min) * (std::rand() / (float)RAND_MAX);
@@ -105,3 +108,5 @@ void SnowBackdrop::DrawMountains(sf::RenderTarget& Target) const
 	Ground.setFillColor(UiStyle::Frost);
 	Target.draw(Ground);
 }
+
+}   // namespace FlyMoon

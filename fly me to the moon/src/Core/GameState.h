@@ -5,6 +5,9 @@
 #include <array>
 #include <string>
 
+namespace FlyMoon
+{
+
 /** The three ship parts, in the order the HUD shows them. */
 enum class EShipPart
 {
@@ -37,3 +40,5 @@ struct GameState
 		LevelName = "LEVEL 1 - CRASH SITE";
 	}
 };
+
+}   // namespace FlyMoon
