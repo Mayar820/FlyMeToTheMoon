@@ -14,10 +14,13 @@ enum class BlockType
     HeavyRock       // Climbable rock (L1 Zone B)
 };
 
-// Kept ready for Step 6 when you load your artist's PNG textures
+// Texture container for the 3-layer environment art
 struct EnvironmentTextures
 {
+    Texture sky;
+    Texture mountains;
     Texture snowGround;
+    bool loaded = false;
 };
 
 // 2. A static block (hitbox + visual info)
@@ -111,8 +114,10 @@ struct LevelEnvironment
 };
 
 // Functions implemented in Environment.cpp
+bool LoadEnvironmentTextures(EnvironmentTextures& textures);
 void LoadLevel(LevelEnvironment& env, int levelNumber);
 bool AdvanceToNextLevel(LevelEnvironment& env);
 bool IsAtLevelExit(const LevelEnvironment& env, const FloatRect& playerBounds);
 void UpdateEnvironment(LevelEnvironment& env, float dt);
-void DrawEnvironment(RenderWindow& window, const LevelEnvironment& env);
+void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnvironment& env,
+                     const EnvironmentTextures& textures, bool showHitboxes = false);

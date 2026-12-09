@@ -17,6 +17,10 @@ int main()
     LevelEnvironment env;
     LoadLevel(env, 1);
 
+    EnvironmentTextures textures;
+    LoadEnvironmentTextures(textures); // Falls back to colored boxes if a PNG is missing
+    bool showHitboxes = false;
+
     // Temporary test marker (stand-in for your Prince until player code is added)
     RectangleShape testMarker({ 30.0f, 45.0f });
     testMarker.setFillColor(Color(255, 220, 90));
@@ -42,6 +46,7 @@ int main()
                 if (key->code == Keyboard::Key::Num1) { LoadLevel(env, 1); testMarker.setPosition(env.spawnPoint); }
                 if (key->code == Keyboard::Key::Num2) { LoadLevel(env, 2); testMarker.setPosition(env.spawnPoint); }
                 if (key->code == Keyboard::Key::Num3) { LoadLevel(env, 3); testMarker.setPosition(env.spawnPoint); }
+                if (key->code == Keyboard::Key::H) showHitboxes = !showHitboxes;
             }
         }
 
@@ -84,8 +89,7 @@ int main()
 
         // 6) Draw
         window.clear(env.skyColor);
-        window.setView(camera);
-        DrawEnvironment(window, env);
+        DrawEnvironment(window, camera, env, textures, showHitboxes);
         window.draw(testMarker);
         window.display();
     }

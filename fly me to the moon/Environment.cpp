@@ -1,5 +1,7 @@
 #include "Environment.h"
+#include <algorithm>
 #include <cmath>
+#include <iostream>
 
 // Helper to wipe the old level before loading a new one
 static void ClearEnvironment(LevelEnvironment& env)
@@ -230,8 +232,62 @@ static void DrawBox(RenderWindow& window, Vector2f pos, Vector2f size, Color fil
     window.draw(rect);
 }
 
-void DrawEnvironment(RenderWindow& window, const LevelEnvironment& env)
+bool LoadEnvironmentTextures(EnvironmentTextures& textures)
 {
+    if (!textures.sky.loadFromFile("sky.png"))
+    {
+        cout << "Could not load sky.png (using colored boxes)\n";
+        return false;
+    }
+    if (!textures.mountains.loadFromFile("mountains.png"))
+    {
+        cout << "Could not load mountains.png (using colored boxes)\n";
+        return false;
+    }
+    if (!textures.snowGround.loadFromFile("ground.png"))
+    {
+        cout << "Could not load ground.png (using colored boxes)\n";
+        return false;
+    }
+
+    // Tile horizontally for parallax & long snow floors (Project 13)
+    textures.mountains.setRepeated(true);
+    textures.snowGround.setRepeated(true);
+    textures.loaded = true;
+    return true;
+}
+
+void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnvironment& env,
+                     const EnvironmentTextures& textures, bool showHitboxes)
+{
+    // --------------------------------------------------------
+    // A. PARALLAX BACKGROUND (drawn in fixed screen coordinates)
+    // --------------------------------------------------------
+    if (textures.loaded)
+    {
+        window.setView(window.getDefaultView());
+
+        // 1. Sky + cloud (fills 800x600 window)
+        Sprite skySprite(textures.sky);
+        Vector2u skySize = textures.sky.getSize();
+        skySprite.setScale({ 800.0f / (float)skySize.x, 600.0f / (float)skySize.y });
+        window.draw(skySprite);
+
+        // 2. Mountains (scrolls slower than camera using fmod)
+        Sprite mtnSprite(textures.mountains);
+        Vector2u mtnSize = textures.mountains.getSize();
+        float scrollX = fmod((camera.getCenter().x - 400.0f) * 0.35f, (float)mtnSize.x);
+        mtnSprite.setTextureRect(IntRect({ (int)scrollX, 0 }, { (int)mtnSize.x, (int)mtnSize.y }));
+        mtnSprite.setScale({ 800.0f / (float)mtnSize.x, 600.0f / (float)mtnSize.y });
+        window.draw(mtnSprite);
+    }
+
+    // Switch back to the moving game camera for the level world
+    window.setView(camera);
+
+    // --------------------------------------------------------
+    // B. WORLD ENVIRONMENT
+    // --------------------------------------------------------
     // 1. Dark cave backdrop behind L1 Zones B & C (x = 1200 to 3250)
     if (env.levelNumber == 1)
     {
@@ -241,9 +297,31 @@ void DrawEnvironment(RenderWindow& window, const LevelEnvironment& env)
         window.draw(caveBg);
     }
 
-    // 2. Static blocks
+    // 2. Static blocks (use artist ground texture for SnowGround, boxes for the rest)
     for (const SolidBlock& b : env.solidBlocks)
-        DrawBox(window, b.position, b.size, b.color);
+    {
+        if (b.type == BlockType::SnowGround && textures.loaded)
+        {
+            Vector2u gSize = textures.snowGround.getSize();
+            float scale = 600.0f / (float)gSize.y;
+            int cropTop = (int)(gSize.y * 0.57f);
+            int cropHeight = (int)gSize.y - cropTop;
+            int rectWidth = max(1, (int)(b.size.x / scale));
+
+            Sprite groundSprite(textures.snowGround);
+            groundSprite.setTextureRect(IntRect({ 0, cropTop }, { rectWidth, cropHeight }));
+            groundSprite.setScale({ scale, scale });
+            groundSprite.setPosition({ b.position.x, b.position.y - 12.0f });
+            window.draw(groundSprite);
+
+            if (showHitboxes)
+                DrawBox(window, b.position, b.size, Color(0, 255, 120, 70));
+        }
+        else
+        {
+            DrawBox(window, b.position, b.size, b.color);
+        }
+    }
 
     // 3. Moving platforms
     for (const MovingPlatform& p : env.movingPlatforms)
