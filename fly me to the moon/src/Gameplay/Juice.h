@@ -299,9 +299,10 @@ static void WatchPlayerForJuice(Juice& j, const Player& player, const LevelEnvir
 		j.lastPosition = feet;
 	}
 
-	// Respawned at a lantern (a big jump in position, not dying any more): he sparkles back in
+	// Respawned at a lantern (a big jump in position, not dying any more): he sparkles back in.
+	// (Not when the igloo door moves him into the cave: doorStage is set then.)
 	float jumped = fabsf(feet.x - j.lastPosition.x) + fabsf(feet.y - j.lastPosition.y);
-	if (jumped > 250 && !player.isDying)
+	if (jumped > 250 && !player.isDying && env.doorStage == 0)
 	{
 		Sparks(j, center, 26, 140, Color(200, 235, 255), 30, 0.8f);
 		AddRing(j, center, 70, 0.5f, Color(210, 240, 255));
