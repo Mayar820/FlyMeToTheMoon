@@ -66,22 +66,24 @@ static void WordHuh(const FloatRect& prince)
 	StartPathWord(w);
 }
 
-// 3. The giant appears: ROAAAR blasts out of its mouth as a widening cone (screen, so it stays readable while the
-//    camera runs), and RUN! leans forward just ahead of the prince.
+// 3. The giant appears: ROAAAR starts just in front of its face and rises up and away at an angle, above its frost
+//    breath, the letters growing as they go (screen, so it stays readable while the camera runs).
+//    RUN! leans forward just ahead of the prince.
 static void WordRoar(Vector2f mouthOnScreen, bool beast)
 {
-	Vector2f from = { max(mouthOnScreen.x + 60, 95.f), min(max(mouthOnScreen.y, 200.f), 420.f) };
+	Vector2f from = mouthOnScreen + Vector2f(95, -68);   // in front of the face, a little above the mouth
+	Vector2f to = mouthOnScreen + Vector2f(330, -210);   // up and to the right (about 30 degrees), over the breath
 	FxWord w = NewPathWord(beast ? LOOK_POWER : LOOK_ICE, MOTION_SHIVER, false, 1.1f);
 	PathShape s;
-	s.sizeStart = 48;  s.sizeEnd = 140;
-	s.scaleXStart = 0.9f;  s.scaleXEnd = 1.2f;
-	s.scaleYStart = 0.85f;  s.scaleYEnd = 1.45f;
+	s.sizeStart = 44;  s.sizeEnd = 104;
+	s.scaleXStart = 0.9f;  s.scaleXEnd = 1.1f;
+	s.scaleYStart = 0.85f;  s.scaleYEnd = 1.35f;
 	s.wobble = 5;
 	s.gap = 0.82f;
 	s.stagger = 0.05f;
-	LayoutOnPath(w, "ROAAAR", MakeCurve(from, from + Vector2f(235, -30), from + Vector2f(545, -65)), s);
+	LayoutOnPath(w, "ROAAAR", MakeCurve(from, (from + to) * 0.5f + Vector2f(-6, -10), to), s);
 	StartPathWord(w);
-	SpawnTextFxEffects("roaaar", from + Vector2f(300, -40), false, 0.85f);   // snow puffs
+	SpawnTextFxEffects("roaaar", (from + to) * 0.5f, false, 0.7f);   // snow puffs
 }
 
 static void WordRun(Vector2f princeOnScreen)
