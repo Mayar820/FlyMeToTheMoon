@@ -136,7 +136,7 @@ static void UpdateCreatures(Creatures& creatures, LevelEnvironment& env, Hud& hu
 		FloatRect touch = crystal.getBounds();
 		touch.position.x -= 12;
 		touch.size.x += 24;
-		if (creatures.yankCooldown <= 0 && touch.findIntersection(playerBox))
+		if (crystal.canPull && creatures.yankCooldown <= 0 && touch.findIntersection(playerBox))   // (YANK! only for a pull)
 		{
 			WordYank(crystal.getBounds());
 			creatures.yankCooldown = FRIEND_YANK_EVERY;

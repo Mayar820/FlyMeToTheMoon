@@ -317,7 +317,7 @@ static void StartIntro(Intro& intro, LevelEnvironment& env, const string& levelN
 	}
 	else intro.wreckFeet = { 150, 500 };
 
-	intro.princePos = { intro.wreckFeet.x - 17.5f, intro.wreckFeet.y - 50 };
+	intro.princePos = { intro.wreckFeet.x - PRINCE_W / 2, intro.wreckFeet.y - PRINCE_H - 5 };
 
 	// Narration: each narrated shot lasts at least as long as its voice line (plus a breath)
 	LoadNarration();
@@ -578,8 +578,8 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 		// The prince arcs out of the hatch and lands next to the wreck
 		intro.gray = max(0.f, intro.gray - dt * 4);
 		float k = min(1.f, t / JUMP_OUT_TIME);
-		Vector2f from = { wreckTop.x - 17.5f, wreckTop.y - 60 };
-		Vector2f to = { intro.wreckFeet.x + 95, intro.wreckFeet.y - 50 };
+		Vector2f from = { wreckTop.x - PRINCE_W / 2, wreckTop.y - PRINCE_H - 15 };
+		Vector2f to = { intro.wreckFeet.x + 95, intro.wreckFeet.y - PRINCE_H - 5 };
 		intro.princePos = IntroLerp(from, to, k);
 		intro.princePos.y -= sin(k * 3.14159f) * 90;
 		if (k >= 1 && !intro.princeGrounded)
