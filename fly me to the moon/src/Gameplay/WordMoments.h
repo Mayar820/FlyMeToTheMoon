@@ -105,7 +105,7 @@ static void WordRun(Vector2f princeOnScreen)
 //    to the left (the pull direction) and fades quickly, with the E key on the crystal.
 static void WordHelp(Vector2f friendPos)
 {
-	friendPos += Px(0, -32);   // the friend is drawn a little above friendPos
+	friendPos.y -= 30 * FRIEND_SCALE;   // the friend (FRIEND_SCALE, Environment.h) is drawn this far above friendPos
 	FxWord w = NewPathWord(LOOK_SOFT, MOTION_SHIVER, true, 1.4f);
 	w.tag = "help";
 	PathShape s;
@@ -153,7 +153,7 @@ static void WordSnap(const FloatRect& crystal)
 
 static void WordYay(Vector2f friendPos)
 {
-	friendPos += Px(0, -32);
+	friendPos.y -= 30 * FRIEND_SCALE;
 	FxWord w = NewPathWord(LOOK_GOLD, MOTION_POP, true, 1.0f, 0.35f);
 	PathShape s;
 	s.sizeStart = 48;  s.sizeEnd = 48;
