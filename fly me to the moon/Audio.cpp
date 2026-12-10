@@ -45,6 +45,40 @@ static void LoadSingleSfx(sf::SoundBuffer& buffer, std::optional<sf::Sound>& sou
         std::cout << "Could not load " << path << " (sound skipped)\n";
 }
 
+// Loads a looping sound effect (starts silent and paused until faded in)
+static void LoadLoopingSfx(sf::SoundBuffer& buffer, std::optional<sf::Sound>& sound, const std::string& path)
+{
+    if (buffer.loadFromFile(path))
+    {
+        sound.emplace(buffer);
+        sound->setLooping(true);
+        sound->setVolume(0.0f);
+    }
+    else
+    {
+        std::cout << "Could not load " << path << " (looping sound skipped)\n";
+    }
+}
+
+// Smoothly fades a looping sound effect in/out based on intensity (0.0f to 1.0f) and pauses when silent
+static void UpdateLoopingSfx(std::optional<sf::Sound>& sound, float& currentVol, float maxVol,
+                             float fadeSpeed, float intensity, float dt)
+{
+    if (!sound.has_value())
+        return;
+
+    float clamped = std::clamp(intensity, 0.0f, 1.0f);
+    float targetVol = clamped * maxVol;
+    currentVol = MoveTowards(currentVol, targetVol, fadeSpeed * dt);
+    sound->setVolume(currentVol);
+
+    if (clamped > 0.01f && sound->getStatus() != sf::Sound::Status::Playing)
+        sound->play();
+    else if (clamped <= 0.01f && currentVol <= 0.01f &&
+             sound->getStatus() == sf::Sound::Status::Playing)
+        sound->pause();
+}
+
 // Loads a sound variation into the next slot of a 2-slot array
 static void LoadVariantSfx(sf::SoundBuffer buffers[], std::optional<sf::Sound> sounds[],
                            int& count, int maxCount, const std::string& path)
@@ -124,16 +158,34 @@ void InitAudio(GameAudio& audio)
         std::cout << "Could not load " << folder << "EndSong.mp3 (ending song skipped)\n";
     }
 
-    // 5. Looping dragging sound
-    if (audio.draggingBuffer.loadFromFile(folder + "Dragging.wav"))
+    // 4b. Friend flight loop (Outro): pre-open so it crossfades smoothly from FriendFlightBegin.wav
+    if (audio.friendFlightMusic.openFromFile(folder + "FriendFlight.mp3"))
     {
-        audio.draggingSound.emplace(audio.draggingBuffer);
-        audio.draggingSound->setLooping(true);
-        audio.draggingSound->setVolume(0.0f);
+        audio.friendFlightMusic.setLooping(true);
+        audio.friendFlightMusic.setVolume(0.0f);
+        audio.friendFlightLoaded = true;
     }
     else
     {
-        std::cout << "Could not load " << folder << "Dragging.wav (sound skipped)\n";
+        std::cout << "Could not load " << folder << "FriendFlight.mp3 (friend flight loop skipped)\n";
+    }
+
+    // 5. Looping gameplay & proximity sounds (dragging, fire wall, frozen friend)
+    LoadLoopingSfx(audio.draggingBuffer, audio.draggingSound, folder + "Dragging.wav");
+    LoadLoopingSfx(audio.friendFireBuffer, audio.friendFireSound, folder + "FriendFire.wav");
+    LoadLoopingSfx(audio.frozenFriendBuffer, audio.frozenFriendSound, folder + "FrozenFriend.wav");
+
+    // Flying enemy wingbeats: 2 sf::Sound slots share one buffer so fast flaps overlap cleanly without cutoff
+    if (audio.enemyFlightBuffer.loadFromFile(folder + "EnemyFlight.wav"))
+    {
+        audio.enemyFlightSounds[0].emplace(audio.enemyFlightBuffer);
+        audio.enemyFlightSounds[1].emplace(audio.enemyFlightBuffer);
+        audio.enemyFlightSounds[0]->setVolume(0.0f);
+        audio.enemyFlightSounds[1]->setVolume(0.0f);
+    }
+    else
+    {
+        std::cout << "Could not load " << folder << "EnemyFlight.wav (sound skipped)\n";
     }
 
     // 6. Jump grunts
@@ -152,12 +204,38 @@ void InitAudio(GameAudio& audio)
     LoadSingleSfx(audio.landSnowBuffer, audio.landSnowSound, folder + "LandOnSnow.wav");
     LoadSingleSfx(audio.landIceBuffer, audio.landIceSound, folder + "LandOnIce.wav");
 
-    // 10. Gameplay event sounds
+    // 10. Gameplay & story event sounds
     LoadSingleSfx(audio.hitSpikeBuffer, audio.hitSpikeSound, folder + "HitOrSpikeDmg.wav");
     LoadSingleSfx(audio.iceDmgBuffer, audio.iceDmgSound, folder + "IceDmg.wav");
     LoadSingleSfx(audio.partCollectBuffer, audio.partCollectSound, folder + "PartCollect.wav");
     LoadSingleSfx(audio.summonButtonBuffer, audio.summonButtonSound, folder + "SummonButton.wav");
     LoadSingleSfx(audio.buttonBuffer, audio.buttonSound, folder + "button.wav"); // Optional regular gate switch
+    LoadSingleSfx(audio.checkpointBuffer, audio.checkpointSound, folder + "Checkpoint.wav");
+    LoadSingleSfx(audio.crashBuffer, audio.crashSound, folder + "Crash.wav");
+    LoadSingleSfx(audio.friendFreedBuffer, audio.friendFreedSound, folder + "FriendWhenFreed.wav");
+    LoadSingleSfx(audio.friendFlightBeginBuffer, audio.friendFlightBeginSound, folder + "FriendFlightBegin.wav");
+
+    // 11. Intro, Monster & Finale cutscene sounds
+    LoadLoopingSfx(audio.shipSound2Buffer, audio.shipSound2, folder + "ShipSound2.wav");
+    LoadLoopingSfx(audio.alarmSoundBuffer, audio.alarmSound, folder + "AlarmSound.wav");
+    LoadSingleSfx(audio.shipBreakingBuffer, audio.shipBreakingSound, folder + "Shipbreaking.wav");
+    LoadSingleSfx(audio.shipPartDroppedBuffer, audio.shipPartDroppedSound, folder + "Ship Part Dropped.wav");
+    LoadSingleSfx(audio.partGettingLostBuffer, audio.partGettingLostSound, folder + "PartGettingLost.wav");
+
+    // Supports exact filename "MonsterApperance.wav" (and falls back to "MonsterAppearance.wav" if renamed later)
+    if (audio.monsterAppearanceBuffer.loadFromFile(folder + "MonsterApperance.wav") ||
+        audio.monsterAppearanceBuffer.loadFromFile(folder + "MonsterAppearance.wav"))
+    {
+        audio.monsterAppearanceSound.emplace(audio.monsterAppearanceBuffer);
+    }
+    else
+    {
+        std::cout << "Could not load " << folder << "MonsterApperance.wav (sound skipped)\n";
+    }
+
+    LoadSingleSfx(audio.partsMergingBuffer, audio.partsMergingSound, folder + "PartsMerging.wav");
+    LoadSingleSfx(audio.shipRepairedBuffer, audio.shipRepairedSound, folder + "ShipRepaired.wav");
+    LoadSingleSfx(audio.launchBuffer, audio.launchSound, folder + "Launch.mp3");
 
     // Start in Main Menu mode by default (UI collaborator takes over from here)
     StartMenuMusic(audio);
@@ -204,7 +282,9 @@ void StartEndSong(GameAudio& audio)
     }
 }
 
-void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool onIce, bool isDragging)
+void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool onIce, bool isDragging,
+                 float fireWallIntensity, float frozenFriendIntensity, float enemyFlightIntensity,
+                 float friendFlightIntensity)
 {
     // 1. Main Menu / Intro song (fades in during MenuIntro, fades out and stops otherwise)
     if (audio.beginSongLoaded)
@@ -271,18 +351,79 @@ void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool o
         }
     }
 
-    // 5. Smooth fade-in / fade-out for dragging rocks and crates
-    if (audio.draggingSound.has_value())
-    {
-        float targetDrag = isDragging ? audio.maxDragVol : 0.0f;
-        audio.currentDragVol = MoveTowards(audio.currentDragVol, targetDrag, audio.dragFadeSpeed * dt);
-        audio.draggingSound->setVolume(audio.currentDragVol);
+    // 5. Smooth fade-in / fade-out for continuous loops (dragging, fire wall, frozen friend)
+    UpdateLoopingSfx(audio.draggingSound, audio.currentDragVol, audio.maxDragVol,
+                     audio.dragFadeSpeed, isDragging ? 1.0f : 0.0f, dt);
+    UpdateLoopingSfx(audio.friendFireSound, audio.currentFriendFireVol, audio.maxFriendFireVol,
+                     audio.friendFireFadeSpeed, fireWallIntensity, dt);
+    UpdateLoopingSfx(audio.frozenFriendSound, audio.currentFrozenFriendVol, audio.maxFrozenFriendVol,
+                     audio.frozenFriendFadeSpeed, frozenFriendIntensity, dt);
 
-        if (isDragging && audio.draggingSound->getStatus() != sf::Sound::Status::Playing)
-            audio.draggingSound->play();
-        else if (!isDragging && audio.currentDragVol <= 0.01f &&
-                 audio.draggingSound->getStatus() == sf::Sound::Status::Playing)
-            audio.draggingSound->pause();
+    // 5b. Rhythmic flying enemy wingbeats — skips trailing silence and speeds up as the enemy closes in
+    if (audio.enemyFlightSounds[0].has_value() && audio.enemyFlightSounds[1].has_value())
+    {
+        float clamped = std::clamp(enemyFlightIntensity, 0.0f, 1.0f);
+        float targetVol = clamped * audio.maxEnemyFlightVol;
+        audio.currentEnemyFlightVol = MoveTowards(audio.currentEnemyFlightVol, targetVol, audio.enemyFlightFadeSpeed * dt);
+
+        // Keep any currently playing wingbeats synced to the smooth volume
+        for (int i = 0; i < 2; i++)
+        {
+            if (audio.enemyFlightSounds[i]->getStatus() == sf::Sound::Status::Playing)
+            {
+                audio.enemyFlightSounds[i]->setVolume(audio.currentEnemyFlightVol);
+                if (clamped <= 0.01f && audio.currentEnemyFlightVol <= 0.01f)
+                    audio.enemyFlightSounds[i]->stop();
+            }
+        }
+
+        if (clamped > 0.01f)
+        {
+            audio.enemyFlapTimer -= dt;
+            if (audio.enemyFlapTimer <= 0.0f)
+            {
+                sf::Sound& flap = *audio.enemyFlightSounds[audio.nextEnemyFlapIndex];
+                float basePitch = 0.96f + clamped * 0.10f; // Slightly higher pitch when close for urgency
+                flap.setPitch(basePitch + RandomRange(-0.03f, 0.03f));
+                flap.setVolume(audio.currentEnemyFlightVol);
+                flap.play();
+
+                audio.nextEnemyFlapIndex = (audio.nextEnemyFlapIndex + 1) % 2;
+                audio.enemyFlapTimer = audio.enemyFlapSlowInterval
+                    - clamped * (audio.enemyFlapSlowInterval - audio.enemyFlapFastInterval);
+            }
+        }
+        else
+        {
+            // Ready for an immediate flap as soon as the next chase starts
+            audio.enemyFlapTimer = 0.05f;
+        }
+    }
+
+    // 5c. Friend flight loop (Outro): fades in from FriendFlightBegin.wav and fades out on landing
+    if (audio.friendFlightLoaded)
+    {
+        float clamped = std::clamp(friendFlightIntensity, 0.0f, 1.0f);
+        float targetVol = clamped * audio.maxFriendFlightVol;
+        float fadeSpeed = (targetVol > audio.currentFriendFlightVol)
+            ? audio.friendFlightFadeInSpeed
+            : audio.friendFlightFadeOutSpeed;
+
+        if (clamped > 0.01f && audio.friendFlightMusic.getStatus() != sf::Music::Status::Playing)
+        {
+            audio.currentFriendFlightVol = 0.0f;
+            audio.friendFlightMusic.setVolume(0.0f);
+            audio.friendFlightMusic.play();
+        }
+
+        audio.currentFriendFlightVol = MoveTowards(audio.currentFriendFlightVol, targetVol, fadeSpeed * dt);
+        audio.friendFlightMusic.setVolume(audio.currentFriendFlightVol);
+
+        if (clamped <= 0.01f && audio.currentFriendFlightVol <= 0.01f &&
+            audio.friendFlightMusic.getStatus() == sf::Music::Status::Playing)
+        {
+            audio.friendFlightMusic.stop(); // Resets cleanly to 0:00 for the next playthrough
+        }
     }
 
     // 6. Left / right footstep rhythm — always lets landing cooldowns finish cleanly
@@ -380,7 +521,173 @@ void PlayPartCollectSound(GameAudio& audio)
 {
     if (audio.partCollectSound.has_value())
     {
-        audio.partCollectSound->setVolume(85.0f);
+        audio.partCollectSound->setVolume(100.0f);
         audio.partCollectSound->play();
+    }
+}
+
+void PlayCheckpointSound(GameAudio& audio)
+{
+    if (audio.checkpointSound.has_value())
+    {
+        audio.checkpointSound->setVolume(82.0f);
+        audio.checkpointSound->play();
+    }
+}
+
+void PlayCrashSound(GameAudio& audio)
+{
+    if (audio.crashSound.has_value())
+    {
+        audio.crashSound->setVolume(88.0f);
+        audio.crashSound->play();
+    }
+}
+
+void StopCrashSound(GameAudio& audio)
+{
+    if (audio.crashSound.has_value())
+        audio.crashSound->stop();
+}
+
+void PlayFriendFreedSound(GameAudio& audio)
+{
+    if (audio.friendFreedSound.has_value())
+    {
+        audio.friendFreedSound->setVolume(80.0f);
+        audio.friendFreedSound->play();
+    }
+}
+
+void PlayFriendFlightBeginSound(GameAudio& audio)
+{
+    if (audio.friendFlightBeginSound.has_value())
+    {
+        audio.friendFlightBeginSound->setVolume(80.0f);
+        audio.friendFlightBeginSound->play();
+    }
+}
+
+void PlayShipSound2(GameAudio& audio)
+{
+    if (audio.shipSound2.has_value())
+    {
+        audio.shipSound2->setVolume(11.0f);
+        if (audio.shipSound2->getStatus() != sf::Sound::Status::Playing)
+            audio.shipSound2->play();
+    }
+}
+
+void StartAlarmSound(GameAudio& audio)
+{
+    if (audio.shipSound2.has_value())
+        audio.shipSound2->stop();
+
+    if (audio.alarmSound.has_value())
+    {
+        audio.alarmSound->setVolume(72.0f);
+        if (audio.alarmSound->getStatus() != sf::Sound::Status::Playing)
+            audio.alarmSound->play();
+    }
+}
+
+void StopAlarmSound(GameAudio& audio)
+{
+    if (audio.alarmSound.has_value())
+        audio.alarmSound->stop();
+}
+
+void PlayShipBreakingSound(GameAudio& audio)
+{
+    if (audio.shipBreakingSound.has_value())
+    {
+        audio.shipBreakingSound->setVolume(84.0f);
+        audio.shipBreakingSound->play();
+    }
+}
+
+void PlayShipPartDroppedSound(GameAudio& audio)
+{
+    if (audio.shipPartDroppedSound.has_value())
+    {
+        audio.shipPartDroppedSound->setVolume(84.0f);
+        audio.shipPartDroppedSound->play();
+    }
+}
+
+float GetShipPartDroppedDuration(const GameAudio& audio)
+{
+    if (audio.shipPartDroppedSound.has_value())
+        return audio.shipPartDroppedBuffer.getDuration().asSeconds();
+    return 0.0f;
+}
+
+void PlayPartGettingLostSound(GameAudio& audio)
+{
+    if (audio.partGettingLostSound.has_value())
+    {
+        audio.partGettingLostSound->setVolume(80.0f);
+        audio.partGettingLostSound->play();
+    }
+}
+
+void PlayMonsterAppearanceSound(GameAudio& audio)
+{
+    if (audio.monsterAppearanceSound.has_value())
+    {
+        audio.monsterAppearanceSound->setVolume(88.0f);
+        audio.monsterAppearanceSound->play();
+    }
+}
+
+void PlayPartsMergingSound(GameAudio& audio)
+{
+    if (audio.partsMergingSound.has_value())
+    {
+        audio.partsMergingSound->setVolume(100.0f);
+        audio.partsMergingSound->play();
+    }
+}
+
+void PlayShipRepairedSound(GameAudio& audio)
+{
+    if (audio.shipRepairedSound.has_value())
+    {
+        audio.shipRepairedSound->setVolume(88.0f);
+        audio.shipRepairedSound->play();
+    }
+}
+
+void PlayLaunchSound(GameAudio& audio)
+{
+    if (audio.launchSound.has_value())
+    {
+        audio.launchSound->setVolume(86.0f);
+        audio.launchSound->play();
+    }
+}
+
+void StopIntroSfx(GameAudio& audio)
+{
+    if (audio.shipSound2.has_value())           audio.shipSound2->stop();
+    if (audio.alarmSound.has_value())           audio.alarmSound->stop();
+    if (audio.shipBreakingSound.has_value())    audio.shipBreakingSound->stop();
+    if (audio.crashSound.has_value())           audio.crashSound->stop();
+    if (audio.shipPartDroppedSound.has_value()) audio.shipPartDroppedSound->stop();
+    if (audio.partGettingLostSound.has_value()) audio.partGettingLostSound->stop();
+    if (audio.monsterAppearanceSound.has_value()) audio.monsterAppearanceSound->stop();
+}
+
+void StopOutroSfx(GameAudio& audio)
+{
+    if (audio.partsMergingSound.has_value())      audio.partsMergingSound->stop();
+    if (audio.shipRepairedSound.has_value())      audio.shipRepairedSound->stop();
+    if (audio.launchSound.has_value())            audio.launchSound->stop();
+    if (audio.friendFlightBeginSound.has_value()) audio.friendFlightBeginSound->stop();
+    if (audio.friendFlightLoaded)
+    {
+        audio.friendFlightMusic.stop();
+        audio.currentFriendFlightVol = 0.0f;
+        audio.friendFlightMusic.setVolume(0.0f);
     }
 }
