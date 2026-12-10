@@ -7,7 +7,7 @@
 #include "../../Environment.h"   // the team's levels: the crashed ship, the Level 1 ice wave
 #include "../Core/Game.h"
 #include "../UI/Hud.h"
-#include "TextFx.h"   // VROOM / FROZEN! text effects
+#include "WordMoments.h"   // VROOM / HUH? / FROZEN! words
 
 using namespace sf;
 using namespace std;
@@ -131,7 +131,8 @@ struct Intro
 
 	// The calm moment after the intro, before the hunt
 	float huntDelay = 0;
-	bool calmHintShown = false;
+	bool calmWordShown = false;
+	bool vroomShown = false;     // VROOM behind the ship in space (once per intro)
 	float savedTrigger = 0;
 	bool restoreTrigger = false;
 
@@ -314,8 +315,8 @@ static void StartIntro(Intro& intro, LevelEnvironment& env, const string& levelN
 		intro.savedMusicVolume = game.audio.targetBeginSongVol;
 		game.audio.targetBeginSongVol = NARRATION_MUSIC_VOLUME;
 	}
+	intro.vroomShown = false;
 	StartIntroShot(intro, INTRO_HOME);
-	SpawnTextFx("vroom", { 960, 150 }, false, 0.5f, 0.9f, "", -8);   // the little ship lifts off the moon (screen)
 }
 
 // Puts the level back the way it was (crashed ship in place). Also used when Esc skips.
@@ -340,21 +341,21 @@ static void EndIntro(Intro& intro, LevelEnvironment& env)
 		wave->triggerX = 1e9f;   // can't start yet (see UpdateCalmBeforeHunt)
 		intro.restoreTrigger = false;
 		intro.huntDelay = HUNT_DELAY;
-		intro.calmHintShown = false;
+		intro.calmWordShown = false;
 	}
 }
 
 // Call every fixed step during normal play: the calm moment after the intro, then the giant starts the hunt
-static void UpdateCalmBeforeHunt(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
+static void UpdateCalmBeforeHunt(Intro& intro, LevelEnvironment& env, const FloatRect& prince, float dt)
 {
 	ChaseWall* wave = FindIceWave(env);
 	if (!wave) return;
 	if (intro.huntDelay > 0)
 	{
-		if (!intro.calmHintShown)
+		if (!intro.calmWordShown)
 		{
-			ShowHint(hud, "WHERE AM I...?", 2.5f);
-			intro.calmHintShown = true;
+			WordHuh(prince);   // a small HUH? over his head
+			intro.calmWordShown = true;
 		}
 		intro.huntDelay -= dt;
 		if (intro.huntDelay <= 0)
@@ -374,6 +375,24 @@ static void UpdateCalmBeforeHunt(Intro& intro, LevelEnvironment& env, Hud& hud, 
 // UPDATE (one call per fixed step while the intro plays; dt is real time)
 // ==========================================
 
+// The tiny ship in the two space shots (screen pixels): lifts off the moon, then flies left across the stars
+static Vector2f IntroSpaceShip(const Intro& intro, float& angle)
+{
+	float t = intro.shotTime;
+	if (intro.shot == INTRO_HOME)
+	{
+		float k = IntroEase((t - 0.6f) / (intro.lineShotTime[0] - 0.6f));
+		Vector2f moon = { 900, 360 };
+		Vector2f ship = IntroLerp({ moon.x - 20, moon.y - 170 }, { 520, 170 }, k);
+		ship.y -= sin(k * 3.14159f) * 60;
+		angle = -12 * k;
+		return ship;
+	}
+	float k = t / intro.lineShotTime[1];
+	angle = -8;
+	return { 1150 - k * 1300, 240 + k * 140 + sin(t * 4) * 10 };
+}
+
 static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 {
 	intro.time += dt;
@@ -384,6 +403,14 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 	intro.letterbox = min(1.f, intro.letterbox + dt / 0.6f);
 	float t = intro.shotTime;
 	Vector2f wreckTop = { intro.wreckFeet.x, intro.wreckFeet.y - 30 };
+
+	// Out among the stars, once the moon has slid away: VROOM pours out of the exhaust onto empty space
+	if (intro.shot == INTRO_EXPLORE && !intro.vroomShown && t >= intro.lineShotTime[1] * 0.42f)
+	{
+		float angle = 0;
+		WordIntroVroom(IntroSpaceShip(intro, angle));
+		intro.vroomShown = true;
+	}
 
 	if (intro.shot == INTRO_HOME && t >= intro.lineShotTime[0]) StartIntroShot(intro, INTRO_EXPLORE);
 	else if (intro.shot == INTRO_EXPLORE && t >= intro.lineShotTime[1])
@@ -433,8 +460,7 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 	}
 	else if (intro.shot == INTRO_IMPACT && t >= IMPACT_TIME)   // (a moment of stillness after the flash)
 	{
-		intro.hideHud = false;   // the 3 empty part slots appear
-		ShowHint(hud, "FIND THE 3 LOST SHIP PARTS", PARTS_TIME + ZOOM_TIME);
+		intro.hideHud = false;   // the 3 empty part slots appear (they show the goal: find the 3 parts)
 		StartIntroShot(intro, INTRO_PARTS);
 	}
 	else if (intro.shot == INTRO_PARTS)
@@ -489,7 +515,7 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 			intro.shake = 0.4f;
 			intro.shakeStrength = 8;
 			PlayIceDmgSound(game.audio);
-			SpawnTextFx("frozen", { WIDTH / 2.f, HEIGHT / 2.f - 40 }, false, 1.1f);   // on top of the ice flash
+			WordFrozen();   // stiff letters over the ice flash
 			StartIntroShot(intro, INTRO_FROZEN);
 		}
 	}
@@ -714,21 +740,8 @@ static void DrawIntroSpace(RenderTarget& target, const Intro& intro)
 	}
 
 	// The tiny ship: lifts off the moon, then flies left across the stars
-	Vector2f ship;
 	float angle = 0;
-	if (!explore)
-	{
-		float k = IntroEase((t - 0.6f) / (intro.lineShotTime[0] - 0.6f));
-		ship = IntroLerp({ moon.x - 20, moon.y - 170 }, { 520, 170 }, k);
-		ship.y -= sin(k * 3.14159f) * 60;
-		angle = -12 * k;
-	}
-	else
-	{
-		float k = t / intro.lineShotTime[1];
-		ship = { 1150 - k * 1300, 240 + k * 140 + sin(t * 4) * 10 };
-		angle = -8;
-	}
+	Vector2f ship = IntroSpaceShip(intro, angle);
 	for (int i = 0; i < 8; i++)   // exhaust puffs
 	{
 		float u = fmod(intro.time * 3 + i / 8.f, 1.f);

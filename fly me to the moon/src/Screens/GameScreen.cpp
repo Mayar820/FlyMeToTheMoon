@@ -8,8 +8,8 @@
 #include "../../Animation.h"     // player sprite animation (ported from the animation branch)
 #include "../../Interaction.h"   // F interactions / dialogue boxes
 #include "../Gameplay/TextFx.h"     // animated game words (ROAAAR, RUN!, CRACK...) from the art team's text pack
+#include "../Gameplay/WordMoments.h"   // where each word goes: on curves, rings, waves (replaces the tutorial sentences)
 #include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up)
-#include "../Gameplay/TutorialHints.h"   // one-time hints: push, crystals, pull, buttons, lantern
 #include "../Gameplay/Outro.h"       // the ending cutscene: ride the friend to the ship
 #include "../Gameplay/Intro.h"       // the opening cutscene: the crash
 #include <algorithm>
@@ -47,14 +47,12 @@ static bool showHitboxes = false;
 
 static Hud hud;
 static Creatures creatures;
-static TutorialHints tutorial;
 static Outro outro;
 static Intro intro;
 static bool controlsAfterIntro = false;  // first game: show "how to play" when the intro ends
 static RenderTexture sceneTexture;       // the world is drawn here first when it has to be greyed (intro)
 static bool sceneTextureReady = false;
 static ControlsPanel howToPlay;         // shown once, the first time the player presses Start
-static bool wasShowingControls = false;
 static float endingTimer = -1;           // counts down after the last level, then the credits roll
 static float cameraX = 0;                // smoothed camera position
 static int shownLevel = 1;               // level whose name the HUD shows
@@ -72,12 +70,18 @@ static float interactAnimTimer = 0.f;        // how long the "interact" animatio
 static DialogueState dialogue;               // open dialogue, if any
 
 
-// ---- Text effects that come from what happens in the level (buttons, gates, hits, falling crystals) ----
+// ---- Words that come from what happens in the level (buttons, gates, hits, crystals, the rock, the fire wall) ----
+// The words themselves (where they go, how they sit) are in src/Gameplay/WordMoments.h.
 static vector<bool> buttonWasPressed;
 static vector<bool> gateWasOpen;
 static vector<float> crystalLastY;
+static vector<float> crystalLastTimer;
+static vector<float> pushableLastX;
 static int lastHp = -1;
+static bool fireWasOn = false;
 static float crackCooldown = 0;
+static float krikCooldown = 0;
+static float scrapeCooldown = 0;
 
 static void ResetWorldTextFx()
 {
@@ -86,20 +90,41 @@ static void ResetWorldTextFx()
 	gateWasOpen.clear();
 	for (const Gate& g : env.gates) gateWasOpen.push_back(g.isOpen);
 	crystalLastY.clear();
-	for (const Hazard& h : env.hazards) crystalLastY.push_back(h.position.y);
+	crystalLastTimer.clear();
+	for (const Hazard& h : env.hazards)
+	{
+		crystalLastY.push_back(h.position.y);
+		crystalLastTimer.push_back(h.timer);
+	}
+	pushableLastX.clear();
+	for (const PushableObject& o : env.pushables) pushableLastX.push_back(o.position.x);
 	lastHp = player.hp;
+	fireWasOn = env.fireWallOn;
 	crackCooldown = 0;
+	krikCooldown = 0;
+	scrapeCooldown = 0;
+}
+
+// The prince's centre on the screen (screen words such as GOT IT! start there)
+static Vector2f PrinceOnScreen()
+{
+	FloatRect b = player.shape.getGlobalBounds();
+	return TextFxWorldToScreen(b.position + b.size / 2.f, cameraX - camera.getSize().x / 2);
 }
 
 // Call every fixed step during play (after the player and the level have moved)
 static void WatchWorldForTextFx(float dt)
 {
-	if (buttonWasPressed.size() != env.buttons.size() || gateWasOpen.size() != env.gates.size() || crystalLastY.size() != env.hazards.size())
+	if (buttonWasPressed.size() != env.buttons.size() || gateWasOpen.size() != env.gates.size() ||
+		crystalLastY.size() != env.hazards.size() || pushableLastX.size() != env.pushables.size())
 		ResetWorldTextFx();
 	FloatRect box = player.shape.getGlobalBounds();
-	Vector2f head = { box.position.x + box.size.x / 2, box.position.y - 40 };
+	float princeX = box.position.x + box.size.x / 2;
+	crackCooldown -= dt;
+	krikCooldown -= dt;
+	scrapeCooldown -= dt;
 
-	// Hit: BRRR when the ice wave / beast got him, OUCH! for anything else (spikes, crystals)
+	// Hit: BRRR circles him when the ice wave / beast got him, OUCH! for anything else (spikes, crystals)
 	if (lastHp >= 0 && player.hp < lastHp)
 	{
 		FloatRect nearBox = box;
@@ -108,40 +133,62 @@ static void WatchWorldForTextFx(float dt)
 		bool icy = false;
 		for (const ChaseWall& c : env.chasers)
 			if (c.active && c.getBounds().findIntersection(nearBox)) icy = true;
-		SpawnTextFx(icy ? "brrr" : "ouch", head, true, 0.7f);
+		if (icy) WordBrrr(box);
+		else WordOuch(box);
 	}
 	lastHp = player.hp;
 
-	// A button clicks; a gate opens with a heavy KA-CHUNK
+	// A button: CLICK squashed under the feet. A gate: KA-CHUNK down its side as it sinks.
 	for (int i = 0; i < (int)env.buttons.size(); i++)
 	{
 		const Button& b = env.buttons[i];
-		if (b.isPressed && !buttonWasPressed[i])
-			SpawnTextFx("click", { b.position.x + b.size.x / 2, b.position.y - 45 }, true, 0.75f);
+		if (b.isPressed && !buttonWasPressed[i]) WordClick(b.getBounds());
 		buttonWasPressed[i] = b.isPressed;
 	}
 	for (int i = 0; i < (int)env.gates.size(); i++)
 	{
 		const Gate& g = env.gates[i];
-		if (g.isOpen && !gateWasOpen[i])
-			SpawnTextFx("ka_chunk", { g.position.x + g.size.x / 2, g.position.y + 40 }, true, 0.85f, 0.2f);
+		if (g.isOpen && !gateWasOpen[i]) WordGateOpens(g.getBounds());
 		gateWasOpen[i] = g.isOpen;
 	}
 
-	// A falling crystal smashes down right next to the prince: CRACK (not for every crystal, only near misses)
-	crackCooldown -= dt;
+	// The friend's fire wall bursts up: FWOOSH climbs the flames
+	if (env.fireWallOn && !fireWasOn) WordFwoosh(env.fireWallX, 460);
+	fireWasOn = env.fireWallOn;
+
+	// Falling crystals near the prince: KRIK while one shakes (the warning), CRACK when one smashes next to him
 	for (int i = 0; i < (int)env.hazards.size(); i++)
 	{
 		const Hazard& h = env.hazards[i];
 		if (!h.isFalling) continue;
-		bool landed = crystalLastY[i] > h.startY + 60 && h.position.y <= h.startY + 1;   // it just hit the floor and reset
-		float landX = h.position.x + h.size.x / 2;
-		if (landed && crackCooldown <= 0 && fabs(landX - head.x) < 200)
+		float x = h.position.x + h.size.x / 2;
+		bool startsShaking = h.timer > 0 && h.timer < h.shakeTime && crystalLastTimer[i] >= h.shakeTime;
+		if (startsShaking && krikCooldown <= 0 && fabs(x - princeX) < 320)
 		{
-			SpawnTextFx("crack", { landX, h.maxY + h.size.y - 55 }, true, 0.7f);
+			WordKrik(h.getBounds(), h.shakeTime);
+			krikCooldown = 2.5f;
+		}
+		bool landed = crystalLastY[i] > h.startY + 60 && h.position.y <= h.startY + 1;   // it just hit the floor and reset
+		if (landed && crackCooldown <= 0 && fabs(x - princeX) < 200)
+		{
+			WordCrack({ x, h.maxY + h.size.y });
 			crackCooldown = 2.5f;
 		}
 		crystalLastY[i] = h.position.y;
+		crystalLastTimer[i] = h.timer;
+	}
+
+	// The rock being pushed: SKRRRT grinds along the floor in front of it
+	for (int i = 0; i < (int)env.pushables.size(); i++)
+	{
+		const PushableObject& o = env.pushables[i];
+		float moved = o.position.x - pushableLastX[i];
+		if (!o.canPull && fabs(moved) > 0.2f && fabs(moved) < 20 && scrapeCooldown <= 0)
+		{
+			WordScrape(o.getBounds(), moved);
+			scrapeCooldown = 1.6f;
+		}
+		pushableLastX[i] = o.position.x;
 	}
 }
 
@@ -155,7 +202,6 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	ResetCreatures(creatures);
 	ClearTextFx();
 	ResetWorldTextFx();
-	ResetTutorialHints(tutorial);
 	ResetOutro(outro, env);
 	ResetIntro(intro);
 	accumulator = 0;
@@ -230,7 +276,6 @@ void StartGameScreen()
 	FollowPlayer(0, false);
 
 	ResetHud(hud);
-	wasShowingControls = false;
 	controlsAfterIntro = false;
 	howToPlay.visible = false;
 
@@ -251,11 +296,8 @@ void StartGameScreen()
 		{
 			ShowControlsPanel(howToPlay);
 			game.controlsSeen = true;
-			wasShowingControls = true;   // the goal hint appears when the panel closes (see Update)
 		}
 	}
-	else if (!playIntro)
-		ShowHint(hud, "FIND THE 3 LOST SHIP PARTS", 4);
 }
 
 // The intro just ended (or was skipped): hand the game to the player
@@ -280,7 +322,6 @@ static void FinishIntro()
 		controlsAfterIntro = false;
 		ShowControlsPanel(howToPlay);
 		game.controlsSeen = true;
-		wasShowingControls = true;
 	}
 }
 
@@ -435,7 +476,7 @@ static void SyncPartsAndLevel()
 		{
 			game.collectedParts[i] = true;
 			PlayPartCollectSound(game.audio);
-			SpawnTextFx("got_it", env.parts[i].position + Vector2f(0, -55), true, 0.8f);   // the reward pops where the part was
+			WordGotIt(PrinceOnScreen(), i);   // GOT IT! over the prince, then into the part's slot
 		}
 	}
 
@@ -457,11 +498,6 @@ static void SyncPartsAndLevel()
 void UpdateGameScreen(float deltaTime)
 {
 	UpdateControlsPanel(howToPlay, deltaTime);
-	if (wasShowingControls && !howToPlay.visible)   // the panel just finished closing
-	{
-		wasShowingControls = false;
-		ShowHint(hud, "FIND THE 3 LOST SHIP PARTS", 4);
-	}
 
 	// The world waits while the panel is open (the team's movement reads the keyboard directly)
 	if (!howToPlay.visible)
@@ -492,12 +528,14 @@ void UpdateGameScreen(float deltaTime)
 				UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
 				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
 					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
-				UpdateTutorialHints(tutorial, env, hud, player.shape.getGlobalBounds());   // one-time "how to" hints
-				UpdateCalmBeforeHunt(intro, env, hud, FIXED_STEP);   // after the intro: a calm moment, then the hunt
-				WatchWorldForTextFx(FIXED_STEP);                     // CLICK / KA-CHUNK / CRACK / OUCH! / BRRR
+				UpdateCalmBeforeHunt(intro, env, player.shape.getGlobalBounds(), FIXED_STEP);   // after the intro: a calm moment, then the hunt
+				WatchWorldForTextFx(FIXED_STEP);                     // CLICK / KA-CHUNK / CRACK / KRIK / SKRRRT / FWOOSH...
 				if (ShouldStartOutro(outro, env))
 				{
-					SpawnTextFx("got_it", player.shape.getPosition() + Vector2f(17, -60), true, 0.8f);   // the last part
+					int lastPart = PART_COUNT - 1;
+					for (int i = 0; i < PART_COUNT && i < (int)env.parts.size(); i++)
+						if (env.parts[i].collected && !game.collectedParts[i]) lastPart = i;
+					WordGotIt(PrinceOnScreen(), lastPart);   // the last part streams into its slot
 					StartOutro(outro, env, hud, player.shape.getPosition(), camera.getCenter());
 					StartEndSong(game.audio);   // ending song plays from the ride through the credits
 				}
