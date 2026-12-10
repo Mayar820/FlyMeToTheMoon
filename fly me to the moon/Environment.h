@@ -46,6 +46,7 @@ const string CAVE_BACK_FILE = ENV_ART + "cave_back.png";      // cave parallax: 
 const string CAVE_PILLARS_FILE = ENV_ART + "cave_pillars.png";// cave parallax: rock pillars in the middle
 const string CAVE_CEILING_FILE = ENV_ART + "cave_ceiling.png";// stalactites under the cave ceiling
 const string CAVE_ROCK_FILE = ENV_ART + "cave_rock.png";      // purple cave rock (fills ceiling blocks)
+const string CAVE_MOUTH_FILE = ENV_ART + "cave_mouth.png";    // one big rock pillar: frames the cave entrance and exit
 const string SHIP_CRASHED_FILE = ENV_ART + "ship_crashed.png";
 const string SHIP_REPAIRED_FILE = ENV_ART + "ship_repaired.png";
 const string FRIEND_FILE = ENV_ART + "friend";            // friend1.png (idle) .. friend4.png (fire breath)
@@ -108,7 +109,7 @@ struct EnvironmentTextures
     ArtImage lampOff, lampOn, rockBig, rockSmall;
     ArtImage icicle1, icicle2, caveIcicles, spikes, ledgeSmall, ledgeBig, button;
     ArtImage treeTall, treeBranchy, igloo;
-    ArtImage caveBack, cavePillars, caveCeiling, caveRock;
+    ArtImage caveBack, cavePillars, caveCeiling, caveRock, caveMouth;
     ArtImage shipCrashed, shipRepaired;
     ArtImage friendFrames[4];   // 0 = idle, 1..3 = breathing fire
     ArtImage friendSick;
