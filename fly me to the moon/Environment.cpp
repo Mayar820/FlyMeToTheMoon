@@ -36,6 +36,8 @@ static void ClearEnvironment(LevelEnvironment& env)
     env.gates.clear();
     env.checkpoints.clear();
     env.parts.clear();
+    env.levers.clear();
+    env.dialogues.clear();
     env.chasers.clear();
     env.decor.clear();
     env.friendFreed = false;
@@ -185,6 +187,10 @@ static void BuildLevel1(LevelEnvironment& env)
     AddCheckpoint(env, o + 300.0f, 500.0f, true);            // start lantern (already lit)
     AddPines(env, o + 420.0f, o + 1250.0f, 500.0f);
 
+    // Interactables preserved from the animation branch: press F near the crashed ship.
+    env.dialogues.push_back({ FloatRect({ o + 120.0f, 400.0f }, { 240.0f, 100.0f }),
+        { "My ship... it broke into three pieces.", "I have to find them all to get home." } });
+
     // The slow scripted ice wave: starts behind you once you begin running
     ChaseWall wave;
     wave.startX = o - 250.0f;
@@ -248,6 +254,8 @@ static void BuildLevel1(LevelEnvironment& env)
     env.friendCrystalIndex = AddPushable(env, o + 4100.0f, 500.0f, 45.0f, 60.0f, PushStyle::Crystal, true);
     env.friendCrystalStartX = o + 4100.0f;
     env.friendPos = { o + 4172.0f, 500.0f };   // close enough that the crystal sits on its leg
+    env.dialogues.push_back({ FloatRect({ o + 4000.0f, 400.0f }, { 260.0f, 100.0f }),
+        { "A small creature is stuck under a crystal!", "Hold E and move away to pull the crystal off its leg." } });
 
     // (10) Crate stuck in a recess under the exit ledge: PULL it out, use it as a step.
     //      Ledge top is 130 px above the floor (too high), crate top to ledge is only 80.

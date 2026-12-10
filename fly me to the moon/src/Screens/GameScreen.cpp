@@ -4,8 +4,14 @@
 #include "../UI/ControlsPanel.h"
 #include "../../Environment.h"   // the team's levels
 #include "../../Movement.h"      // the team's player
+#include "../../Animation.h"     // player sprite animation (ported from the animation branch)
+#include "../../Interaction.h"   // F interactions / dialogue boxes
 #include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up, hints)
 #include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include <string>
 
 // ==========================================
 // SETTINGS
@@ -41,6 +47,18 @@ static float endingTimer = -1;           // counts down after the last level, th
 static float cameraX = 0;                // smoothed camera position
 static int shownLevel = 1;               // level whose name the HUD shows
 
+// ---- Player animation (ported from the animation branch) ----
+constexpr float PLAYER_DRAW_HEIGHT = 50.f;   // how tall the sprite is drawn, in game pixels
+constexpr bool  ART_FACES_RIGHT = true;      // false if the player PNGs face left
+
+static Texture playerBlankTexture;           // keeps the sprite valid before the real frames load
+static std::unique_ptr<Sprite> playerSprite;
+static std::unique_ptr<Animator> animator;
+static bool playerArtLoaded = false;
+static float playerSpriteScale = 1.f;
+static float interactAnimTimer = 0.f;        // how long the "interact" animation still plays
+static DialogueState dialogue;               // open dialogue, if any
+
 
 // The three levels are one continuous world (see Environment.h), so "starting a level"
 // just puts the player at that level's first lantern.
@@ -53,6 +71,8 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	accumulator = 0;
 	endingTimer = -1;
 	shownLevel = levelNumber;
+	dialogue = DialogueState{};
+	interactAnimTimer = 0.f;
 	game.levelName = LEVEL_NAMES[levelNumber - 1];
 	for (int i = 0; i < PART_COUNT && i < (int)env.parts.size(); i++)
 		game.collectedParts[i] = env.parts[i].collected || (keepHudParts && game.collectedParts[i]);
@@ -79,6 +99,36 @@ void StartGameScreen()
 		LoadEnvironmentTextures(textures);   // falls back to colored boxes if a PNG is missing
 		texturesLoaded = true;
 	}
+
+	// Load the player animation frames once. If the idle frames are missing, the game
+	// falls back to drawing the yellow collision box.
+	if (!animator)
+	{
+		(void)playerBlankTexture.resize({ 1, 1 });
+		playerSprite = std::make_unique<Sprite>(playerBlankTexture);
+		animator = std::make_unique<Animator>(*playerSprite);
+	}
+	if (!playerArtLoaded)
+	{
+		const std::string dir = "assets/player/";
+		const bool idleOk = animator->loadClip("idle",
+			{ dir + "idle/idle_01.png", dir + "idle/idle_02.png" }, 0.50f);
+		animator->loadClip("run",
+			{ dir + "run/run_01.png", dir + "run/run_02.png" }, 0.15f);
+		animator->loadClip("jump", { dir + "jump/jump_01.png" }, 0.12f, false);
+		animator->loadClip("fall", { dir + "jump/jump_02.png" }, 0.12f, false);
+		animator->loadClip("interact",
+			{ dir + "interaction/interact_01.png", dir + "interaction/interact_02.png" }, 0.15f, false);
+		animator->loadClip("hurt", { dir + "hurt_death/hurt_01.png" }, 0.10f);
+		animator->loadClip("death", { dir + "hurt_death/death_01.png" }, 0.30f, false);
+
+		playerArtLoaded = idleOk && animator->hasClip("idle");
+		if (playerArtLoaded)
+			playerSpriteScale = PLAYER_DRAW_HEIGHT / static_cast<float>(animator->frameSize("idle").y);
+		else
+			std::cout << "Player art not found under \"assets/player/\" (drawing the yellow hitbox instead)\n";
+	}
+	animator->play("idle");
 
 	float viewWidth = VIEW_HEIGHT * WIDTH / HEIGHT;
 	camera = View(FloatRect({ 0, 0 }, { viewWidth, VIEW_HEIGHT }));
@@ -119,6 +169,18 @@ void HandleGameEvent(const Event& event)
 
 	if (key->code == Keyboard::Key::Escape) ChangeScreen(TITLE_SCREEN);
 
+	// F: advance a dialogue or interact with a lever / ship part / dialogue zone.
+	if (key->code == Keyboard::Key::F)
+	{
+		if (dialogue.active || IsNearInteractable(player, env))
+		{
+			if (player.isGrounded && !player.isDying)
+				interactAnimTimer = 0.35f;
+			HandleInteract(player, env, dialogue);
+		}
+		return;
+	}
+
 	// The team's debug keys
 	if (key->code == Keyboard::Key::Num1) StartLevel(1);
 	if (key->code == Keyboard::Key::Num2) StartLevel(2);
@@ -128,6 +190,46 @@ void HandleGameEvent(const Event& event)
 	{
 		InitPlayer(player, env.spawnPoint);
 		OnPlayerRespawn(env);
+		dialogue = DialogueState{};
+		interactAnimTimer = 0.f;
+	}
+}
+
+// Picks the right animation clip from the player state and places the sprite on the hitbox.
+static void UpdatePlayerAnimation(float deltaTime)
+{
+	if (!animator) return;
+
+	interactAnimTimer = max(0.f, interactAnimTimer - deltaTime);
+
+	const bool moving = fabs(player.velocity.x) > 10.f;
+
+	string clip = "idle";
+	if (player.isDying)                          clip = "death";
+	else if (player.stunTimer > 0.f)             clip = "hurt";
+	else if (interactAnimTimer > 0.f && player.isGrounded) clip = "interact";
+	else if (!player.isGrounded)                 clip = (player.velocity.y < 0.f) ? "jump" : "fall";
+	else if (moving)                             clip = "run";
+
+	animator->play(clip);
+	animator->update(deltaTime);
+
+	// The sprite's origin is between the feet, so put it on the bottom-centre of the hitbox.
+	const Vector2f pos = player.shape.getPosition();
+	const Vector2f size = player.shape.getSize();
+	playerSprite->setPosition({ pos.x + size.x / 2.f, pos.y + size.y });
+	const float flip = (player.facing >= 0.f) == ART_FACES_RIGHT ? 1.f : -1.f;
+	playerSprite->setScale({ flip * playerSpriteScale, playerSpriteScale });
+
+	// Blink while invulnerable after a hit / respawn.
+	if (player.invulnTimer > 0.f && !player.isDying)
+	{
+		const bool visible = fmod(player.invulnTimer, 0.16f) > 0.08f;
+		playerSprite->setColor(visible ? Color::White : Color(255, 255, 255, 90));
+	}
+	else
+	{
+		playerSprite->setColor(Color::White);
 	}
 }
 
@@ -170,6 +272,7 @@ void UpdateGameScreen(float deltaTime)
 	// The world waits while the panel is open (the team's movement reads the keyboard directly)
 	if (!howToPlay.visible)
 	{
+		player.inputLocked = dialogue.active;   // no walking while a dialogue box is open
 		accumulator += min(deltaTime, MAX_FRAME);
 		while (accumulator >= FIXED_STEP)
 		{
@@ -184,6 +287,7 @@ void UpdateGameScreen(float deltaTime)
 		FollowPlayer(deltaTime);
 		camera.move(GetCreatureShake(creatures));   // roar shake
 		SyncPartsAndLevel();
+		UpdatePlayerAnimation(min(deltaTime, MAX_FRAME));
 	}
 
 	if (endingTimer > 0)
@@ -202,10 +306,14 @@ void DrawGameScreen(RenderTarget& target)
 	target.clear(env.skyColor);
 	DrawEnvironment(target, camera, env, textures, showHitboxes);
 	target.setView(camera);
-	target.draw(player.shape);
+	if (playerArtLoaded)
+		target.draw(*playerSprite);
+	else
+		target.draw(player.shape);   // fallback when assets/player is missing
 
 	// HUD and panel in screen pixels
 	target.setView(target.getDefaultView());
 	DrawHud(target, hud);
+	DrawInteractionUI(target, game.uiFont, player, env, dialogue);   // HP + dialogue box / "Press F"
 	DrawControlsPanel(target, howToPlay, game.uiFont, game.titleFont);
 }
