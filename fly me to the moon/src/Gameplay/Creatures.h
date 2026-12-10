@@ -34,8 +34,8 @@ const float CHASER_MIN_GAP = 250;         // catching up never brings it closer 
 const float ROAR_SHAKE_TIME = 0.7f;
 const float ROAR_SHAKE_STRENGTH = 7;
 const int MAX_CHASERS = 8;
-const float YETI_MOUTH_BEHIND_FRONT = 94;  // the giant's mouth: this far behind its front edge (DrawYeti, BEAST_HEIGHT 430)
-const float YETI_MOUTH_HEIGHT = 232;       // ...and this high above the ground
+const float YETI_MOUTH_BEHIND_FRONT = 27;  // the giant's mouth: this far behind its front edge (beast art, DrawYeti, BEAST_HEIGHT 430)
+const float YETI_MOUTH_HEIGHT = 171;       // ...and this high above the ground
 const float FRIEND_HELP_DISTANCE = 520;    // the friend cries HELP! while the prince is this close
 const float FRIEND_HELP_EVERY = 3.2f;      // seconds between cries
 const float FRIEND_YANK_EVERY = 3.5f;      // YANK! again after this long, while he still touches the crystal
@@ -93,8 +93,11 @@ static void UpdateCreatures(Creatures& creatures, LevelEnvironment& env, Hud& hu
 			{
 				// ROAAAR out of the giant's mouth, then RUN! just ahead of the prince. Both are placed on the screen,
 				// so they stay readable while the camera follows the running prince.
+				// (placed where the giant settles on the screen, not where it first appears just off the left edge)
 				float ground = playerBox.position.y + playerBox.size.y;
-				Vector2f mouth = { chaser.x - YETI_MOUTH_BEHIND_FRONT, ground - YETI_MOUTH_HEIGHT };
+				float settledFront = max(chaser.x, min(cameraLeft + CHASER_SCREEN_MARGIN,
+					playerBox.position.x + playerBox.size.x / 2 - CHASER_MIN_GAP));
+				Vector2f mouth = { settledFront - YETI_MOUTH_BEHIND_FRONT, ground - YETI_MOUTH_HEIGHT };
 				WordRoar(TextFxWorldToScreen(mouth, cameraLeft), chaser.isBeast);
 				WordRun(TextFxWorldToScreen(playerBox.position + playerBox.size / 2.f, cameraLeft));
 				creatures.runHintShown[i] = true;

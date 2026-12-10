@@ -387,7 +387,6 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 			outro.shipRepaired = true;
 			outro.shake = 0.3f;
 			if (outro.shipIndex >= 0) env.decor[outro.shipIndex].type = DecorType::RepairedShip;
-			WordShipFixed(outro.shipFeet);   // the ship is fixed: KA-CHUNK over the hull
 			PlayShipRepairedSound(game.audio);
 		}
 		if (t >= REPAIR_TIME) StartShot(outro, SHOT_GOODBYE);
