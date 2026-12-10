@@ -70,25 +70,25 @@ static float interactAnimTimer = 0.f;        // how long the "interact" animatio
 static DialogueState dialogue;               // open dialogue, if any
 
 
+const int CRACK_CHANCE = 15;   // % chance of CRACK on a later near miss
+
 // ---- Words that come from what happens in the level (buttons, gates, hits, crystals, the rock, the fire wall) ----
 // The words themselves (where they go, how they sit) are in src/Gameplay/WordMoments.h.
 static vector<bool> buttonWasPressed;
-static vector<bool> gateWasOpen;
 static vector<float> crystalLastY;
 static vector<float> crystalLastTimer;
 static vector<float> pushableLastX;
 static int lastHp = -1;
 static bool fireWasOn = false;
 static float crackCooldown = 0;
-static float krikCooldown = 0;
+static bool krikShown = false;          // KRIK only the first time he meets a falling crystal (StartGameScreen resets it)
+static bool crackShown = false;         // the first near miss always CRACKs, later ones only now and then
 static float scrapeCooldown = 0;
 
 static void ResetWorldTextFx()
 {
 	buttonWasPressed.clear();
 	for (const Button& b : env.buttons) buttonWasPressed.push_back(b.isPressed);
-	gateWasOpen.clear();
-	for (const Gate& g : env.gates) gateWasOpen.push_back(g.isOpen);
 	crystalLastY.clear();
 	crystalLastTimer.clear();
 	for (const Hazard& h : env.hazards)
@@ -101,7 +101,6 @@ static void ResetWorldTextFx()
 	lastHp = player.hp;
 	fireWasOn = env.fireWallOn;
 	crackCooldown = 0;
-	krikCooldown = 0;
 	scrapeCooldown = 0;
 }
 
@@ -115,13 +114,12 @@ static Vector2f PrinceOnScreen()
 // Call every fixed step during play (after the player and the level have moved)
 static void WatchWorldForTextFx(float dt)
 {
-	if (buttonWasPressed.size() != env.buttons.size() || gateWasOpen.size() != env.gates.size() ||
+	if (buttonWasPressed.size() != env.buttons.size() ||
 		crystalLastY.size() != env.hazards.size() || pushableLastX.size() != env.pushables.size())
 		ResetWorldTextFx();
 	FloatRect box = player.shape.getGlobalBounds();
 	float princeX = box.position.x + box.size.x / 2;
 	crackCooldown -= dt;
-	krikCooldown -= dt;
 	scrapeCooldown -= dt;
 
 	// Hit: BRRR circles him when the ice wave / beast got him, OUCH! for anything else (spikes, crystals)
@@ -138,18 +136,12 @@ static void WatchWorldForTextFx(float dt)
 	}
 	lastHp = player.hp;
 
-	// A button: CLICK squashed under the feet. A gate: KA-CHUNK down its side as it sinks.
+	// A button: CLICK squashed under the feet
 	for (int i = 0; i < (int)env.buttons.size(); i++)
 	{
 		const Button& b = env.buttons[i];
 		if (b.isPressed && !buttonWasPressed[i]) WordClick(b.getBounds());
 		buttonWasPressed[i] = b.isPressed;
-	}
-	for (int i = 0; i < (int)env.gates.size(); i++)
-	{
-		const Gate& g = env.gates[i];
-		if (g.isOpen && !gateWasOpen[i]) WordGateOpens(g.getBounds());
-		gateWasOpen[i] = g.isOpen;
 	}
 
 	// The friend's fire wall bursts up: FWOOSH climbs the flames
@@ -163,16 +155,17 @@ static void WatchWorldForTextFx(float dt)
 		if (!h.isFalling) continue;
 		float x = h.position.x + h.size.x / 2;
 		bool startsShaking = h.timer > 0 && h.timer < h.shakeTime && crystalLastTimer[i] >= h.shakeTime;
-		if (startsShaking && krikCooldown <= 0 && fabs(x - princeX) < 320)
+		if (startsShaking && !krikShown && fabs(x - princeX) < 320)
 		{
-			WordKrik(h.getBounds(), h.shakeTime);
-			krikCooldown = 2.5f;
+			WordKrik(h.getBounds(), h.shakeTime);   // the warning, once: after that he knows the sign
+			krikShown = true;
 		}
 		bool landed = crystalLastY[i] > h.startY + 60 && h.position.y <= h.startY + 1;   // it just hit the floor and reset
-		if (landed && crackCooldown <= 0 && fabs(x - princeX) < 200)
+		if (landed && crackCooldown <= 0 && fabs(x - princeX) < 200 && (!crackShown || rand() % 100 < CRACK_CHANCE))
 		{
-			WordCrack({ x, h.maxY + h.size.y });
-			crackCooldown = 2.5f;
+			WordCrack({ x, h.maxY + h.size.y });   // rare: the first near miss, then only sometimes
+			crackShown = true;
+			crackCooldown = 8;
 		}
 		crystalLastY[i] = h.position.y;
 		crystalLastTimer[i] = h.timer;
@@ -230,6 +223,8 @@ static void FollowPlayer(float deltaTime, bool smooth = true)
 
 void StartGameScreen()
 {
+	krikShown = false;   // a new game: the first falling crystal warns again, the first near miss CRACKs
+	crackShown = false;
 	if (!texturesLoaded)
 	{
 		LoadEnvironmentTextures(textures);   // falls back to colored boxes if a PNG is missing

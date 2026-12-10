@@ -46,6 +46,12 @@ static void WordIntroVroom(Vector2f ship)
 	StartPathWord(w);
 }
 
+// A straight line (the hull's KA-CHUNK lies flat on the ship)
+static WordPath MakeLine(Vector2f from, Vector2f to)
+{
+	return MakeCurve(from, (from + to) * 0.5f, to);
+}
+
 // 2. The calm after the crash: a small, tilted HUH? over the prince's head (world)
 static void WordHuh(const FloatRect& prince)
 {
@@ -199,8 +205,7 @@ static void WordCrack(Vector2f impact)
 	SpawnTextFxEffects("crack", impact + Px(0, -30), true, 0.6f);   // shards
 }
 
-// 7. Buttons and gates. CLICK is squashed flat under the feet; KA-CHUNK runs down beside the sinking gate,
-//    each letter heavier than the last, the final K landing on the ground.
+// 7. Buttons: CLICK is squashed flat under the feet (the gate opening needs no word)
 static void WordClick(const FloatRect& button)
 {
 	Vector2f top = BoxTopCenter(button);
@@ -212,28 +217,6 @@ static void WordClick(const FloatRect& button)
 	s.gap = 0.9f;
 	s.stagger = 0.03f;
 	LayoutOnPath(w, "CLICK", MakeCurve(top + Px(-54, 12), top + Px(0, 16), top + Px(54, 12)), s);
-	StartPathWord(w);
-}
-
-static void WordGateOpens(const FloatRect& gate)
-{
-	FxWord w = NewPathWord(LOOK_ICE, MOTION_SLAM, true, 1.0f, 0.2f);
-	const char* text = "KA-CHUNK";
-	float sizes[8];
-	float height = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		sizes[i] = 30 + i * 4.5f;
-		height += sizes[i] * 0.82f;
-	}
-	float x = gate.position.x + gate.size.x / 2 + 68 * WORLD_UNITS_PER_PIXEL;
-	float y = gate.position.y + gate.size.y - height * WORLD_UNITS_PER_PIXEL;   // the last letter sits on the ground
-	for (int i = 0; i < 8; i++)
-	{
-		float h = sizes[i] * 0.82f * WORLD_UNITS_PER_PIXEL;
-		AddLetter(w, text[i], { x, y + h / 2 }, sizes[i], (i % 2) ? 3.f : -3.f, 1.25f + i * 0.05f, 0.8f, i * 0.06f);
-		y += h;
-	}
 	StartPathWord(w);
 }
 
@@ -336,8 +319,9 @@ static void WordShipFixed(Vector2f shipFeet)
 	PathShape s;
 	s.sizeStart = 46;  s.sizeEnd = 46;
 	s.scaleXStart = 1.2f;  s.scaleXEnd = 1.2f;
+	s.scaleYStart = 0.8f;  s.scaleYEnd = 0.8f;   // squashed flat on the hull
 	s.stagger = 0.05f;
-	LayoutOnPath(w, "KA-CHUNK", MakeCurve(shipFeet + Px(-150, -150), shipFeet + Px(0, -215), shipFeet + Px(150, -150)), s);
+	LayoutOnPath(w, "KA-CHUNK", MakeLine(shipFeet + Px(-150, -165), shipFeet + Px(150, -165)), s);
 	StartPathWord(w);
 }
 
