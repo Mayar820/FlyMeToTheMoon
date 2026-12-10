@@ -92,8 +92,11 @@ static void UpdateCreatures(Creatures& creatures, LevelEnvironment& env, Hud& hu
 			{
 				// ROAAAR out of the giant's mouth, then RUN! just ahead of the prince. Both are placed on the screen,
 				// so they stay readable while the camera follows the running prince.
+				// (placed where the giant settles on the screen, not where it first appears just off the left edge)
 				float ground = playerBox.position.y + playerBox.size.y;
-				Vector2f mouth = { chaser.x - YETI_MOUTH_BEHIND_FRONT, ground - YETI_MOUTH_HEIGHT };
+				float settledFront = max(chaser.x, min(cameraLeft + CHASER_SCREEN_MARGIN,
+					playerBox.position.x + playerBox.size.x / 2 - CHASER_MIN_GAP));
+				Vector2f mouth = { settledFront - YETI_MOUTH_BEHIND_FRONT, ground - YETI_MOUTH_HEIGHT };
 				WordRoar(TextFxWorldToScreen(mouth, cameraLeft), chaser.isBeast);
 				WordRun(TextFxWorldToScreen(playerBox.position + playerBox.size / 2.f, cameraLeft));
 				creatures.runHintShown[i] = true;
