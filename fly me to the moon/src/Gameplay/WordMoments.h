@@ -86,21 +86,23 @@ static void WordRoar(Vector2f mouthOnScreen, bool beast)
 
 static void WordRun(Vector2f princeOnScreen)
 {
-	FxWord w = NewPathWord(LOOK_POWER, MOTION_SLAM, false, 1.0f, 0.45f);
+	FxWord w = NewPathWord(LOOK_POWER, MOTION_TRAIL, false, 0.25f, 0.45f);   // quick: slides forward and is gone
+	w.fadeTime = 0.3f;
+	w.drift = { 110, -8 };
 	PathShape s;
 	s.sizeStart = 84;  s.sizeEnd = 84;
 	s.scaleXStart = 1.35f;  s.scaleXEnd = 1.35f;
 	s.scaleYStart = 0.85f;  s.scaleYEnd = 0.85f;
 	s.shear = -0.42f;   // leaning forward, the way he has to run
 	s.gap = 0.9f;
-	s.stagger = 0.06f;
+	s.stagger = 0.04f;
 	Vector2f p = princeOnScreen;
 	LayoutOnPath(w, "RUN!", MakeCurve(p + Vector2f(134, -65), p + Vector2f(234, -72), p + Vector2f(334, -85)), s);
 	StartPathWord(w);
 }
 
-// 4. The stuck friend. HELP! trembles over it (world). When the prince touches its crystal, YANK! is dragged
-//    away to the left (the pull direction), coming off the crystal letter by letter, with the E key on the crystal.
+// 4. The stuck friend. HELP! trembles over it (world). When the prince touches its crystal, YANK! slides off it
+//    to the left (the pull direction) and fades quickly, with the E key on the crystal.
 static void WordHelp(Vector2f friendPos)
 {
 	friendPos += Px(0, -32);   // the friend is drawn a little above friendPos
@@ -119,7 +121,9 @@ static void WordHelp(Vector2f friendPos)
 static void WordYank(const FloatRect& crystal)
 {
 	Vector2f top = BoxTopCenter(crystal);
-	FxWord w = NewPathWord(LOOK_GOLD, MOTION_POP, true, 1.6f);
+	FxWord w = NewPathWord(LOOK_GOLD, MOTION_TRAIL, true, 0.35f);
+	w.fadeTime = 0.35f;
+	w.drift = Px(-90, 0);   // pulled away to the left
 	PathShape s;
 	s.sizeStart = 88;  s.sizeEnd = 44;
 	s.scaleXStart = 1.5f;  s.scaleXEnd = 1;
@@ -127,25 +131,24 @@ static void WordYank(const FloatRect& crystal)
 	s.alphaStart = 1;  s.alphaEnd = 0.8f;
 	s.shear = 0.38f;     // leaning back, pulled to the left
 	s.gap = 0.85f;
-	s.stagger = 0.06f;
+	s.stagger = 0.04f;
 	s.lastFirst = true;  // the ! comes off the crystal first, the Y lands furthest away
 	LayoutOnPath(w, "YANK!", MakeCurve(top + Px(-272, -90), top + Px(-152, -78), top + Px(-24, -60)), s);
 	AddLetter(w, 'E', top + Px(0, -16), 36, 0, 1, 1, 0, 0, 1, true);
 	StartPathWord(w);
 }
 
-// 5. Freed: SNAP! bursts out of the crystal like a star (world), and YAY! hops along the friend's jump
+// 5. Freed: a small, straight SNAP! slams onto the crystal (world), and YAY! hops along the friend's jump
 static void WordSnap(const FloatRect& crystal)
 {
-	FxWord w = NewPathWord(LOOK_ICE, MOTION_SLAM, true, 0.9f);
+	FxWord w = NewPathWord(LOOK_ICE, MOTION_SLAM, true, 0.5f);
 	PathShape s;
-	s.sizeStart = 58;  s.sizeEnd = 58;
-	s.scaleYStart = 1.15f;  s.scaleYEnd = 1.15f;
-	s.stagger = 0.04f;
-	Vector2f c = BoxCenter(crystal);
-	LayoutOnRing(w, "SNAP!", c, 95 * WORLD_UNITS_PER_PIXEL, 95 * WORLD_UNITS_PER_PIXEL, -155, 32, s);
+	s.sizeStart = 32;  s.sizeEnd = 32;
+	s.stagger = 0.03f;
+	Vector2f top = BoxTopCenter(crystal);
+	LayoutOnPath(w, "SNAP!", MakeLine(top + Px(-50, -28), top + Px(50, -36)), s);
 	StartPathWord(w);
-	SpawnTextFxEffects("snap", c, true, 0.7f);   // ice shards
+	SpawnTextFxEffects("snap", BoxCenter(crystal), true, 0.5f);   // ice shards
 }
 
 static void WordYay(Vector2f friendPos)
@@ -162,25 +165,7 @@ static void WordYay(Vector2f friendPos)
 	StartPathWord(w);
 }
 
-// 6. The cave. SKRRRT grinds along the floor in front of the pushed rock (world), low and wide.
-//    KRIK hangs off an icicle that is about to fall, letter under letter, shaking (the warning).
-static void WordScrape(const FloatRect& rock, float direction)
-{
-	FxWord w = NewPathWord(LOOK_SOFT, MOTION_POP, true, 0.6f);
-	w.fadeTime = 0.4f;
-	PathShape s;
-	s.sizeStart = 40;  s.sizeEnd = 58;
-	s.scaleXStart = 1.7f;  s.scaleXEnd = 1.7f;
-	s.scaleYStart = 0.55f;  s.scaleYEnd = 0.55f;
-	s.wobble = 3;
-	s.gap = 0.85f;
-	s.stagger = 0.04f;
-	float floor = rock.position.y + rock.size.y - 12 * WORLD_UNITS_PER_PIXEL;
-	float x = direction >= 0 ? rock.position.x + rock.size.x + 8 : rock.position.x - 8 - 280 * WORLD_UNITS_PER_PIXEL;
-	LayoutOnPath(w, "SKRRRT", MakeCurve({ x, floor }, { x + 150 * WORLD_UNITS_PER_PIXEL, floor }, { x + 280 * WORLD_UNITS_PER_PIXEL, floor - 3 }), s);
-	StartPathWord(w);
-}
-
+// 6. The cave: KRIK hangs off an icicle that is about to fall, letter under letter, shaking (the warning)
 static void WordKrik(const FloatRect& icicle, float shakeTime)
 {
 	FxWord w = NewPathWord(LOOK_ICE, MOTION_SHIVER, true, shakeTime);
@@ -192,43 +177,16 @@ static void WordKrik(const FloatRect& icicle, float shakeTime)
 	StartPathWord(w);
 }
 
-// A crystal smashes on the floor next to the prince: CRACK fans out of the impact, flattened on the ground
-static void WordCrack(Vector2f impact)
-{
-	FxWord w = NewPathWord(LOOK_ICE, MOTION_SLAM, true, 0.5f);
-	PathShape s;
-	s.sizeStart = 46;  s.sizeEnd = 46;
-	s.scaleYStart = 0.8f;  s.scaleYEnd = 0.8f;
-	s.stagger = 0.03f;
-	LayoutOnRing(w, "CRACK", impact + Px(0, 10), 95 * WORLD_UNITS_PER_PIXEL, 70 * WORLD_UNITS_PER_PIXEL, -160, 35, s);
-	StartPathWord(w);
-	SpawnTextFxEffects("crack", impact + Px(0, -30), true, 0.6f);   // shards
-}
-
-// 7. Buttons: CLICK is squashed flat under the feet (the gate opening needs no word)
-static void WordClick(const FloatRect& button)
-{
-	Vector2f top = BoxTopCenter(button);
-	FxWord w = NewPathWord(LOOK_SOFT, MOTION_SLAM, true, 0.6f);
-	PathShape s;
-	s.sizeStart = 34;  s.sizeEnd = 34;
-	s.scaleXStart = 1.5f;  s.scaleXEnd = 1.5f;
-	s.scaleYStart = 0.5f;  s.scaleYEnd = 0.5f;
-	s.gap = 0.9f;
-	s.stagger = 0.03f;
-	LayoutOnPath(w, "CLICK", MakeCurve(top + Px(-54, 12), top + Px(0, 16), top + Px(54, 12)), s);
-	StartPathWord(w);
-}
-
-// 8. The friend's fire wall: FWOOSH licks up the flames on a wavy path, reading from the ground up
+// 8. The friend's fire wall: FWOOSH licks up the flames on a wavy path, letter after letter, quick in and quick out
 static void WordFwoosh(float fireWallX, float groundY)
 {
-	FxWord w = NewPathWord(LOOK_FIRE, MOTION_POP, true, 1.2f);
+	FxWord w = NewPathWord(LOOK_FIRE, MOTION_POP, true, 0.35f);
+	w.fadeTime = 0.25f;
 	PathShape s;
 	s.sizeStart = 64;  s.sizeEnd = 104;
 	s.scaleYStart = 1;  s.scaleYEnd = 1.4f;
 	s.gap = 0.9f;
-	s.stagger = 0.07f;
+	s.stagger = 0.035f;
 	float x = fireWallX - 40;
 	LayoutOnPath(w, "FWOOSH", MakeWave({ x, groundY }, { x, groundY - 470 }, 20, 9), s);
 	StartPathWord(w);
@@ -312,29 +270,21 @@ static void WordWhoosh(Vector2f takeoffFeet, Vector2f leapTarget)
 	StartPathWord(w);
 }
 
-// The ship is whole again: KA-CHUNK slams down on an arc over the hull (world)
-static void WordShipFixed(Vector2f shipFeet)
-{
-	FxWord w = NewPathWord(LOOK_ICE, MOTION_SLAM, true, 1.0f);
-	PathShape s;
-	s.sizeStart = 46;  s.sizeEnd = 46;
-	s.scaleXStart = 1.2f;  s.scaleXEnd = 1.2f;
-	s.scaleYStart = 0.8f;  s.scaleYEnd = 0.8f;   // squashed flat on the hull
-	s.stagger = 0.05f;
-	LayoutOnPath(w, "KA-CHUNK", MakeLine(shipFeet + Px(-150, -165), shipFeet + Px(150, -165)), s);
-	StartPathWord(w);
-}
-
-// 12. Liftoff: VROOM hits the ground under the ship and splashes out both ways, from the middle outwards (world)
+// 12. Liftoff: VROOM blasts down out of the ship onto the ground under it. The whole word appears at once at a
+//     sixth of its size just under the ship, then scales up (fast, then easing off) while it drops, and fades (world)
 static void WordLiftoff(Vector2f shipFeet)
 {
-	FxWord w = NewPathWord(LOOK_FIRE, MOTION_SLAM, true, 1.2f);
+	FxWord w = NewPathWord(LOOK_FIRE, MOTION_TRAIL, true, 0.3f);
+	w.fadeTime = 0.35f;
+	w.drift = Px(0, 25);           // drops onto the ground
+	w.startScale = 1 / 6.f;        // starts at a sixth of its size
+	w.growCenter = shipFeet + Px(0, -30);   // in the gap between the hull and the ground
 	const char* text = "VROOM";
-	const float sizes[5] = { 52, 64, 74, 64, 52 };
+	const float sizes[5] = { 26, 32, 37, 32, 26 };   // full sizes
 	for (int i = 0; i < 5; i++)
 	{
 		float off = (float)(i - 2);
-		AddLetter(w, text[i], shipFeet + Px(off * 64, -12 - fabsf(off) * 14), sizes[i], off * 11, 1.45f, 0.62f, fabsf(off) * 0.07f);
+		AddLetter(w, text[i], w.growCenter + Px(off * 32, -fabsf(off) * 7), sizes[i], off * 11, 1.45f, 0.62f, 0);   // all at once
 	}
 	StartPathWord(w);
 }
