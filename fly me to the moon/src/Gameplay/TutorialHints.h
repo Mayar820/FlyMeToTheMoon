@@ -118,7 +118,7 @@ static void UpdateTutorialHints(TutorialHints& hints, const LevelEnvironment& en
 		bool jumpedBack = sqrt(moved.x * moved.x + moved.y * moved.y) > RESPAWN_JUMP;
 		if (jumpedBack && !hints.shown[HINT_RESPAWN])
 		{
-			ShowHint(hud, TUTORIAL_TEXTS[HINT_RESPAWN], 3);
+			// (no text any more: getting hit shows an OUCH! / BRRR text effect on the prince, see GameScreen.cpp)
 			hints.shown[HINT_RESPAWN] = true;
 		}
 	}

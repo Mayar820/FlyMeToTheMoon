@@ -7,6 +7,7 @@
 #include "../../Environment.h"   // the team's levels: the crashed ship, the Level 1 ice wave
 #include "../Core/Game.h"
 #include "../UI/Hud.h"
+#include "TextFx.h"   // VROOM / FROZEN! text effects
 
 using namespace sf;
 using namespace std;
@@ -314,6 +315,7 @@ static void StartIntro(Intro& intro, LevelEnvironment& env, const string& levelN
 		game.audio.targetBeginSongVol = NARRATION_MUSIC_VOLUME;
 	}
 	StartIntroShot(intro, INTRO_HOME);
+	SpawnTextFx("vroom", { 960, 150 }, false, 0.5f, 0.9f, "", -8);   // the little ship lifts off the moon (screen)
 }
 
 // Puts the level back the way it was (crashed ship in place). Also used when Esc skips.
@@ -487,6 +489,7 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 			intro.shake = 0.4f;
 			intro.shakeStrength = 8;
 			PlayIceDmgSound(game.audio);
+			SpawnTextFx("frozen", { WIDTH / 2.f, HEIGHT / 2.f - 40 }, false, 1.1f);   // on top of the ice flash
 			StartIntroShot(intro, INTRO_FROZEN);
 		}
 	}
@@ -877,18 +880,12 @@ static void DrawIntroScreen(RenderTarget& target, const Intro& intro)
 		target.draw(fill);
 	}
 
-	// Frozen: white-blue flash and "try again"
+	// Frozen: a white-blue flash (the animated FROZEN! word is a text effect on top)
 	if (intro.shot == INTRO_FROZEN)
 	{
 		RectangleShape ice({ (float)WIDTH, (float)HEIGHT });
 		ice.setFillColor(Color(200, 235, 255, (uint8_t)(220 * intro.frost)));
 		target.draw(ice);
-		Text text(game.uiFont, "FROZEN!  TRY AGAIN", 54);
-		FloatRect b = text.getLocalBounds();
-		text.setOrigin(b.position + b.size / 2.f);
-		text.setPosition({ WIDTH / 2.f, HEIGHT / 2.f - 40 });
-		text.setFillColor(Color(30, 60, 100));
-		target.draw(text);
 	}
 
 	// White flash at the impact
