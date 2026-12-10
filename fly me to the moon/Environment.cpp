@@ -732,7 +732,8 @@ bool LoadEnvironmentTextures(EnvironmentTextures& textures)
     LoadArt(textures.caveIcicles, CAVE_ICICLES_FILE);
     LoadArt(textures.spikes, SPIKES_FILE);
     LoadArt(textures.button, BUTTON_FILE);
-    LoadArt(textures.caveRock, CAVE_ROCK_FILE);
+    LoadArt(textures.caveRock, CAVE_ROCK_FILE, true);
+    LoadArt(textures.caveMouth, CAVE_MOUTH_FILE);
     LoadArt(textures.shipCrashed, SHIP_CRASHED_FILE);
     LoadArt(textures.shipRepaired, SHIP_REPAIRED_FILE);
     LoadArt(textures.friendSick, FRIEND_SICK_FILE);
@@ -906,17 +907,22 @@ static void DrawGroundStrip(RenderTarget& window, const ArtImage& art, float x0,
             part.setPosition({ e, yTop });
         }
         window.draw(part);
-        // Deeper than the picture (tall cliffs): stretch its bottom rows down
-        if (bottom > yTop + stripH)
+        // Deeper than the picture (tall cliffs): repeat the ice body below it (every second copy upside
+        // down so there is no seam), a little darker the deeper it goes
+        const int bodyTop = 110, bodyRows = (int)t.y - bodyTop;
+        int texX = (k % 2 == 0) ? (int)((a - tileLeft) / scale) : max(0, (int)t.x - (int)ceil((e - tileLeft) / scale));
+        float y = yTop + stripH - 1.0f;
+        for (int n = 0; y < bottom && n < 12; n++)
         {
             Sprite deep(art.texture);
-            int rows = 20;
-            deep.setTextureRect(IntRect({ (k % 2 == 0) ? (int)((a - tileLeft) / scale) : max(0, (int)t.x - (int)ceil((e - tileLeft) / scale)),
-                (int)t.y - rows }, { w, rows }));
-            float sy = (bottom - (yTop + stripH)) / rows;
-            deep.setScale({ (k % 2 == 0) ? scale : -scale, sy });
-            deep.setPosition({ (k % 2 == 0) ? a : e, yTop + stripH - 1.0f });
+            int rows = (int)min((float)bodyRows, bottom - y + 1.0f);
+            bool upside = (n % 2 == 0);
+            deep.setTextureRect(IntRect({ texX, upside ? (int)t.y - rows : bodyTop }, { w, rows }));
+            deep.setScale({ (k % 2 == 0) ? scale : -scale, upside ? -scale : scale });
+            deep.setPosition({ (k % 2 == 0) ? a : e, upside ? y + rows : y });
+            deep.setColor(Color(225, 228, 240));   // a touch darker than the top: deeper ice
             window.draw(deep);
+            y += rows - 1.0f;
         }
     }
 }
@@ -969,7 +975,7 @@ static void DrawIcePlatform(RenderTarget& window, Vector2f pos, Vector2f size, b
         float k = pieceW / (float)t.x;
         for (int i = 0; i < count; i++)
             DrawArtBox(window, ledge, { pos.x - 6.0f + i * pieceW, pos.y - 4.0f }, { pieceW, t.y * min(k, 1.0f) },
-                (i + (int)pos.x / 7) % 2 == 1);
+                i % 2 == 1);   // (fixed per piece: moving platforms no longer flicker)
     }
     else
     {
@@ -993,13 +999,29 @@ static void DrawCaveWall(RenderTarget& window, const SolidBlock& b, const Enviro
     {
         // Dark purple cave rock (the artists' colours, darker at the top), with their stalactites hanging under it
         VertexArray rock(PrimitiveType::TriangleStrip, 4);
-        rock[0] = Vertex{ b.position, Color(20, 8, 32) };
-        rock[1] = Vertex{ { b.position.x + b.size.x, b.position.y }, Color(20, 8, 32) };
-        rock[2] = Vertex{ { b.position.x, b.position.y + b.size.y }, Color(46, 22, 70) };
-        rock[3] = Vertex{ b.position + b.size, Color(46, 22, 70) };
+        rock[0] = Vertex{ b.position, Color(24, 10, 38) };
+        rock[1] = Vertex{ { b.position.x + b.size.x, b.position.y }, Color(24, 10, 38) };
+        rock[2] = Vertex{ { b.position.x, b.position.y + b.size.y }, Color(52, 26, 78) };
+        rock[3] = Vertex{ b.position + b.size, Color(52, 26, 78) };
         window.draw(rock);
-        if (b.size.x < 400.0f)   // hanging rock: lighter edge on the left like the painted pillars
-            DrawBox(window, b.position, { 5.0f, b.size.y }, Color(70, 50, 100));
+        // the artists' purple rock texture on top (rows of it, every second one flipped), so the roof and the
+        // hanging rocks are one painted mass instead of flat boxes
+        {
+            Vector2u rt = textures.caveRock.texture.getSize();
+            float y = b.position.y;
+            for (int n = 0; y < b.position.y + b.size.y; n++)
+            {
+                float rows = min((float)rt.y, b.position.y + b.size.y - y);
+                Sprite r(textures.caveRock.texture);
+                int left = (int)fmod(b.position.x + n * 137.0f, (float)rt.x);
+                r.setTextureRect(IntRect({ left, n % 2 == 0 ? 0 : (int)rt.y - (int)rows }, { (int)ceil(b.size.x), (int)rows }));
+                if (n % 2 == 1) { r.setScale({ 1.0f, -1.0f }); r.setPosition({ b.position.x, y + rows }); }
+                else r.setPosition({ b.position.x, y });
+                r.setColor(Color(255, 255, 255, 85));
+                window.draw(r);
+                y += rows;
+            }
+        }
         const float scale = 0.5f;
         float bandH = textures.caveCeiling.texture.getSize().y * scale;
         // Under the high cave roof the stalactites hang down freely; under low blocks (tunnels) only a
@@ -1039,8 +1061,19 @@ static void DrawSpikes(RenderTarget& window, const Hazard& h, const EnvironmentT
         float hgt = w * t.y / (float)t.x;
         int count = max(1, (int)round(h.size.x / w));
         float step = h.size.x / count;
+        bool onSnow = h.size.x < 120.0f;   // small patches on the snow need to stand out more
+        if (onSnow)
+        {
+            CircleShape shadow(h.size.x * 0.6f, 24);   // a dark patch under them
+            shadow.setOrigin({ h.size.x * 0.6f, h.size.x * 0.6f });
+            shadow.setScale({ 1.0f, 6.0f / (h.size.x * 0.6f) });
+            shadow.setPosition({ h.position.x + h.size.x * 0.5f, baseY });
+            shadow.setFillColor(Color(30, 50, 90, 120));
+            window.draw(shadow);
+        }
         for (int i = 0; i < count; i++)
-            DrawArtFeet(window, textures.spikes, { h.position.x + step * (i + 0.5f), baseY + 6.0f }, hgt, i % 2 == 1);
+            DrawArtFeet(window, textures.spikes, { h.position.x + step * (i + 0.5f), baseY + 6.0f }, onSnow ? hgt * 1.3f : hgt,
+                i % 2 == 1, onSnow ? Color(110, 170, 255) : Color::White);
         return;
     }
     float spikeH = h.size.y + 8.0f;
@@ -1737,14 +1770,22 @@ static void DrawMountains(RenderTarget& window, const EnvironmentTextures& textu
     if (textures.mountains.loaded)
     {
         float h = (float)textures.mountains.texture.getSize().y;
-        float scale = 300.0f / h;
-        DrawParallaxLayer(window, textures.mountains, camLeft, 0.08f, scale, SCREEN_H - 120.0f - h * scale, 0.0f, viewW);
+        // the bottom of the picture is below the ground line, so the mountains never float
+        float scale = 360.0f / h;
+        DrawParallaxLayer(window, textures.mountains, camLeft, 0.08f, scale, SCREEN_H + 10.0f - h * scale, 0.0f, viewW);
         if (giantness > 0.01f)
         {
-            float big = 560.0f / h;
-            DrawParallaxLayer(window, textures.mountains, camLeft + 1500.0f, 0.16f, big, SCREEN_H - 80.0f - h * big, 0.0f, viewW,
+            float big = 600.0f / h;
+            DrawParallaxLayer(window, textures.mountains, camLeft + 1500.0f, 0.16f, big, SCREEN_H + 40.0f - h * big, 0.0f, viewW,
                 Color(225, 232, 250, (uint8_t)(255 * giantness)));
         }
+        // soft snowy haze at the foot of the mountains (far away = paler)
+        VertexArray haze(PrimitiveType::TriangleStrip, 4);
+        haze[0] = Vertex{ { 0.0f, 330.0f }, Color(215, 228, 242, 0) };
+        haze[1] = Vertex{ { viewW, 330.0f }, Color(215, 228, 242, 0) };
+        haze[2] = Vertex{ { 0.0f, SCREEN_H }, Color(215, 228, 242, 200) };
+        haze[3] = Vertex{ { viewW, SCREEN_H }, Color(215, 228, 242, 200) };
+        window.draw(haze);
         return;
     }
 
@@ -1836,7 +1877,7 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     // (no moon in the game sky: the moon is only on the title screen)
     DrawClouds(window, textures, camLeft, env.time);
     DrawMountains(window, textures, camLeft, giant);
-    DrawForestLayer(window, textures, camLeft, giant);
+    (void)DrawForestLayer;   // (the far tree row looked like trees floating in the air: not drawn any more)
 
     // Inside the cave the sky is hidden by the artists' cave parallax: the far wall, then rock pillars
     // (only on the part of the screen where the cave is)
@@ -1845,13 +1886,30 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     float caveX1 = min(viewW, (env.caveEndX - camLeft) * toScreen);
     if (caveX1 > caveX0 && textures.caveBack.loaded)
     {
-        float backScale = SCREEN_H / (float)textures.caveBack.texture.getSize().y;
-        DrawParallaxLayer(window, textures.caveBack, camLeft, 0.1f, backScale, 0.0f, caveX0, caveX1);
+        // Far wall: its bright floor line (80% down the picture) sits just behind the real cave floor
+        float backH = (float)textures.caveBack.texture.getSize().y;
+        float backScale = 505.0f / (backH * 0.8f);
+        DrawParallaxLayer(window, textures.caveBack, camLeft, 0.1f, backScale, 505.0f - backH * 0.8f * backScale, caveX0, caveX1);
+        // dark at the top, so it melts into the cave roof
+        VertexArray shade(PrimitiveType::TriangleStrip, 4);
+        shade[0] = Vertex{ { caveX0, 0.0f }, Color(22, 8, 36, 255) };
+        shade[1] = Vertex{ { caveX1, 0.0f }, Color(22, 8, 36, 255) };
+        shade[2] = Vertex{ { caveX0, 300.0f }, Color(22, 8, 36, 0) };
+        shade[3] = Vertex{ { caveX1, 300.0f }, Color(22, 8, 36, 0) };
+        window.draw(shade);
         if (textures.cavePillars.loaded)
         {
-            float pillarScale = SCREEN_H / (float)textures.cavePillars.texture.getSize().y;
-            DrawParallaxLayer(window, textures.cavePillars, camLeft, 0.35f, pillarScale, 0.0f, caveX0, caveX1);
+            // Pillars: from above the screen down to just behind the floor
+            float pillarScale = 1.2f;
+            DrawParallaxLayer(window, textures.cavePillars, camLeft, 0.35f, pillarScale, 520.0f - 450.0f * pillarScale, caveX0, caveX1);
         }
+        // cold mist along the floor (hides where the far pillars end)
+        VertexArray mist(PrimitiveType::TriangleStrip, 4);
+        mist[0] = Vertex{ { caveX0, 360.0f }, Color(60, 100, 135, 0) };
+        mist[1] = Vertex{ { caveX1, 360.0f }, Color(60, 100, 135, 0) };
+        mist[2] = Vertex{ { caveX0, 505.0f }, Color(60, 100, 135, 230) };
+        mist[3] = Vertex{ { caveX1, 505.0f }, Color(60, 100, 135, 230) };
+        window.draw(mist);
     }
 
     // ---------- B. WORLD (moves with the camera) ----------
@@ -1893,11 +1951,11 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
         case DecorType::Friend:         DrawFriend(window, d.position, d.scale, 200); break;
         case DecorType::CrystalCluster: DrawCrystalCluster(window, d.position, d.scale, env.time); break;
         case DecorType::TreeTall:
-            if (textures.treeTall.loaded) DrawArtFeet(window, textures.treeTall, d.position, 300.0f * d.scale * TREE_SCALE, d.flip);
+            if (textures.treeTall.loaded) DrawArtFeet(window, textures.treeTall, { d.position.x, d.position.y + 14.0f }, 300.0f * d.scale * TREE_SCALE, d.flip);
             else DrawPine(window, d.position, 2.5f * d.scale, Color(70, 110, 150), PAL_SNOW);
             break;
         case DecorType::TreeBranchy:
-            if (textures.treeBranchy.loaded) DrawArtFeet(window, textures.treeBranchy, d.position, 340.0f * d.scale * TREE_SCALE, d.flip);
+            if (textures.treeBranchy.loaded) DrawArtFeet(window, textures.treeBranchy, { d.position.x, d.position.y + 14.0f }, 340.0f * d.scale * TREE_SCALE, d.flip);
             else DrawPine(window, d.position, 2.8f * d.scale, Color(70, 110, 150), PAL_SNOW);
             break;
         case DecorType::Igloo:
@@ -1958,6 +2016,25 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
         case BlockType::IcePlatform: DrawIcePlatform(window, b.position, b.size, false, env.time, textures); break;
         case BlockType::CaveWall:    DrawCaveWall(window, b, textures); break;
         case BlockType::HeavyRock:   DrawHeavyRock(window, b, textures); break;
+        }
+    }
+
+    // The cave's entrance and exit: a big rock pillar and a dark fade, so the cave does not just stop
+    if (env.caveEndX > env.caveStartX && camRight > env.caveStartX - 400.0f && camLeft < env.caveEndX + 400.0f)
+    {
+        float edges[2] = { env.caveStartX, env.caveEndX };
+        for (int i = 0; i < 2; i++)
+        {
+            float x = edges[i];
+            float dir = (i == 0) ? 1.0f : -1.0f;   // +1 = the cave is to the right
+            VertexArray fade(PrimitiveType::TriangleStrip, 4);
+            fade[0] = Vertex{ { x, 0.0f }, Color(22, 8, 36, 235) };
+            fade[1] = Vertex{ { x, 505.0f }, Color(22, 8, 36, 235) };
+            fade[2] = Vertex{ { x + dir * 260.0f, 0.0f }, Color(22, 8, 36, 0) };
+            fade[3] = Vertex{ { x + dir * 260.0f, 505.0f }, Color(22, 8, 36, 0) };
+            window.draw(fade);
+            if (textures.caveMouth.loaded)
+                DrawArtFeet(window, textures.caveMouth, { x + dir * 70.0f, 512.0f }, 530.0f, i == 1);
         }
     }
 
