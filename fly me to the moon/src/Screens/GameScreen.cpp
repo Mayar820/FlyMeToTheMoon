@@ -202,7 +202,7 @@ static void WatchWorldForTextFx(float dt)
 	lastHp = player.hp;
 
 	// The friend's fire wall bursts up: FWOOSH climbs the flames
-	if (env.fireWallOn && !fireWasOn) WordFwoosh(env.fireWallX, 460);
+	if (env.fireWallOn && !fireWasOn) WordFwoosh(env.fireWallX, FireWallGroundY(env));
 	fireWasOn = env.fireWallOn;
 
 	// Falling crystals near the prince: KRIK while one shakes (the warning), only the first time
@@ -434,7 +434,7 @@ void HandleGameEvent(const Event& event)
 		StartLevel(3);
 		for (Button& b : env.buttons)
 			if (b.targetId == env.fireButtonId) b.isPressed = true;
-		player.shape.setPosition({ env.fireWallX + 300, 400 });
+		player.shape.setPosition({ env.fireWallX + 300, LevelGroundY(env, env.fireWallX + 300) - 60 });
 	}
 
 	// The team's debug keys

@@ -8,6 +8,7 @@
 #include "../../Environment.h"   // the team's levels: parts, hazards, gates, pushables, fire wall
 #include "../../Movement.h"      // the team's player (read only: grounded, velocity, hp, dying)
 #include "../Core/Game.h"
+#include "LevelAnchors.h"   // the cave and the fire wall's ground, read from the level
 
 using namespace sf;
 using namespace std;
@@ -111,7 +112,7 @@ static float JuiceRandom(float lo, float hi)
 
 static bool JuiceInCave(const LevelEnvironment& env, float x)
 {
-	return env.caveEndX > env.caveStartX && x > env.caveStartX && x < env.caveEndX;
+	return LevelInCave(env, x);
 }
 
 // Snow outside, cold blue dust in the cave
@@ -482,7 +483,7 @@ static void WatchWorldForJuice(Juice& j, const LevelEnvironment& env, const Floa
 		Shake(j, 0.5f, 9);
 		Flash(j, 0.35f, Color(255, 170, 80));
 		for (int k = 0; k < 4; k++)
-			Sparks(j, { env.fireWallX + JuiceRandom(-60, 60), 460 - k * 90.f }, 14, 120, Color(255, 170, 70), 90, 1.4f);
+			Sparks(j, { env.fireWallX + JuiceRandom(-60, 60), FireWallGroundY(env) - k * 90.f }, 14, 120, Color(255, 170, 70), 90, 1.4f);
 	}
 	j.fireWasOn = env.fireWallOn;
 }

@@ -6,6 +6,7 @@
 #include "../../Environment.h"   // the team's levels (ice wave, beast, friend live in LevelEnvironment)
 #include "../UI/Hud.h"
 #include "WordMoments.h"               // ROAAAR / RUN! / HELP! / YANK! / SNAP! / YAY! words
+#include "LevelAnchors.h"              // the giant's mouth (art anchor), read in one place
 
 using namespace sf;
 using namespace std;
@@ -34,8 +35,6 @@ const float CHASER_MIN_GAP = 250;         // catching up never brings it closer 
 const float ROAR_SHAKE_TIME = 0.7f;
 const float ROAR_SHAKE_STRENGTH = 7;
 const int MAX_CHASERS = 8;
-const float YETI_MOUTH_BEHIND_FRONT = 27;  // the giant's mouth: this far behind its front edge (beast art, DrawYeti, BEAST_HEIGHT 430)
-const float YETI_MOUTH_HEIGHT = 171;       // ...and this high above the ground
 const float FRIEND_HELP_DISTANCE = 520;    // the friend cries HELP! while the prince is this close
 const float FRIEND_HELP_EVERY = 3.2f;      // seconds between cries
 const float FRIEND_YANK_EVERY = 3.5f;      // YANK! again after this long, while he still touches the crystal
