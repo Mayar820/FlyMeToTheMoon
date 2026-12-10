@@ -26,8 +26,8 @@ struct GameAudio
     sf::Music gameplaySongMusic;
     bool gameplaySongLoaded = false;
     float currentGameplaySongVol = 0.0f;
-    float outsideGameplaySongVol = 45.0f; // Leaves headroom for wind, steps, and jumps
-    float caveGameplaySongVol = 38.0f;    // Stays clear and atmospheric as wind muffles in caves
+    float outsideGameplaySongVol = 66.0f; // Clearly audible above wind while leaving headroom for SFX
+    float caveGameplaySongVol = 58.0f;    // Slightly softer inside caves for atmosphere
     float gameplaySongFadeSpeed = 35.0f;
 
     // --- Constant background wind (2 acoustic layers streamed from disk) ---
@@ -54,12 +54,46 @@ struct GameAudio
     float targetEndSongVol = 80.0f;
     float endSongFadeSpeed = 50.0f;   // Smooth ~1.6s fade-in
 
+    // --- Friend flight loop (Outro: fades in from FriendFlightBegin.wav, fades out on landing) ---
+    sf::Music friendFlightMusic;
+    bool friendFlightLoaded = false;
+    float currentFriendFlightVol = 0.0f;
+    float maxFriendFlightVol = 62.0f;
+    float friendFlightFadeInSpeed = 42.0f;  // ~1.48s smooth crossfade from FriendFlightBegin.wav
+    float friendFlightFadeOutSpeed = 45.0f; // ~1.38s smooth fade-out during the landing descent
+
     // --- Continuous dragging loop (for pushing/pulling rocks & crates) ---
     sf::SoundBuffer draggingBuffer;
     std::optional<sf::Sound> draggingSound;
     float currentDragVol = 0.0f;
     float maxDragVol = 70.0f;
     float dragFadeSpeed = 250.0f;
+
+    // --- Continuous proximity / state loops ---
+    // FriendFire.wav: loops while Level 3 fire wall is active (fades out on timeout or 3rd part pickup)
+    sf::SoundBuffer friendFireBuffer;
+    std::optional<sf::Sound> friendFireSound;
+    float currentFriendFireVol = 0.0f;
+    float maxFriendFireVol = 60.0f;
+    float friendFireFadeSpeed = 90.0f;
+
+    // FrozenFriend.wav: loops while near the trapped, frozen friend in Level 1
+    sf::SoundBuffer frozenFriendBuffer;
+    std::optional<sf::Sound> frozenFriendSound;
+    float currentFrozenFriendVol = 0.0f;
+    float maxFrozenFriendVol = 65.0f;
+    float frozenFriendFadeSpeed = 160.0f;
+
+    // EnemyFlight.wav: 2-slot rhythmic wingbeat timer (skips the file's trailing silence & speeds up with urgency)
+    sf::SoundBuffer enemyFlightBuffer;
+    std::optional<sf::Sound> enemyFlightSounds[2];
+    int nextEnemyFlapIndex = 0;
+    float enemyFlapTimer = 0.05f;
+    float enemyFlapSlowInterval = 0.70f; // Seconds between flaps when far away
+    float enemyFlapFastInterval = 0.42f; // Faster, urgent flaps when right behind the player
+    float currentEnemyFlightVol = 0.0f;
+    float maxEnemyFlightVol = 74.0f;
+    float enemyFlightFadeSpeed = 130.0f;
 
     // --- Jump grunts (alternates jump 1 and jump 2) ---
     sf::SoundBuffer jumpBuffers[2];
@@ -88,22 +122,55 @@ struct GameAudio
     std::optional<sf::Sound> landSnowSound;
     std::optional<sf::Sound> landIceSound;
 
-    // --- Gameplay event SFX ---
-    sf::SoundBuffer hitSpikeBuffer;     // HitOrSpikeDmg.wav (spikes, enemy hits, falling off)
-    sf::SoundBuffer iceDmgBuffer;       // IceDmg.wav (falling ice crystals / ice damage)
-    sf::SoundBuffer partCollectBuffer;  // PartCollect.wav (collecting ship parts / level clear)
-    sf::SoundBuffer summonButtonBuffer; // SummonButton.wav (final mystical friend-summoning button)
-    sf::SoundBuffer buttonBuffer;       // Optional regular gate button click (button.wav)
+    // --- Gameplay & story event SFX ---
+    sf::SoundBuffer hitSpikeBuffer;          // HitOrSpikeDmg.wav (spikes, enemy hits, falling off)
+    sf::SoundBuffer iceDmgBuffer;            // IceDmg.wav (falling ice crystals / ice damage)
+    sf::SoundBuffer partCollectBuffer;       // PartCollect.wav (collecting ship parts / level clear)
+    sf::SoundBuffer summonButtonBuffer;      // SummonButton.wav (final mystical friend-summoning button)
+    sf::SoundBuffer buttonBuffer;            // Optional regular gate button click (button.wav)
+    sf::SoundBuffer checkpointBuffer;        // Checkpoint.wav (lighting a new lantern checkpoint)
+    sf::SoundBuffer crashBuffer;             // Crash.wav (ship crash impact in the opening intro)
+    sf::SoundBuffer friendFreedBuffer;       // FriendWhenFreed.wav (pulling the crystal off the friend)
+    sf::SoundBuffer friendFlightBeginBuffer; // FriendFlightBegin.wav (friend taking off in Level 1 & Outro)
+
+    // --- Intro, Monster & Finale cutscene SFX ---
+    sf::SoundBuffer shipSound2Buffer;        // ShipSound2.wav (consistent looping ship engine in Intro)
+    sf::SoundBuffer alarmSoundBuffer;        // AlarmSound.wav (storm warning alarm in Intro)
+    sf::SoundBuffer shipBreakingBuffer;      // Shipbreaking.wav (ship breaking apart while falling)
+    sf::SoundBuffer shipPartDroppedBuffer;   // Ship Part Dropped.wav (parts dropping off ship once)
+    sf::SoundBuffer partGettingLostBuffer;   // PartGettingLost.wav (parts flying away & getting lost)
+    sf::SoundBuffer monsterAppearanceBuffer; // MonsterApperance.wav (first appearance & Level 3)
+    sf::SoundBuffer partsMergingBuffer;      // PartsMerging.wav (played once for each of the 3 parts merging)
+    sf::SoundBuffer shipRepairedBuffer;      // ShipRepaired.wav (ship repaired confirmation in Outro)
+    sf::SoundBuffer launchBuffer;            // Launch.mp3 (repaired ship launching home in Outro)
 
     std::optional<sf::Sound> hitSpikeSound;
     std::optional<sf::Sound> iceDmgSound;
     std::optional<sf::Sound> partCollectSound;
     std::optional<sf::Sound> summonButtonSound;
     std::optional<sf::Sound> buttonSound;
+    std::optional<sf::Sound> checkpointSound;
+    std::optional<sf::Sound> crashSound;
+    std::optional<sf::Sound> friendFreedSound;
+    std::optional<sf::Sound> friendFlightBeginSound;
+
+    std::optional<sf::Sound> shipSound2;
+    std::optional<sf::Sound> alarmSound;
+    std::optional<sf::Sound> shipBreakingSound;
+    std::optional<sf::Sound> shipPartDroppedSound;
+    std::optional<sf::Sound> partGettingLostSound;
+    std::optional<sf::Sound> monsterAppearanceSound;
+    std::optional<sf::Sound> partsMergingSound;
+    std::optional<sf::Sound> shipRepairedSound;
+    std::optional<sf::Sound> launchSound;
 };
 
 void InitAudio(GameAudio& audio);
-void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool onIce, bool isDragging);
+void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool onIce, bool isDragging,
+                 float fireWallIntensity = 0.0f,
+                 float frozenFriendIntensity = 0.0f,
+                 float enemyFlightIntensity = 0.0f,
+                 float friendFlightIntensity = 0.0f);
 
 // Music phase controls (for UI and story teammates to call)
 void StartMenuMusic(GameAudio& audio);
@@ -118,3 +185,23 @@ void PlaySummonButtonSound(GameAudio& audio);
 void PlayHitSound(GameAudio& audio);
 void PlayIceDmgSound(GameAudio& audio);
 void PlayPartCollectSound(GameAudio& audio);
+void PlayCheckpointSound(GameAudio& audio);
+void PlayCrashSound(GameAudio& audio);
+void StopCrashSound(GameAudio& audio);
+void PlayFriendFreedSound(GameAudio& audio);
+void PlayFriendFlightBeginSound(GameAudio& audio);
+
+// Intro, Monster & Finale cutscene triggers
+void PlayShipSound2(GameAudio& audio);
+void StartAlarmSound(GameAudio& audio);
+void StopAlarmSound(GameAudio& audio);
+void PlayShipBreakingSound(GameAudio& audio);
+void PlayShipPartDroppedSound(GameAudio& audio);
+float GetShipPartDroppedDuration(const GameAudio& audio);
+void PlayPartGettingLostSound(GameAudio& audio);
+void PlayMonsterAppearanceSound(GameAudio& audio);
+void PlayPartsMergingSound(GameAudio& audio);
+void PlayShipRepairedSound(GameAudio& audio);
+void PlayLaunchSound(GameAudio& audio);
+void StopIntroSfx(GameAudio& audio);
+void StopOutroSfx(GameAudio& audio);
