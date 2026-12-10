@@ -21,7 +21,7 @@
   <PropertyGroup Label="Globals">
     <VCProjectVersion>18.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
-    <ProjectGuid>{739bf9e9-7a16-4a1a-87a6-d71af5a7fdda}</ProjectGuid>
+    <ProjectGuid>{34E19B02-E051-A3CC-D79A-41089273643C}</ProjectGuid>
     <RootNamespace>flymetothemoon</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
@@ -65,7 +65,7 @@
   </ImportGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-    <Import Project="..\..\..\..\..\..\..\SFML-3.1.0\SFML.props" />
+    <Import Project="..\..\..\..\..\..\..\SFML-3.1.0\SFML.props" Condition="exists('..\..\..\..\..\..\..\SFML-3.1.0\SFML.props')" />
   </ImportGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
@@ -140,20 +140,37 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="Audio.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">false</ExcludedFromBuild>
+    <ClCompile Include="Audio.cpp" />
+    <ClCompile Include="Environment.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="Environment.cpp" />
     <ClCompile Include="fly me to the moon.cpp" />
     <ClCompile Include="Movement.cpp" />
+    <ClCompile Include="src\Core\Game.cpp" />
+    <ClCompile Include="src\Screens\CreditsScreen.cpp" />
+    <ClCompile Include="src\Screens\GameScreen.cpp" />
+    <ClCompile Include="src\Screens\TitleScreen.cpp" />
+    <ClCompile Include="src\UI\ControlsPanel.cpp" />
+    <ClCompile Include="src\UI\Hud.cpp" />
+    <ClCompile Include="src\UI\MenuButton.cpp" />
+    <ClCompile Include="src\UI\SnowBackdrop.cpp" />
+    <ClCompile Include="src\UI\UiStyle.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Audio.h" />
     <ClInclude Include="Environment.h" />
     <ClInclude Include="Movement.h" />
+    <ClInclude Include="src\Core\Controls.h" />
+    <ClInclude Include="src\Core\Game.h" />
+    <ClInclude Include="src\Screens\CreditsScreen.h" />
+    <ClInclude Include="src\Screens\GameScreen.h" />
+    <ClInclude Include="src\Screens\TitleScreen.h" />
+    <ClInclude Include="src\UI\ControlsPanel.h" />
+    <ClInclude Include="src\UI\Hud.h" />
+    <ClInclude Include="src\UI\MenuButton.h" />
+    <ClInclude Include="src\UI\SnowBackdrop.h" />
+    <ClInclude Include="src\UI\UiStyle.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

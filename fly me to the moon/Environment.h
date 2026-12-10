@@ -1,28 +1,77 @@
 #pragma once
 #include <SFML/Graphics.hpp>
 #include <vector>
+#include <string>
 
 using namespace std;
 using namespace sf;
 
-// 1. Kinds of static blocks across all 3 levels
+// ============================================================
+//  FLY ME TO THE MOON - ENVIRONMENT
+//  All three levels are built side by side in ONE long world:
+//    Level 1 (Crash Site & Crystal Cave)  x =     0 .. 5400
+//    Level 2 (The Giant Mountains)        x =  5400 .. 8500
+//    Level 3 (The Chase)                  x =  8500 .. 13300
+//  The camera just keeps scrolling right, so when one level ends
+//  the next one is already there. No loading screen, no jump.
+// ============================================================
+
+// ---------- Art files (change the names here when the artists send new art) ----------
+// Put the png files next to the .vcxproj (the program's working folder).
+// If a file is missing the game still runs and draws simple coloured shapes instead.
+const string SKY_FILE = "sky.png";        // sky + horizon (fills the window)
+const string CLOUD_FILE = "cloud.png";      // one cloud with a transparent background
+const string MOUNTAINS_FILE = "mountains.png";  // far mountains (transparent top)
+const string GROUND_FILE = "ground.png";     // snow + ice strip (transparent top)
+
+// Window / world sizes
+const float SCREEN_W = 800.0f;
+const float SCREEN_H = 600.0f;
+
+const float LEVEL1_START = 0.0f;
+const float LEVEL2_START = 5400.0f;
+const float LEVEL3_START = 8500.0f;
+const float WORLD_END = 13300.0f;
+
+// The frozen-world palette from the moodboard
+const Color PAL_NIGHT = Color(0x20, 0x25, 0x35); // #202535 darkest (cave air)
+const Color PAL_DEEP = Color(0x43, 0x59, 0x7D); // #43597D cave rock
+const Color PAL_ICE = Color(0x45, 0x89, 0xC0); // #4589C0 ice body
+const Color PAL_MAUVE = Color(0x9D, 0x8B, 0x95); // #9D8B95 rocks / wood
+const Color PAL_SKYICE = Color(0x81, 0xB6, 0xD9); // #81B6D9 light ice
+const Color PAL_FROST = Color(0xC5, 0xD1, 0xDB); // #C5D1DB frost
+const Color PAL_SNOW = Color(0xF6, 0xF8, 0xF8); // #F6F8F8 snow
+
+// Size of the friend when it comes back in Level 3 and carries the prince (ride size).
+// Change this one number when the artists' friend sprite arrives.
+const float FRIEND_RIDE_SCALE = 2.2f;
+
+// 1. Kinds of static blocks
 enum class BlockType
 {
-    SnowGround,     // Main snow/ice floor (uses your artist's ground texture later)
-    IcePlatform,    // Floating static ice platforms (L1 Zone B, L2, L3)
-    CaveWall,       // Dark cave walls & low ceilings (L1 Zone B/C, L3 Zone B)
-    HeavyRock       // Climbable rock (L1 Zone B)
+    SnowGround,     // Main snow/ice floor (uses the artist's ground texture)
+    IcePlatform,    // Floating static ice platforms
+    CaveWall,       // Cave ceiling, low ceilings, overhangs
+    HeavyRock       // Rock you can stand on / climb but never push
 };
 
-// Texture container for the 3-layer environment art
+// Texture container for the environment art
 struct EnvironmentTextures
 {
     Texture sky;
+    Texture cloud;
     Texture mountains;
     Texture snowGround;
-    bool loaded = false;
+    bool hasSky = false;
+    bool hasCloud = false;
+    bool hasMountains = false;
+    bool hasGround = false;
+
+    Font font;              // only for the "LEVEL 2" banner (optional)
+    bool hasFont = false;
 };
-// 2. A static block (hitbox + visual info)
+
+// 2. A static block (hitbox + look)
 struct SolidBlock
 {
     Vector2f position;
@@ -33,7 +82,7 @@ struct SolidBlock
     FloatRect getBounds() const { return FloatRect(position, size); }
 };
 
-// 3. A moving platform (L2 & L3) - moves smoothly from startPos to endPos
+// 3. A moving platform - slides smoothly between startPos and endPos
 struct MovingPlatform
 {
     Vector2f position;
@@ -43,44 +92,50 @@ struct MovingPlatform
     Vector2f endPos;
     float speed = 100.0f;
     float progress = 0.0f;   // 0.0 = at startPos, 1.0 = at endPos
-    int direction = 1;       // 1 = going to endPos, -1 = returning to startPos
-    Vector2f lastDelta = { 0.0f, 0.0f };
+    int direction = 1;       // 1 = going to endPos, -1 = coming back
+    Vector2f lastDelta = { 0.0f, 0.0f }; // how far it moved this step (to carry the player)
 
     FloatRect getBounds() const { return FloatRect(position, size); }
 };
 
-// 4. Hazards: valley spikes (L1, L2, L3) and falling crystals (L1 Zone B)
+// 4. Hazards: ice spikes (static) and ceiling crystals that fall on a rhythm
 struct Hazard
 {
     Vector2f position;
     Vector2f size;
-    bool isFalling = false;  // true = ceiling crystal that drops on a rhythm
-    float startY = 0.0f;
-    float maxY = 0.0f;
-    float speed = 250.0f;
-    float timer = 0.0f;      // delay before dropping again
+    bool isFalling = false;  // true = ceiling crystal
+    float startY = 0.0f;     // where the crystal hangs
+    float maxY = 0.0f;       // where it shatters (the floor)
+    float speed = 0.0f;      // current falling speed
+    float timer = 0.0f;      // time left before the next drop
+    float waitTime = 1.6f;   // how long it hangs between drops (the "rhythm")
+    float shakeTime = 0.5f;  // it shakes this long before dropping (the warning)
 
     FloatRect getBounds() const { return FloatRect(position, size); }
 };
 
-// 5. Push/Pull objects (rocks & crates in L1 & L3)
+// 5. Push / pull objects (rock, crystal, crates)
+enum class PushStyle { Rock, Crate, Crystal };
+
 struct PushableObject
 {
     Vector2f position;
     Vector2f size;
-    Color color;
-    bool canPull = false;    // false = push only (L1 Zone B rock), true = pullable (crate/crystal)
+    PushStyle style = PushStyle::Crate;
+    bool canPull = false;    // false = push only (rock), true = can also be pulled
+    Vector2f startPos;       // put back here when the player respawns behind it
+    float velocityY = 0.0f;  // pushables fall (e.g. the rock drops into the dip)
 
     FloatRect getBounds() const { return FloatRect(position, size); }
 };
 
-// 6. Buttons & Gates (L3 Zone B & Zone D)
+// 6. Buttons & gates
 struct Button
 {
     Vector2f position;
     Vector2f size;
-    int targetId = 0;        // matches the Gate (or event) it triggers
-    bool isPressed = false;
+    int targetId = 0;        // opens every Gate with the same id
+    bool isPressed = false;  // stays pressed once stepped on
 
     FloatRect getBounds() const { return FloatRect(position, size); }
 };
@@ -91,34 +146,122 @@ struct Gate
     Vector2f size;
     int id = 0;
     bool isOpen = false;
+    float openAmount = 0.0f; // 0 = closed, 1 = fully slid into the ground (animation only)
 
     FloatRect getBounds() const { return FloatRect(position, size); }
 };
 
-// 7. Holds everything for whichever level is currently loaded
+// 7. Lantern checkpoints: touching one makes it your respawn point
+struct Checkpoint
+{
+    Vector2f position;       // bottom-centre of the lantern post
+    bool isLit = false;
+
+    FloatRect getBounds() const { return FloatRect({ position.x - 30.0f, position.y - 120.0f }, { 60.0f, 120.0f }); }
+};
+
+// 8. The three ship parts
+enum class PartType { Crystal, Gear, Fin };
+
+struct ShipPart
+{
+    Vector2f position;       // centre
+    PartType type;
+    bool collected = false;
+
+    FloatRect getBounds() const { return FloatRect({ position.x - 22.0f, position.y - 22.0f }, { 44.0f, 44.0f }); }
+};
+
+// 9. Something big that moves right at a fixed speed (no AI: x += speed * dt)
+//    Level 1: the slow scripted ice wave.  Level 3: placeholder for the ice beast.
+struct ChaseWall
+{
+    float x = 0.0f;          // right edge (the deadly front)
+    float startX = 0.0f;     // where it starts when triggered
+    float triggerX = 0.0f;   // starts moving when the player passes this x
+    float stopX = 0.0f;      // never goes past this x
+    float speed = 120.0f;
+    float width = 260.0f;
+    float top = 0.0f;
+    float bottom = 600.0f;
+    bool active = false;
+    bool isBeast = false;    // only changes how it is drawn
+
+    FloatRect getBounds() const { return FloatRect({ x - width, top }, { width, bottom - top }); }
+};
+
+// 10. Pure decoration (no collision)
+enum class DecorType { Pine, CrashedShip, RepairedShip, Signpost, Friend, CrystalCluster };
+
+struct Decor
+{
+    Vector2f position;       // bottom-centre
+    DecorType type;
+    float scale = 1.0f;
+};
+
+// 11. Everything in the world
 struct LevelEnvironment
 {
-    int levelNumber = 1;
+    int levelNumber = 1;           // which level the player is in right now
     bool gameCompleted = false;
-    Color skyColor = Color(150, 210, 250);
+    float time = 0.0f;             // seconds since start (animations)
+    float bannerTimer = 0.0f;      // > 0 while the "LEVEL X" banner shows
+    Color skyColor = Color(165, 215, 250);
 
-    Vector2f spawnPoint = { 100.0f, 450.0f };
-    FloatRect exitZone = FloatRect({ 3400.0f, 300.0f }, { 60.0f, 110.0f });
-    vector<FloatRect> caveZones;
+    Vector2f spawnPoint = { 300.0f, 450.0f };
+    FloatRect exitZone;            // the repaired ship at the very end
+
+    // Cave interior (dark background, no sky) - Level 1 zones B & C
+    float caveStartX = 0.0f;
+    float caveEndX = 0.0f;
+
+    // Level 1 friend: freed when the crystal is pulled off its leg
+    int friendCrystalIndex = -1;   // index into pushables
+    float friendCrystalStartX = 0.0f;
+    Vector2f friendPos;
+    bool friendFreed = false;
+    float friendRunTimer = 0.0f;
+
+    // Level 3 ending: the big button calls the friend, its fire wall stops the beast
+    bool fireWallOn = false;
+    float fireWallX = 0.0f;
+    int fireButtonId = 2;
+    bool outroDrawsFriend = false;  // true while the ending cutscene (src/Gameplay/Outro.h) moves the friend itself
+
     vector<SolidBlock> solidBlocks;
     vector<MovingPlatform> movingPlatforms;
     vector<Hazard> hazards;
     vector<PushableObject> pushables;
     vector<Button> buttons;
     vector<Gate> gates;
+    vector<Checkpoint> checkpoints;
+    vector<ShipPart> parts;
+    vector<ChaseWall> chasers;
+    vector<Decor> decor;
 };
 
-// Functions implemented in Environment.cpp
+// ---------- Functions implemented in Environment.cpp ----------
+
+// Setup
 bool LoadEnvironmentTextures(EnvironmentTextures& textures);
-void LoadLevel(LevelEnvironment& env, int levelNumber);
-bool AdvanceToNextLevel(LevelEnvironment& env);
-bool IsAtLevelExit(const LevelEnvironment& env, const FloatRect& playerBounds);
-bool IsInCave(const LevelEnvironment& env, const FloatRect& playerBounds);
+void LoadLevel(LevelEnvironment& env, int levelNumber);   // builds the whole world, starts you at that level
+
+// Every fixed step
 void UpdateEnvironment(LevelEnvironment& env, float dt);
-void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnvironment& env,
-                     const EnvironmentTextures& textures, bool showHitboxes = false);
+void UpdateEnvironmentForPlayer(LevelEnvironment& env, const FloatRect& playerBounds); // checkpoints, parts, level changes, triggers
+bool IsInCave(const LevelEnvironment& env, const FloatRect& playerBounds); // for the audio wind fade (level 1 cave)
+
+// Helpers for the player code
+bool TouchesDeadlyEnvironment(const LevelEnvironment& env, const FloatRect& playerBounds); // spikes, crystals, ice wave, beast
+void OnPlayerRespawn(LevelEnvironment& env);              // call right after moving the player back to env.spawnPoint
+float MovePushable(LevelEnvironment& env, int index, float dx); // returns how far it really moved
+bool IsAtLevelExit(const LevelEnvironment& env, const FloatRect& playerBounds);
+string GetLevelName(int levelNumber);
+int GetLevelAt(float worldX);
+
+// Drawing
+void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnvironment& env,
+    const EnvironmentTextures& textures, bool showHitboxes = false);
+void DrawEnvironmentOverlay(RenderTarget& window, const LevelEnvironment& env, const EnvironmentTextures& textures); // banner + parts (screen space)
+void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time);   // the (warm) friend, for the ending cutscene
