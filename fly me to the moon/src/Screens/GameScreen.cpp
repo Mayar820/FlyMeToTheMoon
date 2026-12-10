@@ -12,6 +12,7 @@
 #include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up)
 #include "../Gameplay/Outro.h"       // the ending cutscene: ride the friend to the ship
 #include "../Gameplay/Intro.h"       // the opening cutscene: the crash
+#include "../Gameplay/Atmosphere.h"  // mood per zone: colour grade, vignette, frost, near snow, wind, light, breath, footprints
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -233,6 +234,7 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	ResetWorldAudio();
 	ResetOutro(outro, env);
 	ResetIntro(intro);
+	ResetAtmosphere(atmosphere);
 	StopIntroSfx(game.audio);
 	StopOutroSfx(game.audio);
 	accumulator = 0;
@@ -619,6 +621,33 @@ void UpdateGameScreen(float deltaTime)
 		// Player sprite follows the hitbox (or the outro's prince position) and animates.
 		UpdatePlayerAnimation(min(deltaTime, MAX_FRAME));
 		UpdateTextFx(min(deltaTime, MAX_FRAME));
+		// The ending's dreamy mood: builds at the jump-on, fullest in the flight and the liftoff (Atmosphere.h)
+		float dream = 0, liftoff = 0;
+		Vector2f dustFrom;
+		bool dust = false;
+		if (IsOutroPlaying(outro) || outro.finished)
+		{
+			dream = 1;
+			if (outro.shot == SHOT_QUIET || outro.shot == SHOT_JUMP_ON) dream = 0.55f;
+			if (outro.shot == SHOT_LAND || outro.shot == SHOT_REPAIR || outro.shot == SHOT_GOODBYE) dream = 0.85f;
+			if (outro.shot == SHOT_TAKEOFF || outro.shot == SHOT_FLIGHT)
+			{
+				dustFrom = outro.friendFeet + Vector2f(0, -45);   // the friend (the trail starts behind its back)
+				dust = outro.shot == SHOT_FLIGHT || outro.shotTime > 0.85f;
+			}
+			if (outro.shot == SHOT_LIFTOFF)
+			{
+				liftoff = 1;
+				if (outro.shipIndex >= 0)
+				{
+					dustFrom = env.decor[outro.shipIndex].position;   // under the ship
+					dust = outro.shotTime > 0.8f;
+				}
+			}
+		}
+		SetAtmosphereOutro(atmosphere, dream, liftoff, dustFrom, dust);
+		UpdateAtmosphere(atmosphere, env, camera, player.shape.getGlobalBounds(), player.isGrounded, player.facing, player.hp,
+			!IsIntroPlaying(intro) && !IsOutroPlaying(outro), min(deltaTime, MAX_FRAME));
 	}
 
 	// Music, wind, footsteps, dragging and proximity loops update once per frame.
@@ -699,6 +728,8 @@ static void DrawWorld(RenderTarget& target)
 	target.clear(env.skyColor);
 	DrawEnvironment(target, camera, env, textures, showHitboxes);
 	target.setView(camera);
+	DrawAtmosphereGround(target, atmosphere);   // footprints, under the prince
+	DrawAtmosphereBehind(target, atmosphere);   // the ending's stardust, behind the friend and the ship
 	if (IsIntroPlaying(intro))
 	{
 		DrawIntroWorld(target, intro, camera);   // flying ship, smoke, snow burst, the giant's eyes
@@ -748,6 +779,7 @@ static void DrawWorld(RenderTarget& target)
 	}
 
 	DrawEnvironmentForeground(target, camera, env, textures, player.shape.getGlobalBounds());   // the igloo door
+	DrawAtmosphereWorld(target, atmosphere, env, camera);   // lantern light, cave motes, breath, ice glints
 	DrawTextFx(target, true);   // the animated words that live in the world (next to the giant, the prince...)
 }
 
@@ -765,9 +797,26 @@ void DrawGameScreen(RenderTarget& target)
 		DrawGreyScene(target, sceneTexture, intro.gray);
 	}
 	else
-		DrawWorld(target);
+	{
+		// The world is drawn off-screen, then put on the screen with the mood of the place (Atmosphere.h)
+		if (!atmosphere.sceneReady)
+			atmosphere.sceneReady = atmosphere.scene.resize({ WIDTH, HEIGHT });
+		if (atmosphere.sceneReady)
+		{
+			DrawWorld(atmosphere.scene);
+			atmosphere.scene.display();
+			target.setView(target.getDefaultView());
+			DrawAtmospherePost(target, atmosphere);
+		}
+		else
+			DrawWorld(target);
+	}
 
-	// Walking into the igloo: the screen fades to black, then opens again inside the cave
+	// HUD and panel in screen pixels
+	target.setView(target.getDefaultView());
+	DrawAtmosphereScreen(target, atmosphere);   // sun shafts, near snow, wind
+
+	// Walking into the igloo: the screen fades to black (over the snow too), then opens again inside the cave
 	if (env.doorFade > 0.f)
 	{
 		target.setView(target.getDefaultView());
@@ -775,9 +824,6 @@ void DrawGameScreen(RenderTarget& target)
 		black.setFillColor(Color(0, 0, 0, (uint8_t)(255 * env.doorFade)));
 		target.draw(black);
 	}
-
-	// HUD and panel in screen pixels
-	target.setView(target.getDefaultView());
 	bool introPlaying = IsIntroPlaying(intro);
 	if (introPlaying)
 	{
