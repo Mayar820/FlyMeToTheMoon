@@ -298,11 +298,11 @@ static void WordLiftoff(Vector2f shipFeet)
 	w.startScale = 1 / 6.f;        // starts at a sixth of its size
 	w.growCenter = shipFeet + Px(0, -30);   // in the gap between the hull and the ground
 	const char* text = "VROOM";
-	const float sizes[5] = { 52, 64, 74, 64, 52 };   // full sizes
+	const float sizes[5] = { 26, 32, 37, 32, 26 };   // full sizes
 	for (int i = 0; i < 5; i++)
 	{
 		float off = (float)(i - 2);
-		AddLetter(w, text[i], w.growCenter + Px(off * 64, -fabsf(off) * 14), sizes[i], off * 11, 1.45f, 0.62f, 0);   // all at once
+		AddLetter(w, text[i], w.growCenter + Px(off * 32, -fabsf(off) * 7), sizes[i], off * 11, 1.45f, 0.62f, 0);   // all at once
 	}
 	StartPathWord(w);
 }
