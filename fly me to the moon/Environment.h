@@ -104,6 +104,7 @@ struct LevelEnvironment
 
     Vector2f spawnPoint = { 100.0f, 450.0f };
     FloatRect exitZone = FloatRect({ 3400.0f, 300.0f }, { 60.0f, 110.0f });
+    vector<FloatRect> caveZones;
     vector<SolidBlock> solidBlocks;
     vector<MovingPlatform> movingPlatforms;
     vector<Hazard> hazards;
@@ -117,6 +118,7 @@ bool LoadEnvironmentTextures(EnvironmentTextures& textures);
 void LoadLevel(LevelEnvironment& env, int levelNumber);
 bool AdvanceToNextLevel(LevelEnvironment& env);
 bool IsAtLevelExit(const LevelEnvironment& env, const FloatRect& playerBounds);
+bool IsInCave(const LevelEnvironment& env, const FloatRect& playerBounds);
 void UpdateEnvironment(LevelEnvironment& env, float dt);
 void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnvironment& env,
                      const EnvironmentTextures& textures, bool showHitboxes = false);

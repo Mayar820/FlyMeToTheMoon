@@ -1,4 +1,5 @@
 #include "Movement.h"
+#include <cmath>
 
 void InitPlayer(Player& player, sf::Vector2f spawnPos)
 {
@@ -9,6 +10,9 @@ void InitPlayer(Player& player, sf::Vector2f spawnPos)
     player.shape.setPosition(spawnPos);
     player.velocity = { 0.f, 0.f };
     player.isGrounded = false;
+    player.isWalking = false;
+    player.isDragging = false;
+    player.onIce = false;
 }
 
 static void ResolveHorizontal(Player& player, const sf::FloatRect& box)
@@ -23,7 +27,8 @@ static void ResolveHorizontal(Player& player, const sf::FloatRect& box)
     }
 }
 
-static void ResolveVertical(Player& player, const sf::FloatRect& box, sf::Vector2f carryDelta = { 0.f, 0.f })
+// Returns true ONLY when the player lands on top of this box (not when bonking a ceiling)
+static bool ResolveVertical(Player& player, const sf::FloatRect& box, sf::Vector2f carryDelta = { 0.f, 0.f })
 {
     sf::FloatRect pBox = player.shape.getGlobalBounds();
     if (pBox.findIntersection(box))
@@ -33,6 +38,7 @@ static void ResolveVertical(Player& player, const sf::FloatRect& box, sf::Vector
             player.shape.setPosition({ pBox.position.x + carryDelta.x, box.position.y - pBox.size.y });
             player.velocity.y = 0.f;
             player.isGrounded = true;
+            return true;
         }
         else
         {
@@ -40,9 +46,10 @@ static void ResolveVertical(Player& player, const sf::FloatRect& box, sf::Vector
             player.velocity.y = 0.f;
         }
     }
+    return false;
 }
 
-void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
+void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float dt)
 {
     // 1. Horizontal input (A/D or Left/Right)
     player.velocity.x = 0.f;
@@ -58,9 +65,11 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
     {
         player.velocity.y = player.jumpForce;
         player.isGrounded = false;
+        PlayJumpSound(audio);
     }
 
-    // 3. Move horizontally and resolve wall collisions
+    // 3. Move horizontally and verify the player actually moved (not stuck against a wall)
+    float xBeforeMove = player.shape.getPosition().x;
     player.shape.move({ player.velocity.x * dt, 0.f });
     if (player.shape.getPosition().x < 0.f)
         player.shape.setPosition({ 0.f, player.shape.getPosition().y });
@@ -72,28 +81,48 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
         if (!g.isOpen)
             ResolveHorizontal(player, g.getBounds());
     }
+    bool movedHorizontally = std::abs(player.shape.getPosition().x - xBeforeMove) > 0.01f;
 
-    // 4. Apply gravity, move vertically, and resolve floor/ceiling collisions
+    // 4. Apply gravity, resolve floors, and record whether the surface is ice or snow
+    bool wasGrounded = player.isGrounded;
     player.velocity.y += player.gravity * dt;
+    float fallSpeed = player.velocity.y;
+
     player.shape.move({ 0.f, player.velocity.y * dt });
     player.isGrounded = false;
 
     for (const SolidBlock& b : env.solidBlocks)
-        ResolveVertical(player, b.getBounds());
+    {
+        if (ResolveVertical(player, b.getBounds()))
+            player.onIce = (b.type == BlockType::IcePlatform);
+    }
     for (const MovingPlatform& mp : env.movingPlatforms)
-        ResolveVertical(player, mp.getBounds(), mp.lastDelta);
+    {
+        if (ResolveVertical(player, mp.getBounds(), mp.lastDelta))
+            player.onIce = true; // All moving platforms are ice
+    }
     for (const Gate& g : env.gates)
     {
-        if (!g.isOpen)
-            ResolveVertical(player, g.getBounds());
+        if (!g.isOpen && ResolveVertical(player, g.getBounds()))
+            player.onIce = true;
     }
 
-    // 5. Trigger buttons when stepped on
+    // Trigger the right landing sound (ice vs. snow) when touching down from a fall
+    if (!wasGrounded && player.isGrounded && fallSpeed > 150.f)
+        PlayLandSound(audio, player.onIce);
+
+    player.isWalking = player.isGrounded && movedHorizontally;
+    player.isDragging = false; // Your push/pull code can set this to true while moving a pushable
+
+    // 5. Trigger buttons once when stepped on
     sf::FloatRect pBox = player.shape.getGlobalBounds();
     for (Button& btn : env.buttons)
     {
-        if (pBox.findIntersection(btn.getBounds()))
+        if (!btn.isPressed && pBox.findIntersection(btn.getBounds()))
+        {
             btn.isPressed = true;
+            PlayButtonSound(audio);
+        }
     }
 
     // 6. Respawn at level start if touching spikes/crystals or falling off the world
@@ -109,8 +138,12 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
 
     if (hitHazard)
     {
+        PlayHitSound(audio);
         player.shape.setPosition(env.spawnPoint);
         player.velocity = { 0.f, 0.f };
         player.isGrounded = false;
+        player.isWalking = false;
+        player.isDragging = false;
+        player.onIce = false;
     }
 }

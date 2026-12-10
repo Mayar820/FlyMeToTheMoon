@@ -6,6 +6,7 @@
 // Helper to wipe the old level before loading a new one
 static void ClearEnvironment(LevelEnvironment& env)
 {
+    env.caveZones.clear();
     env.solidBlocks.clear();
     env.movingPlatforms.clear();
     env.hazards.clear();
@@ -22,6 +23,7 @@ static void BuildLevel1(LevelEnvironment& env)
     env.skyColor = Color(165, 215, 250);
     env.spawnPoint = { 120.0f, 455.0f };
     env.exitZone = FloatRect({ 3450.0f, 310.0f }, { 60.0f, 100.0f }); // Lantern exit
+    env.caveZones.push_back(FloatRect({ 1200.0f, 0.0f }, { 2050.0f, 600.0f })); // Crystal Cave interior
 
     // --- ZONE A: Crash + Chase (x = 0 to 1200) ---
     env.solidBlocks.push_back({ { 0.0f, 500.0f }, { 650.0f, 100.0f }, BlockType::SnowGround, Color(70, 130, 180) });
@@ -156,6 +158,16 @@ bool AdvanceToNextLevel(LevelEnvironment& env)
 bool IsAtLevelExit(const LevelEnvironment& env, const FloatRect& playerBounds)
 {
     return env.exitZone.findIntersection(playerBounds).has_value();
+}
+
+bool IsInCave(const LevelEnvironment& env, const FloatRect& playerBounds)
+{
+    for (const FloatRect& zone : env.caveZones)
+    {
+        if (zone.findIntersection(playerBounds).has_value())
+            return true;
+    }
+    return false;
 }
 
 // ============================================================

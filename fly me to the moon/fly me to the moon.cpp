@@ -4,6 +4,7 @@
 #include <string>
 #include "Environment.h"
 #include "Movement.h"
+#include "Audio.h"
 
 using namespace std;
 using namespace sf;
@@ -21,6 +22,9 @@ int main()
     EnvironmentTextures textures;
     LoadEnvironmentTextures(textures); // Falls back to colored boxes if a PNG is missing
     bool showHitboxes = false;
+
+    GameAudio audio;
+    InitAudio(audio);
 
     Player player;
     InitPlayer(player, env.spawnPoint);
@@ -52,13 +56,18 @@ int main()
         while (accumulator >= FIXED_DT)
         {
             UpdateEnvironment(env, FIXED_DT);
-            UpdatePlayer(player, env, FIXED_DT);
+            UpdatePlayer(player, env, audio, FIXED_DT);
             accumulator -= FIXED_DT;
         }
 
-        // 3) Continuous level check: did the player reach the gold exit zone?
+        // 3) Update wind cave-fades, dragging loop, and footsteps once per frame
+        bool inCave = IsInCave(env, player.shape.getGlobalBounds());
+        UpdateAudio(audio, frameTime, inCave, player.isWalking, player.isDragging);
+
+        // 4) Continuous level check: did the player reach the gold exit zone?
         if (!env.gameCompleted && IsAtLevelExit(env, player.shape.getGlobalBounds()))
         {
+            PlayLevelClearSound(audio);
             if (AdvanceToNextLevel(env))
             {
                 InitPlayer(player, env.spawnPoint);
@@ -70,11 +79,11 @@ int main()
             }
         }
 
-        // 4) Camera follows the player horizontally
+        // 5) Camera follows the player horizontally
         float camX = max(400.0f, player.shape.getPosition().x + 100.0f);
         camera.setCenter({ camX, 300.0f });
 
-        // 5) Draw
+        // 6) Draw
         window.clear(env.skyColor);
         DrawEnvironment(window, camera, env, textures, showHitboxes);
         window.draw(player.shape);
