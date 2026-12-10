@@ -2,6 +2,8 @@
 #include <SFML/Graphics.hpp>
 #include "Environment.h"
 
+constexpr float PlayerDeathTime = 0.8f;   // seconds the death animation plays before respawning
+
 struct Player
 {
     sf::RectangleShape shape;
@@ -10,6 +12,16 @@ struct Player
     float jumpForce = -550.f;
     float gravity = 1500.f;
     bool isGrounded = false;
+
+    // ---- Animation / interaction state (ported from the animation branch) ----
+    float facing = 1.f;
+    int   hp = 3;
+    int   maxHp = 3;
+    float invulnTimer = 0.f;                 // seconds of invincibility (also drives the flash)
+    float stunTimer = 0.f;                   // input is ignored briefly after a hit so knockback works
+    bool  isDying = false;                   // playing the death animation, respawn when deathTimer ends
+    float deathTimer = 0.f;
+    bool  inputLocked = false;               // true while a dialogue is open
 };
 
 void InitPlayer(Player& player, sf::Vector2f spawnPos);
