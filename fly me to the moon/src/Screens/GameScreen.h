@@ -13,3 +13,6 @@ void StartGameScreen();
 void HandleGameEvent(const Event& event);
 void UpdateGameScreen(float deltaTime);
 void DrawGameScreen(RenderTarget& target);
+
+// Debug (screenshots): put the prince at world x, standing on whatever is under him
+void DebugPlacePlayer(float worldX);

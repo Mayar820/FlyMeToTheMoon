@@ -17,12 +17,49 @@ using namespace sf;
 // ============================================================
 
 // ---------- Art files (change the names here when the artists send new art) ----------
-// Put the png files next to the .vcxproj (the program's working folder).
+// All environment art lives in assets/environment/ (paths are relative to the .vcxproj folder).
 // If a file is missing the game still runs and draws simple coloured shapes instead.
-const string SKY_FILE = "sky.png";        // sky + horizon (fills the window)
-const string CLOUD_FILE = "cloud.png";      // one cloud with a transparent background
-const string MOUNTAINS_FILE = "mountains.png";  // far mountains (transparent top)
-const string GROUND_FILE = "ground.png";     // snow + ice strip (transparent top)
+const string ENV_ART = "assets/environment/";
+const string SKY_FILE = ENV_ART + "sky.png";              // painted sky (stretched to the window)
+const string MOON_FILE = ENV_ART + "moon.png";            // the moon (home): only on the title screen now
+const string PART_FILES[3] = { ENV_ART + "part_crystal.png", ENV_ART + "part_gear.png", ENV_ART + "part_fin.png" };   // ship parts (also the HUD icons)
+const string CLOUD_FILE = ENV_ART + "cloud1.png";         // clouds with a transparent background
+const string CLOUD2_FILE = ENV_ART + "cloud2.png";
+const string MOUNTAINS_FILE = ENV_ART + "mountains.png";  // far mountains (picture + its mirror, so it repeats with no seam)
+const string GROUND_FILE = ENV_ART + "ground_strip.png";  // painted snow + ice ground (outside)
+const string CAVE_FLOOR_FILE = ENV_ART + "cave_floor.png";// painted snow + dark ice ground (inside the cave)
+const string LAMP_OFF_FILE = ENV_ART + "lamp_off.png";    // checkpoint lantern
+const string LAMP_ON_FILE = ENV_ART + "lamp_on.png";
+const string ROCK_BIG_FILE = ENV_ART + "rock_big.png";    // rocks you climb
+const string ROCK_SMALL_FILE = ENV_ART + "rock_small.png";// rocks you push
+const string ICICLE1_FILE = ENV_ART + "icicle1.png";      // falling ceiling crystals
+const string ICICLE2_FILE = ENV_ART + "icicle2.png";
+const string CAVE_ICICLES_FILE = ENV_ART + "cave_icicles.png"; // where the falling crystals hang from
+const string SPIKES_FILE = ENV_ART + "spikes.png";        // ice spikes (pit crystals)
+const string LEDGE_SMALL_FILE = ENV_ART + "ice_ledge_small.png"; // floating ice platforms
+const string LEDGE_BIG_FILE = ENV_ART + "ice_ledge_big.png";
+const string BUTTON_FILE = ENV_ART + "button.png";        // ice-star button
+const string TREE_TALL_FILE = ENV_ART + "tree_tall.png";
+const string TREE_BRANCHY_FILE = ENV_ART + "tree_branchy.png";
+const string IGLOO_FILE = ENV_ART + "igloo.png";
+const string CAVE_BACK_FILE = ENV_ART + "cave_back.png";      // cave parallax: far wall
+const string CAVE_PILLARS_FILE = ENV_ART + "cave_pillars.png";// cave parallax: rock pillars in the middle
+const string CAVE_CEILING_FILE = ENV_ART + "cave_ceiling.png";// stalactites under the cave ceiling
+const string CAVE_ROCK_FILE = ENV_ART + "cave_rock.png";      // purple cave rock (fills ceiling blocks)
+const string SHIP_CRASHED_FILE = ENV_ART + "ship_crashed.png";
+const string SHIP_REPAIRED_FILE = ENV_ART + "ship_repaired.png";
+const string FRIEND_FILE = ENV_ART + "friend";            // friend1.png (idle) .. friend4.png (fire breath)
+const string FRIEND_SICK_FILE = ENV_ART + "friend_sick.png";  // the friend while it is pinned
+const string BEAST_FILE = ENV_ART + "beast";              // beast0.png (idle) .. beast3.png (frost breath)
+
+// ---------- Sizes that set how tiny the prince is ----------
+// "Tiny World, Giant Problems": the prince is small next to everything else.
+// His hitbox (the jump height stays about 100 px, so the levels still work).
+constexpr float PRINCE_W = 21.0f;
+constexpr float PRINCE_H = 27.0f;
+constexpr float PRINCE_DRAW_HEIGHT = 31.0f;   // how tall his sprite is drawn
+const float TREE_SCALE = 1.35f;           // all trees (about 13 to 19 times the prince's height)
+const float FRIEND_SCALE = 2.6f;          // the friend in Level 1 (about 4 times the prince's height)
 
 // Window / world sizes
 const float SCREEN_W = 800.0f;
@@ -55,17 +92,27 @@ enum class BlockType
     HeavyRock       // Rock you can stand on / climb but never push
 };
 
+// One picture + whether it loaded
+struct ArtImage
+{
+    Texture texture;
+    bool loaded = false;
+};
+
 // Texture container for the environment art
 struct EnvironmentTextures
 {
-    Texture sky;
-    Texture cloud;
-    Texture mountains;
-    Texture snowGround;
-    bool hasSky = false;
-    bool hasCloud = false;
-    bool hasMountains = false;
-    bool hasGround = false;
+    ArtImage sky, moon, cloud, cloud2, mountains;
+    ArtImage parts[3];   // crystal capsule, gear (nut), fin (compass)
+    ArtImage ground, caveFloor;
+    ArtImage lampOff, lampOn, rockBig, rockSmall;
+    ArtImage icicle1, icicle2, caveIcicles, spikes, ledgeSmall, ledgeBig, button;
+    ArtImage treeTall, treeBranchy, igloo;
+    ArtImage caveBack, cavePillars, caveCeiling, caveRock;
+    ArtImage shipCrashed, shipRepaired;
+    ArtImage friendFrames[4];   // 0 = idle, 1..3 = breathing fire
+    ArtImage friendSick;
+    ArtImage beastFrames[4];    // 0 = idle, 1..3 = breathing frost
 
     Font font;              // only for the "LEVEL 2" banner (optional)
     bool hasFont = false;
@@ -140,15 +187,21 @@ struct Button
     FloatRect getBounds() const { return FloatRect(position, size); }
 };
 
+// Pillar = tall door that sinks into the ground. Bridge = ice bridge that grows across a pit (solid once open).
+// IceWall = a wall of ice that the friend's fire melts.
+enum class GateStyle { Pillar, Bridge, IceWall };
+
 struct Gate
 {
     Vector2f position;
     Vector2f size;
+    GateStyle style = GateStyle::Pillar;
     int id = 0;
     bool isOpen = false;
     float openAmount = 0.0f; // 0 = closed, 1 = fully slid into the ground (animation only)
 
     FloatRect getBounds() const { return FloatRect(position, size); }
+    bool isSolid() const { return (style == GateStyle::Bridge) ? openAmount >= 1.0f : !isOpen; }
 };
 
 // 7. Lantern checkpoints: touching one makes it your respawn point
@@ -208,13 +261,14 @@ struct ChaseWall
 };
 
 // 10. Pure decoration (no collision)
-enum class DecorType { Pine, CrashedShip, RepairedShip, Signpost, Friend, CrystalCluster };
+enum class DecorType { Pine, CrashedShip, RepairedShip, Signpost, Friend, CrystalCluster, TreeTall, TreeBranchy, Igloo };
 
 struct Decor
 {
     Vector2f position;       // bottom-centre
     DecorType type;
     float scale = 1.0f;
+    bool flip = false;       // mirrored (trees)
 };
 
 // 11. Everything in the world
@@ -227,14 +281,22 @@ struct LevelEnvironment
     Color skyColor = Color(165, 215, 250);
 
     Vector2f spawnPoint = { 300.0f, 450.0f };
-    FloatRect exitZone;            // the repaired ship at the very end
+    FloatRect exitZone;            // (unused now: the game ends with the friend's ride, see Outro.h)
 
     // Cave interior (dark background, no sky) - Level 1 zones B & C
     float caveStartX = 0.0f;
+    // Level 1: the igloo is the cave entrance. It is drawn in FRONT of the prince (he walks in through
+    // its door) and turns see-through while he is inside it.
+    bool hasIgloo = false;
+    Vector2f iglooFeet;          // bottom-left corner of the igloo (its door is on the left)
+    float iglooHeight = 230.0f;
+    Vector2f iglooExit;          // where he comes out inside the cave (feet)
+    int doorStage = 0;           // 0 = nothing, 1 = fading to black (walking in), 2 = fading back in (inside)
+    float doorFade = 0.0f;       // 0 = clear .. 1 = black screen
     float caveEndX = 0.0f;
 
-    // Level 1 friend: freed when the crystal is pulled off its leg
-    int friendCrystalIndex = -1;   // index into pushables
+    // Level 1 friend: freed when the rock is pushed off its leg (to the right)
+    int friendCrystalIndex = -1;   // index into pushables (the rock on its leg)
     float friendCrystalStartX = 0.0f;
     Vector2f friendPos;
     bool friendFreed = false;
@@ -258,6 +320,7 @@ struct LevelEnvironment
     vector<DialogueTrigger> dialogues;
     vector<ChaseWall> chasers;
     vector<Decor> decor;
+    vector<FloatRect> pits;        // small holes in the ground, drawn with the pit tile
 };
 
 // ---------- Functions implemented in Environment.cpp ----------
@@ -282,6 +345,12 @@ int GetLevelAt(float worldX);
 // Drawing
 void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnvironment& env,
     const EnvironmentTextures& textures, bool showHitboxes = false);
+// The igloo door: call every step. Returns true on the one step the prince must be moved to "teleportTo"
+// (the screen is black then). While doorStage != 0 the player should not be steered.
+bool UpdateIglooDoor(LevelEnvironment& env, const FloatRect& playerBounds, float dt, Vector2f& teleportTo);
+float GetIglooCameraMinLeft(const LevelEnvironment& env, float playerX);   // inside the cave: hide the outside
+void DrawEnvironmentForeground(RenderTarget& window, const View& camera, const LevelEnvironment& env,
+    const EnvironmentTextures& textures, FloatRect playerBounds);   // things in front of the prince (the igloo)
 void DrawEnvironmentOverlay(RenderTarget& window, const LevelEnvironment& env, const EnvironmentTextures& textures); // banner + parts (screen space)
 void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time);   // the (warm) friend, for the ending cutscene
 void DrawShipSprite(RenderTarget& window, Vector2f base, bool crashed, float time);    // the ship, for the opening cutscene

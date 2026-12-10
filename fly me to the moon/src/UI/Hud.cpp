@@ -73,6 +73,19 @@ static void DrawPartIcon(RenderTarget& target, int part, Vector2f center, float 
 	// Parts not found yet are a faint silhouette, so the player knows what to look for
 	Color tint = collected ? Color::White : Color(140, 160, 190, 70);
 
+	if (game.hasPartIcon[part])   // the artists' part art, fitted inside the slot
+	{
+		Sprite icon(game.partIcons[part]);
+		Vector2u t = game.partIcons[part].getSize();
+		float k = size / (float)max(t.x, t.y);
+		icon.setOrigin({ t.x / 2.f, t.y / 2.f });
+		icon.setScale({ k, k });
+		icon.setPosition(center);
+		icon.setColor(tint);
+		target.draw(icon);
+		return;
+	}
+
 	if (game.hasTileAtlas)
 	{
 		int id = PART_TILE_IDS[part];
