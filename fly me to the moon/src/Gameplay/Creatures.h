@@ -5,7 +5,7 @@
 #include <cmath>
 #include "../../Environment.h"   // the team's levels (ice wave, beast, friend live in LevelEnvironment)
 #include "../UI/Hud.h"
-#include "TextFx.h"                    // ROAAAR / RUN! / SNAP! text effects
+#include "WordMoments.h"               // ROAAAR / RUN! / HELP! / YANK! / SNAP! / YAY! words
 
 using namespace sf;
 using namespace std;
@@ -17,8 +17,9 @@ using namespace std;
 // This file only adds the "presentation" on top, so nothing of theirs is replaced:
 //   - the chaser never falls off the screen: it catches up to the left edge and stays right behind you,
 //     so it only reaches you if you stand still or walk back (about 2 seconds)
-//   - a roar (screen shake + "RUN!") when it appears, and a shake when it is stopped at the cave
-//   - a message when the friend is freed (tutorial hints like "how to pull" live in TutorialHints.h)
+//   - a roar (screen shake, ROAAAR out of its mouth, RUN!) when it appears, and a shake when it is stopped at the cave
+//   - the stuck friend cries HELP!; touching its crystal shows YANK! dragged off it (the pull, with the E key);
+//     when it is freed: SNAP! and YAY!
 //
 // Included only by GameScreen.cpp (header-only on purpose: no project file changes needed).
 
@@ -33,6 +34,11 @@ const float CHASER_MIN_GAP = 250;         // catching up never brings it closer 
 const float ROAR_SHAKE_TIME = 0.7f;
 const float ROAR_SHAKE_STRENGTH = 7;
 const int MAX_CHASERS = 8;
+const float YETI_MOUTH_BEHIND_FRONT = 94;  // the giant's mouth: this far behind its front edge (DrawYeti, BEAST_HEIGHT 430)
+const float YETI_MOUTH_HEIGHT = 232;       // ...and this high above the ground
+const float FRIEND_HELP_DISTANCE = 520;    // the friend cries HELP! while the prince is this close
+const float FRIEND_HELP_EVERY = 3.2f;      // seconds between cries
+const float FRIEND_YANK_EVERY = 3.5f;      // YANK! again after this long, while he still touches the crystal
 
 // ==========================================
 // DATA
@@ -44,6 +50,8 @@ struct Creatures
 	bool wasStopped[MAX_CHASERS] = {};
 	bool runHintShown[MAX_CHASERS] = {};
 	bool friendWasFreed = false;
+	float helpCooldown = 0;
+	float yankCooldown = 0;
 	float shakeTimeLeft = 0;
 	float time = 0;
 };
@@ -83,12 +91,12 @@ static void UpdateCreatures(Creatures& creatures, LevelEnvironment& env, Hud& hu
 			Roar(creatures);
 			if (!creatures.runHintShown[i])
 			{
-				// ROAAAR by the giant's face, then RUN! just ahead of the prince. Both are placed on the screen,
+				// ROAAAR out of the giant's mouth, then RUN! just ahead of the prince. Both are placed on the screen,
 				// so they stay readable while the camera follows the running prince.
-				float giantX = max(chaser.x - 110, cameraLeft + 190);
-				SpawnTextFx("roaaar", TextFxWorldToScreen({ giantX, 250 }, cameraLeft), false, 0.85f, 0, chaser.isBeast ? "roaaar_power" : "");
-				Vector2f ahead = { playerBox.position.x + 150, playerBox.position.y - 60 };
-				SpawnTextFx("run", TextFxWorldToScreen(ahead, cameraLeft), false, 0.75f, 0.45f);
+				float ground = playerBox.position.y + playerBox.size.y;
+				Vector2f mouth = { chaser.x - YETI_MOUTH_BEHIND_FRONT, ground - YETI_MOUTH_HEIGHT };
+				WordRoar(TextFxWorldToScreen(mouth, cameraLeft), chaser.isBeast);
+				WordRun(TextFxWorldToScreen(playerBox.position + playerBox.size / 2.f, cameraLeft));
 				creatures.runHintShown[i] = true;
 			}
 		}
@@ -112,11 +120,34 @@ static void UpdateCreatures(Creatures& creatures, LevelEnvironment& env, Hud& hu
 		creatures.wasStopped[i] = chaser.active && stopped;
 	}
 
-	// The friend: a message when it is freed (the "how to pull" hint is in TutorialHints.h)
-	if (env.friendCrystalIndex >= 0 && env.friendFreed && !creatures.friendWasFreed)
+	// The friend. Stuck: it cries HELP! while the prince is near, and touching its crystal shows YANK! being
+	// dragged off it (the way to pull). Freed: SNAP! out of the crystal, YAY! along its hop.
+	if (env.friendCrystalIndex < 0) return;
+	const PushableObject& crystal = env.pushables[env.friendCrystalIndex];
+	if (!env.friendFreed)
 	{
-		const PushableObject& crystal = env.pushables[env.friendCrystalIndex];
-		SpawnTextFx("snap", crystal.position + Vector2f(crystal.size.x / 2, -30), true, 0.8f);   // the crystal comes off
+		creatures.helpCooldown -= deltaTime;
+		creatures.yankCooldown -= deltaTime;
+		float playerX = playerBox.position.x + playerBox.size.x / 2;
+		if (creatures.helpCooldown <= 0 && fabs(playerX - env.friendPos.x) < FRIEND_HELP_DISTANCE)
+		{
+			WordHelp(env.friendPos);
+			creatures.helpCooldown = FRIEND_HELP_EVERY;
+		}
+		FloatRect touch = crystal.getBounds();
+		touch.position.x -= 12;
+		touch.size.x += 24;
+		if (creatures.yankCooldown <= 0 && touch.findIntersection(playerBox))
+		{
+			WordYank(crystal.getBounds());
+			creatures.yankCooldown = FRIEND_YANK_EVERY;
+		}
+	}
+	else if (!creatures.friendWasFreed)
+	{
+		StopPathWords("help");
+		WordSnap(crystal.getBounds());
+		WordYay(env.friendPos);
 		creatures.friendWasFreed = true;
 	}
 }

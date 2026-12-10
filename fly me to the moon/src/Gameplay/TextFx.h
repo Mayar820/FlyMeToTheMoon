@@ -58,6 +58,8 @@ struct TextMaterial
 const TextMaterial MATERIAL_ICE   = { Color(250, 254, 255), Color(40, 150, 235), Color(16, 34, 74), 13, Color(10, 20, 45, 150), { 7, 10 }, 0.55f };
 const TextMaterial MATERIAL_GOLD  = { Color(255, 248, 170), Color(245, 125, 20), Color(70, 32, 12), 13, Color(40, 18, 8, 150), { 7, 10 }, 0.5f };
 const TextMaterial MATERIAL_POWER = { Color(255, 236, 120), Color(225, 60, 30), Color(60, 14, 18), 13, Color(35, 8, 10, 150), { 7, 10 }, 0.45f };
+const TextMaterial MATERIAL_SOFT  = { Color(255, 255, 255), Color(185, 212, 240), Color(28, 42, 82), 11, Color(10, 20, 45, 140), { 5, 8 }, 0.5f };
+const TextMaterial MATERIAL_FIRE  = { Color(255, 250, 200), Color(255, 105, 0), Color(90, 22, 0), 13, Color(40, 10, 0, 150), { 7, 10 }, 0.45f };
 
 // ==========================================
 // A SMALL JSON READER (just enough for the pack's two files)
@@ -269,6 +271,7 @@ struct FxInstance
 	float width = 200;           // nominal word width in pixels
 	float elapsed = 0;           // negative = still waiting (delay)
 	float rotation = 0;
+	bool noWord = false;         // only the sparks / shards / rings (the letters are a path word, see the bottom)
 	vector<FxParticle> particles;
 };
 
@@ -701,6 +704,11 @@ static vector<FxParticle> FxMakeParticles(const FxProfile& profile, unsigned see
 // SPAWN / UPDATE
 // ==========================================
 
+// The words on paths (bottom of this file) are updated, cleared and drawn together with these
+static void UpdatePathWords(float deltaTime);
+static void ClearPathWords();
+static void DrawPathWords(RenderTarget& target, bool worldSpace);
+
 // Starts a word. position = its centre (world pixels if worldSpace, else screen pixels).
 // sizeScale makes it bigger/smaller, delay waits before it starts, variant e.g. "roaaar_power".
 static void SpawnTextFx(const string& id, Vector2f position, bool worldSpace, float sizeScale = 1, float delay = 0,
@@ -741,11 +749,13 @@ static void UpdateTextFx(float deltaTime)
 	for (int i = (int)textFx.instances.size() - 1; i >= 0; i--)
 		if (textFx.instances[i].elapsed >= textFx.profiles[textFx.instances[i].profile].duration)
 			textFx.instances.erase(textFx.instances.begin() + i);
+	UpdatePathWords(deltaTime);
 }
 
 static void ClearTextFx()
 {
 	textFx.instances.clear();
+	ClearPathWords();
 }
 
 // ==========================================
@@ -850,6 +860,11 @@ static void FxDrawInstance(RenderTarget& target, const FxInstance& fx)
 	float fxAlpha = TEXT_FX_OPACITY * TEXT_FX_EFFECTS_OPACITY * min(1.f, TEXT_FX_INTENSITY);
 
 	FxDrawLayer(target, base, fx, s, t, false, fxAlpha);
+	if (fx.noWord)
+	{
+		FxDrawLayer(target, base, fx, s, t, true, fxAlpha);
+		return;
+	}
 
 	// The word itself (or its two broken halves for CRACK / SNAP!)
 	Transform w = base;
@@ -881,4 +896,424 @@ static void DrawTextFx(RenderTarget& target, bool worldSpace)
 	for (const FxInstance& fx : textFx.instances)
 		if (fx.worldSpace == worldSpace)
 			FxDrawInstance(target, fx);
+	DrawPathWords(target, worldSpace);
+}
+
+// Only the effect layers of a pack profile (sparks, shards, rings, snow puffs), without its word.
+// Used under the path words below, which draw the letters themselves.
+static void SpawnTextFxEffects(const string& id, Vector2f position, bool worldSpace, float sizeScale = 1, float delay = 0)
+{
+	unsigned seedBefore = textFx.seed;   // SpawnTextFx moves the seed on only when it really adds the effect
+	SpawnTextFx(id, position, worldSpace, sizeScale, delay);
+	if (textFx.seed != seedBefore) textFx.instances.back().noWord = true;
+}
+
+// ==========================================
+// WORDS ON PATHS: every letter placed, turned and stretched on its own
+// ==========================================
+// A word is laid out letter by letter: along a curve (VROOM out of the exhaust, YANK! dragged off the crystal),
+// round a ring (SNAP! bursting, BRRR shivering round the prince), or letter by letter by hand (KA-CHUNK down
+// the gate). Each letter has its own size, turn, stretch (scaleX / scaleY), lean (shear) and fade, and comes in
+// a little after the one before. Sizes are in screen pixels (the letter's font size), also for world words.
+//
+//   FxWord word = NewPathWord(LOOK_GOLD, MOTION_POP, true);
+//   PathShape shape;  shape.sizeStart = 80;  shape.sizeEnd = 40;
+//   LayoutOnPath(word, "YANK!", MakeCurve(a, b, c), shape);
+//   StartPathWord(word);
+
+enum LetterLook { LOOK_ICE, LOOK_GOLD, LOOK_POWER, LOOK_SOFT, LOOK_FIRE, LOOK_COUNT };
+
+// How the letters come in and go:
+//   POP    - each letter pops up (a little overshoot), the word stays, then fades
+//   SHIVER - pops, then keeps trembling (HELP!, BRRR, KRIK)
+//   SLAM   - each letter drops in big and squashes when it lands (CLICK, KA-CHUNK, SNAP!)
+//   TRAIL  - pops, then slides by "drift" while it fades, like exhaust left behind (VROOM, WHOOSH)
+//   TO_HUD - pops, then the letters fly one by one into "flyTo" on the screen (GOT IT! -> the part slot)
+enum WordMotion { MOTION_POP, MOTION_SHIVER, MOTION_SLAM, MOTION_TRAIL, MOTION_TO_HUD };
+
+const float LETTER_POP_TIME = 0.22f;     // seconds for one letter to come in
+const float LETTER_FLY_TIME = 0.5f;      // TO_HUD: seconds for one letter to reach the HUD
+const float LETTER_FLY_GAP = 0.05f;      // TO_HUD: seconds between the letters leaving
+const int PATH_WORDS_MAX = 10;           // at most this many path words at once (the oldest goes first)
+const float WORLD_UNITS_PER_PIXEL = 600.f / HEIGHT;   // world words: the camera shows 600 world units in HEIGHT pixels
+
+struct FxLetter
+{
+	char ch = ' ';
+	Vector2f position;        // centre of the letter (world or screen, like its word)
+	float size = 60;          // font size in screen pixels
+	float rotation = 0;       // degrees, clockwise
+	float scaleX = 1, scaleY = 1;
+	float shear = 0;          // lean: negative = the top leans right
+	float alpha = 1;
+	float delay = 0;          // seconds after the word starts
+	bool keycap = false;      // drawn on a key (the E on the friend's crystal)
+};
+
+struct FxWord
+{
+	vector<FxLetter> letters;
+	LetterLook look = LOOK_ICE;
+	WordMotion motion = MOTION_POP;
+	bool worldSpace = true;
+	float elapsed = 0;        // negative = still waiting
+	float hold = 1;           // seconds the word stays once its last letter is in
+	float fadeTime = 0.35f;
+	Vector2f drift;           // TRAIL: how far the letters slide while they fade
+	Vector2f flyTo;           // TO_HUD: screen point the letters fly into
+	string tag;               // optional name, so a word can be taken away early (StopPathWords)
+};
+
+// How letters sit on a path: start -> end values are blended from the first letter to the last
+struct PathShape
+{
+	float sizeStart = 60, sizeEnd = 60;
+	float scaleXStart = 1, scaleXEnd = 1;
+	float scaleYStart = 1, scaleYEnd = 1;
+	float alphaStart = 1, alphaEnd = 1;
+	float shear = 0;
+	float gap = 0.92f;        // letter spacing (1 = the font's own)
+	float wobble = 0;         // each letter turned a little this way and that (degrees)
+	bool upright = false;     // true = letters stay upright, false = they turn with the path
+	float stagger = 0.05f;    // seconds between one letter and the next
+	bool lastFirst = false;   // letters come in from the end of the path back to its start
+};
+
+enum PathKind { PATH_CURVE, PATH_WAVE };
+struct WordPath
+{
+	PathKind kind = PATH_CURVE;
+	Vector2f a, b, c;         // CURVE: start, bend, end.  WAVE: start, (unused), end
+	float amplitude = 0;      // WAVE: sideways swing
+	float waves = 0;          // WAVE: how many swings (in radians of the sine over the whole path)
+};
+
+struct PathWordSystem
+{
+	vector<FxWord> words;
+	Texture letters[LOOK_COUNT][128];
+	char letterState[LOOK_COUNT][128] = {};   // 0 = not made yet, 1 = ready, 2 = could not be made
+};
+static PathWordSystem pathWords;
+
+static WordPath MakeCurve(Vector2f a, Vector2f b, Vector2f c)
+{
+	WordPath p;
+	p.kind = PATH_CURVE;
+	p.a = a;
+	p.b = b;
+	p.c = c;
+	return p;
+}
+
+static WordPath MakeWave(Vector2f from, Vector2f to, float amplitude, float waves)
+{
+	WordPath p;
+	p.kind = PATH_WAVE;
+	p.a = from;
+	p.c = to;
+	p.amplitude = amplitude;
+	p.waves = waves;
+	return p;
+}
+
+static Vector2f PathPoint(const WordPath& p, float t)
+{
+	if (p.kind == PATH_WAVE)
+	{
+		Vector2f along = p.c - p.a;
+		float length = sqrtf(along.x * along.x + along.y * along.y);
+		Vector2f side = length > 0 ? Vector2f(-along.y / length, along.x / length) : Vector2f(0, 0);
+		return p.a + along * t + side * (p.amplitude * sinf(t * p.waves));
+	}
+	float u = 1 - t;
+	return p.a * (u * u) + p.b * (2 * u * t) + p.c * (t * t);
+}
+
+static const TextMaterial& LookMaterial(LetterLook look)
+{
+	if (look == LOOK_GOLD) return MATERIAL_GOLD;
+	if (look == LOOK_POWER) return MATERIAL_POWER;
+	if (look == LOOK_SOFT) return MATERIAL_SOFT;
+	if (look == LOOK_FIRE) return MATERIAL_FIRE;
+	return MATERIAL_ICE;
+}
+
+// One letter in Ridgecut with its material, made the first time it is needed
+static const Texture* LetterTexture(LetterLook look, char ch)
+{
+	unsigned char c = (unsigned char)ch;
+	if (c >= 128 || !textFx.loaded) return nullptr;
+	if (pathWords.letterState[look][c] == 0)
+		pathWords.letterState[look][c] = RenderWord(string(1, ch), LookMaterial(look), pathWords.letters[look][c]) ? 1 : 2;
+	return pathWords.letterState[look][c] == 1 ? &pathWords.letters[look][c] : nullptr;
+}
+
+// How much room a letter takes: its drawn width plus its outline, so a thin letter such as "!" does not
+// slide over its neighbour's outline (Ridgecut itself has no gaps at the sides of its letters)
+static float LetterAdvance(char ch, float size, float outline)
+{
+	if (ch == ' ') return size * 0.35f;
+	const Glyph& g = textFxFont.getGlyph((unsigned char)ch, TEXT_FX_FONT_SIZE, false);
+	return (max(g.advance, g.bounds.size.x) + outline) * size / TEXT_FX_FONT_SIZE;
+}
+
+// A fixed "random" tilt for letter i: alternating sides, slightly different amounts
+static float LetterWobble(int i, float wobble)
+{
+	float amount = 0.6f + 0.4f * ((i * 37) % 5) / 4.f;
+	return wobble * amount * (i % 2 == 0 ? -1.f : 1.f);
+}
+
+static FxWord NewPathWord(LetterLook look, WordMotion motion, bool worldSpace, float hold = 1, float delay = 0)
+{
+	FxWord w;
+	w.look = look;
+	w.motion = motion;
+	w.worldSpace = worldSpace;
+	w.hold = hold;
+	w.elapsed = -delay;
+	return w;
+}
+
+static void AddLetter(FxWord& word, char ch, Vector2f position, float size, float rotation = 0, float scaleX = 1,
+	float scaleY = 1, float delay = 0, float shear = 0, float alpha = 1, bool keycap = false)
+{
+	FxLetter l;
+	l.ch = ch;
+	l.position = position;
+	l.size = size;
+	l.rotation = rotation;
+	l.scaleX = scaleX;
+	l.scaleY = scaleY;
+	l.delay = delay;
+	l.shear = shear;
+	l.alpha = alpha;
+	l.keycap = keycap;
+	word.letters.push_back(l);
+}
+
+// The letters of "text" one after another along the path, spaced by their own (stretched) widths
+static void LayoutOnPath(FxWord& word, const string& text, const WordPath& path, const PathShape& shape, float delay = 0)
+{
+	const int STEPS = 240;
+	Vector2f points[STEPS + 1];
+	float along[STEPS + 1];
+	points[0] = PathPoint(path, 0);
+	along[0] = 0;
+	for (int i = 1; i <= STEPS; i++)
+	{
+		points[i] = PathPoint(path, i / (float)STEPS);
+		Vector2f d = points[i] - points[i - 1];
+		along[i] = along[i - 1] + sqrtf(d.x * d.x + d.y * d.y);
+	}
+	float units = word.worldSpace ? WORLD_UNITS_PER_PIXEL : 1;
+	int n = (int)text.size();
+	float s = 0;
+	int step = 1;
+	for (int i = 0; i < n; i++)
+	{
+		float u = n > 1 ? i / (float)(n - 1) : 0;
+		float size = shape.sizeStart + (shape.sizeEnd - shape.sizeStart) * u;
+		float scaleX = shape.scaleXStart + (shape.scaleXEnd - shape.scaleXStart) * u;
+		float half = LetterAdvance(text[i], size, LookMaterial(word.look).outlineThickness) * scaleX * shape.gap * units / 2;
+		s += half;
+		while (step < STEPS && along[step] < s) step++;
+		float span = max(0.0001f, along[step] - along[step - 1]);
+		Vector2f d = points[step] - points[step - 1];
+		// (a word longer than its path carries on straight past the end, instead of piling up there)
+		float k = (step == STEPS) ? (s - along[step - 1]) / span : FxClamp((s - along[step - 1]) / span);
+		Vector2f at = points[step - 1] + d * k;
+		float angle = atan2f(d.y, d.x) * 180 / 3.14159265f;
+		float rotation = (shape.upright ? 0 : angle) + LetterWobble(i, shape.wobble);
+		float order = shape.lastFirst ? (float)(n - 1 - i) : (float)i;
+		AddLetter(word, text[i], at, size, rotation, scaleX, shape.scaleYStart + (shape.scaleYEnd - shape.scaleYStart) * u,
+			delay + order * shape.stagger, shape.shear, shape.alphaStart + (shape.alphaEnd - shape.alphaStart) * u);
+		s += half;
+	}
+}
+
+// The letters round an ellipse, each one standing on it like a spoke (SNAP! bursting, BRRR circling)
+static void LayoutOnRing(FxWord& word, const string& text, Vector2f center, float radiusX, float radiusY,
+	float startDegrees, float stepDegrees, const PathShape& shape, float delay = 0)
+{
+	int n = (int)text.size();
+	for (int i = 0; i < n; i++)
+	{
+		float u = n > 1 ? i / (float)(n - 1) : 0;
+		float a = (startDegrees + stepDegrees * i) * 3.14159265f / 180;
+		Vector2f at = center + Vector2f(cosf(a) * radiusX, sinf(a) * radiusY);
+		float order = shape.lastFirst ? (float)(n - 1 - i) : (float)i;
+		AddLetter(word, text[i], at, shape.sizeStart + (shape.sizeEnd - shape.sizeStart) * u,
+			startDegrees + stepDegrees * i + 90 + LetterWobble(i, shape.wobble),
+			shape.scaleXStart + (shape.scaleXEnd - shape.scaleXStart) * u, shape.scaleYStart + (shape.scaleYEnd - shape.scaleYStart) * u,
+			delay + order * shape.stagger, shape.shear, shape.alphaStart + (shape.alphaEnd - shape.alphaStart) * u);
+	}
+}
+
+static void StartPathWord(const FxWord& word)
+{
+	if (!textFx.loaded || word.letters.empty()) return;
+	if ((int)pathWords.words.size() >= PATH_WORDS_MAX)
+		pathWords.words.erase(pathWords.words.begin());
+	pathWords.words.push_back(word);
+}
+
+static float WordLastDelay(const FxWord& w)
+{
+	float last = 0;
+	for (const FxLetter& l : w.letters) last = max(last, l.delay);
+	return last;
+}
+
+// When the word is finished (seconds after it starts)
+static float WordDuration(const FxWord& w)
+{
+	float allIn = WordLastDelay(w) + LETTER_POP_TIME + w.hold;
+	if (w.motion == MOTION_TO_HUD) return allIn + (w.letters.size() - 1) * LETTER_FLY_GAP + LETTER_FLY_TIME;
+	if (w.motion == MOTION_TRAIL) return allIn + w.fadeTime;   // each letter fades on its own clock, the last one ends here
+	return allIn + w.fadeTime;
+}
+
+static void UpdatePathWords(float deltaTime)
+{
+	for (FxWord& w : pathWords.words) w.elapsed += deltaTime;
+	for (int i = (int)pathWords.words.size() - 1; i >= 0; i--)
+		if (pathWords.words[i].elapsed >= WordDuration(pathWords.words[i]))
+			pathWords.words.erase(pathWords.words.begin() + i);
+}
+
+static void ClearPathWords()
+{
+	pathWords.words.clear();
+}
+
+// Takes away the words with this tag (e.g. the friend's HELP! once it is free)
+static void StopPathWords(const string& tag)
+{
+	for (int i = (int)pathWords.words.size() - 1; i >= 0; i--)
+		if (pathWords.words[i].tag == tag)
+			pathWords.words.erase(pathWords.words.begin() + i);
+}
+
+// Where letter i of the word is right now, and how it looks
+struct LetterPose
+{
+	Vector2f position;
+	float size = 0, rotation = 0, scaleX = 1, scaleY = 1, alpha = 0;
+};
+
+static LetterPose PoseLetter(const FxWord& w, int i)
+{
+	const FxLetter& l = w.letters[i];
+	LetterPose p;
+	p.position = l.position;
+	p.size = l.size;
+	p.rotation = l.rotation;
+	p.scaleX = l.scaleX;
+	p.scaleY = l.scaleY;
+	float local = w.elapsed - l.delay;
+	if (local < 0) return p;   // alpha 0: not in yet
+	float units = w.worldSpace ? WORLD_UNITS_PER_PIXEL : 1;
+	float in = FxClamp(local / LETTER_POP_TIME);
+	float alpha = l.alpha;
+
+	if (w.motion == MOTION_SLAM)
+	{
+		p.size *= 1 + 0.9f * (1 - FxEaseValue(EASE_OUT_CUBIC, in));   // drops in from big
+		alpha *= FxClamp(in * 3);
+		float q = (local - LETTER_POP_TIME) / 0.16f;                    // then squashes as it lands
+		if (q > 0 && q < 1)
+		{
+			p.scaleY *= 1 - 0.28f * sinf(q * 3.14159265f);
+			p.scaleX *= 1 + 0.16f * sinf(q * 3.14159265f);
+		}
+	}
+	else
+	{
+		p.size *= max(0.f, FxEaseValue(EASE_OUT_BACK, in));
+		alpha *= in;
+	}
+
+	if (w.motion == MOTION_SHIVER)
+	{
+		float t = w.elapsed;
+		p.position += Vector2f(sinf(t * 55 + i * 1.7f) * 2.2f, cosf(t * 47 + i * 2.3f) * 1.6f) * units;
+		p.rotation += sinf(t * 40 + i * 2) * 4;
+	}
+
+	float allIn = WordLastDelay(w) + LETTER_POP_TIME + w.hold;
+	if (w.motion == MOTION_TRAIL)
+	{
+		// Each letter slides away and fades on its own clock, so the first ones in go first
+		float life = LETTER_POP_TIME + w.hold + w.fadeTime;
+		float f = FxClamp(local / life);
+		p.position += w.drift * FxEaseValue(EASE_OUT_CUBIC, f);
+		alpha *= 1 - FxClamp((local - LETTER_POP_TIME - w.hold) / w.fadeTime);
+	}
+	else if (w.motion == MOTION_TO_HUD)
+	{
+		float q = FxClamp((w.elapsed - allIn - i * LETTER_FLY_GAP) / LETTER_FLY_TIME);
+		if (q > 0)
+		{
+			float e = FxEaseValue(EASE_IN_OUT_CUBIC, q);
+			Vector2f bend = (l.position + w.flyTo) * 0.5f + Vector2f(0, -120);   // a little arc on the way
+			float u = 1 - e;
+			p.position = l.position * (u * u) + bend * (2 * u * e) + w.flyTo * (e * e);
+			p.size *= 1 - 0.75f * e;
+			if (q > 0.8f) alpha *= (1 - q) / 0.2f;
+		}
+	}
+	else
+		alpha *= 1 - FxClamp((w.elapsed - allIn) / w.fadeTime);
+
+	p.alpha = FxClamp(alpha);
+	return p;
+}
+
+static void DrawPathWords(RenderTarget& target, bool worldSpace)
+{
+	for (const FxWord& w : pathWords.words)
+	{
+		if (w.worldSpace != worldSpace || w.elapsed < 0) continue;
+		float units = w.worldSpace ? WORLD_UNITS_PER_PIXEL : 1;
+		for (int i = 0; i < (int)w.letters.size(); i++)
+		{
+			const FxLetter& l = w.letters[i];
+			LetterPose p = PoseLetter(w, i);
+			if (p.alpha <= 0.003f || p.size <= 0.5f) continue;
+			uint8_t a = (uint8_t)(255 * TEXT_FX_OPACITY * p.alpha);
+			float scale = p.size / TEXT_FX_FONT_SIZE * units;
+
+			Transform m;
+			m.translate(p.position);
+			m.rotate(degrees(p.rotation));
+			m = m * Transform(1, l.shear, 0, 0, 1, 0, 0, 0, 1);
+			m.scale({ p.scaleX * scale, p.scaleY * scale });
+
+			if (l.keycap)   // a key under the letter: dark shadow, light rim, dark top
+			{
+				float k = TEXT_FX_FONT_SIZE * 0.95f;
+				RectangleShape key({ k, k });
+				key.setOrigin({ k / 2, k / 2 });
+				key.setPosition({ 0, 10 });
+				key.setFillColor(Color(10, 16, 34, a));
+				target.draw(key, RenderStates(m));
+				key.setPosition({ 0, 0 });
+				key.setFillColor(Color(24, 34, 64, a));
+				key.setOutlineThickness(-9);
+				key.setOutlineColor(Color(235, 242, 250, a));
+				target.draw(key, RenderStates(m));
+			}
+
+			const Texture* tex = LetterTexture(l.keycap ? LOOK_SOFT : w.look, l.ch);
+			if (!tex) continue;
+			Sprite sprite(*tex);
+			Vector2u size = tex->getSize();
+			sprite.setOrigin({ size.x / 2.f, size.y / 2.f });
+			if (l.keycap) sprite.setScale({ 0.62f, 0.62f });
+			sprite.setColor(Color(255, 255, 255, a));
+			target.draw(sprite, RenderStates(m));
+		}
+	}
 }

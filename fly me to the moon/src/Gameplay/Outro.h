@@ -7,7 +7,7 @@
 #include "../../Environment.h"   // the team's levels: the friend, the fire wall, the ships
 #include "../Core/Game.h"
 #include "../UI/Hud.h"
-#include "TextFx.h"   // WHOOSH / KA-CHUNK / VROOM text effects
+#include "WordMoments.h"   // WHOOSH / KA-CHUNK / VROOM words
 
 using namespace sf;
 using namespace std;
@@ -153,11 +153,7 @@ static Vector2f WorldToScreen(const Outro& outro, Vector2f world)
 	return (world - topLeft) * scale;
 }
 
-// The three part slots of the HUD (same layout as Hud.cpp), screen pixels
-static Vector2f HudSlotCenter(int part)
-{
-	return { 18 + 7 + part * (52 + 8) + 26.f, 18 + 7 + 26.f };
-}
+// (HudSlotCenter, the HUD's three part slots on the screen, is in WordMoments.h)
 
 static void StartShot(Outro& outro, OutroShot shot)
 {
@@ -309,7 +305,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 		if (t >= 0.85f)
 		{
 			if (outro.shake <= 0 && t < 0.9f) outro.shake = 0.4f;
-			if (t - dt < 0.85f) SpawnTextFx("whoosh", outro.friendFeet + Vector2f(60, -170), true, 0.9f);   // the leap
+			if (t - dt < 0.85f) WordWhoosh(outro.friendFrom, outro.path[0]);   // the leap: WHOOSH along its curve
 			float rise = Ease((t - 0.85f) / (TAKEOFF_TIME - 0.85f));
 			outro.friendFeet = LerpPoint(outro.friendFrom, outro.path[0], rise);
 		}
@@ -364,7 +360,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 			outro.shipRepaired = true;
 			outro.shake = 0.3f;
 			if (outro.shipIndex >= 0) env.decor[outro.shipIndex].type = DecorType::RepairedShip;
-			SpawnTextFx("ka_chunk", { outro.shipFeet.x, outro.shipFeet.y - 150 }, true, 0.9f);   // the ship is fixed
+			WordShipFixed(outro.shipFeet);   // the ship is fixed: KA-CHUNK over the hull
 		}
 		if (t >= REPAIR_TIME) StartShot(outro, SHOT_GOODBYE);
 	}
@@ -388,7 +384,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 		// The engine rumbles, the ship rises into the sky, the camera tilts up with it, fade out
 		outro.princeAlpha = 0;
 		if (t < 0.8f) outro.shake = 0.1f;
-		if (t >= 0.8f && t - dt < 0.8f) SpawnTextFx("vroom", { outro.shipFeet.x + 40, outro.shipFeet.y - 190 }, true, 1, 0, "", -10);
+		if (t >= 0.8f && t - dt < 0.8f) WordLiftoff(outro.shipFeet);   // VROOM hits the ground under the ship
 		float rise = (t < 0.8f) ? 0 : Ease((t - 0.8f) / (LIFTOFF_TIME - 0.8f));
 		Vector2f shipNow = { outro.shipFeet.x, outro.shipFeet.y - rise * 900 };
 		if (outro.shipIndex >= 0) env.decor[outro.shipIndex].position = shipNow;
