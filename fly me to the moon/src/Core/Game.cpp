@@ -102,6 +102,7 @@ static void LoadAssets()
 // Renders 1.5 s of one screen off-screen (no window) and saves a PNG.
 static bool SaveScreenshot(const string& name, const string& path)
 {
+	game.skipIntro = true;   // show the screen itself, not the opening cutscene
 	if (name == "title") StartScreen(TITLE_SCREEN);
 	else if (name == "credits") StartScreen(CREDITS_SCREEN);
 	else if (name == "controls") StartScreen(GAME_SCREEN);   // first time in the game: "how to play" is open

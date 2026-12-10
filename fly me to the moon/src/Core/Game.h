@@ -40,6 +40,7 @@ struct GameData
 	bool screenChangeRequested = false;   // the switch happens at the end of the frame
 	bool quitRequested = false;
 	bool controlsSeen = false;            // "how to play" shows only the first time Start is pressed
+	bool skipIntro = false;               // debug screenshots start the game without the opening cutscene
 
 	// Gameplay writes these, the HUD only reads them
 	bool collectedParts[PART_COUNT] = {};

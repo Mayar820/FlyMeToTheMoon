@@ -284,3 +284,4 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     const EnvironmentTextures& textures, bool showHitboxes = false);
 void DrawEnvironmentOverlay(RenderTarget& window, const LevelEnvironment& env, const EnvironmentTextures& textures); // banner + parts (screen space)
 void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time);   // the (warm) friend, for the ending cutscene
+void DrawShipSprite(RenderTarget& window, Vector2f base, bool crashed, float time);    // the ship, for the opening cutscene

@@ -10,6 +10,7 @@
 #include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up)
 #include "../Gameplay/TutorialHints.h"   // one-time hints: push, crystals, pull, buttons, lantern
 #include "../Gameplay/Outro.h"       // the ending cutscene: ride the friend to the ship
+#include "../Gameplay/Intro.h"       // the opening cutscene: the crash
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -47,6 +48,10 @@ static Hud hud;
 static Creatures creatures;
 static TutorialHints tutorial;
 static Outro outro;
+static Intro intro;
+static bool controlsAfterIntro = false;  // first game: show "how to play" when the intro ends
+static RenderTexture sceneTexture;       // the world is drawn here first when it has to be greyed (intro)
+static bool sceneTextureReady = false;
 static ControlsPanel howToPlay;         // shown once, the first time the player presses Start
 static bool wasShowingControls = false;
 static float endingTimer = -1;           // counts down after the last level, then the credits roll
@@ -76,6 +81,7 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	ResetCreatures(creatures);
 	ResetTutorialHints(tutorial);
 	ResetOutro(outro, env);
+	ResetIntro(intro);
 	accumulator = 0;
 	endingTimer = -1;
 	shownLevel = levelNumber;
@@ -148,16 +154,57 @@ void StartGameScreen()
 
 	ResetHud(hud);
 	wasShowingControls = false;
+	controlsAfterIntro = false;
+	howToPlay.visible = false;
+
+	// The opening cutscene plays every time Start is pressed (Esc skips it).
+	// The menu song keeps playing through it; the gameplay music starts when it ends.
+	bool playIntro = !game.skipIntro;
+	if (playIntro)
+	{
+		StartIntro(intro, env, LEVEL_NAMES[0]);
+		StartMenuMusic(game.audio);
+	}
+
 	if (!game.controlsSeen)
 	{
-		ShowControlsPanel(howToPlay);
-		game.controlsSeen = true;
-		wasShowingControls = true;   // the goal hint appears when the panel closes (see Update)
+		if (playIntro)
+			controlsAfterIntro = true;   // "how to play" comes right after the intro
+		else
+		{
+			ShowControlsPanel(howToPlay);
+			game.controlsSeen = true;
+			wasShowingControls = true;   // the goal hint appears when the panel closes (see Update)
+		}
+	}
+	else if (!playIntro)
+		ShowHint(hud, "FIND THE 3 LOST SHIP PARTS", 4);
+}
+
+// The intro just ended (or was skipped): hand the game to the player
+static void FinishIntro()
+{
+	if (intro.princeVisible)   // he jumped out of the wreck: start from where he landed
+	{
+		player.shape.setPosition(intro.princePos);
+		player.velocity = { 0, 0 };
+		player.facing = 1;
 	}
 	else
+		ResetIceWave(env);       // skipped: the chase starts normally when he runs
+
+	// Back to the normal camera size, from where the intro left it
+	Vector2f center = camera.getCenter();
+	camera = View(center, { VIEW_HEIGHT * WIDTH / HEIGHT, VIEW_HEIGHT });
+	cameraX = center.x;
+
+	StartGameplayMusic(game.audio);
+	if (controlsAfterIntro)
 	{
-		howToPlay.visible = false;
-		ShowHint(hud, "FIND THE 3 LOST SHIP PARTS", 4);
+		controlsAfterIntro = false;
+		ShowControlsPanel(howToPlay);
+		game.controlsSeen = true;
+		wasShowingControls = true;
 	}
 }
 
@@ -174,6 +221,16 @@ void HandleGameEvent(const Event& event)
 	const auto* key = event.getIf<Event::KeyPressed>();
 	if (!key)
 		return;
+
+	// During the intro: jump = jump out of the wreck, Esc = skip the intro
+	if (IsIntroPlaying(intro))
+	{
+		if (key->code == KEY_JUMP || key->code == Keyboard::Key::W || key->code == Keyboard::Key::Up)
+			intro.spacePressed = true;
+		if (key->code == Keyboard::Key::Escape)
+			EndIntro(intro, env);
+		return;
+	}
 
 	// During the ending: jump = climb onto the friend, Esc = skip to the credits
 	if (IsOutroPlaying(outro))
@@ -327,8 +384,17 @@ void UpdateGameScreen(float deltaTime)
 		accumulator += min(deltaTime, MAX_FRAME);
 		while (accumulator >= FIXED_STEP)
 		{
-			UpdateEnvironment(env, FIXED_STEP);
-			if (IsOutroPlaying(outro))
+			bool introPlaying = IsIntroPlaying(intro);
+			UpdateEnvironment(env, introPlaying ? FIXED_STEP * intro.timeScale : FIXED_STEP);   // slow motion in the intro
+			if (introPlaying)
+			{
+				UpdateIntro(intro, env, hud, FIXED_STEP);   // the intro moves the ship, the prince and the camera
+				player.shape.setPosition(intro.princePos);
+				player.isGrounded = intro.princeGrounded;
+				player.velocity = { 0, intro.princeGrounded ? 0.f : -100.f };
+				player.facing = 1;
+			}
+			else if (IsOutroPlaying(outro))
 			{
 				UpdateOutro(outro, env, hud, FIXED_STEP);   // the ending moves the prince, the friend and the camera
 				player.shape.setPosition(outro.princePos);
@@ -349,7 +415,15 @@ void UpdateGameScreen(float deltaTime)
 			}
 			accumulator -= FIXED_STEP;
 		}
-		if (IsOutroPlaying(outro))
+		if (intro.finished)
+		{
+			intro.finished = false;
+			FinishIntro();
+		}
+
+		if (IsIntroPlaying(intro))
+			camera = GetIntroCamera(intro);
+		else if (IsOutroPlaying(outro))
 			camera = GetOutroCamera(outro);
 		else
 		{
@@ -370,7 +444,7 @@ void UpdateGameScreen(float deltaTime)
 	}
 
 	// Music, wind, footsteps, dragging and landing sounds update once per frame.
-	bool playingState = !howToPlay.visible && !IsOutroPlaying(outro);
+	bool playingState = !howToPlay.visible && !IsOutroPlaying(outro) && !IsIntroPlaying(intro);
 	UpdateAudio(game.audio, deltaTime,
 		IsInCave(env, player.shape.getGlobalBounds()),
 		playingState && player.isWalking,
@@ -387,13 +461,22 @@ void UpdateGameScreen(float deltaTime)
 	UpdateHud(hud, deltaTime);
 }
 
-void DrawGameScreen(RenderTarget& target)
+// The world through the camera: the level, the cutscene pieces and the player
+static void DrawWorld(RenderTarget& target)
 {
-	// World, seen through the camera
 	target.clear(env.skyColor);
 	DrawEnvironment(target, camera, env, textures, showHitboxes);
 	target.setView(camera);
-	if (IsOutroPlaying(outro))
+	if (IsIntroPlaying(intro))
+	{
+		DrawIntroWorld(target, intro, camera);   // flying ship, smoke, snow burst, the giant's eyes
+		if (intro.princeVisible)
+		{
+			if (playerArtLoaded) target.draw(*playerSprite);
+			else target.draw(player.shape);
+		}
+	}
+	else if (IsOutroPlaying(outro))
 	{
 		DrawOutroWorld(target, outro);   // trail, friend, ship effects
 		if (outro.princeAlpha > 0.f)     // the prince fades out as he walks into the ship
@@ -432,12 +515,38 @@ void DrawGameScreen(RenderTarget& target)
 		}
 	}
 
+}
+
+void DrawGameScreen(RenderTarget& target)
+{
+	// World, seen through the camera. In the intro's slow motion it is drawn off-screen first, then greyed.
+	bool grey = IsIntroPlaying(intro) && intro.gray > 0.01f;
+	if (grey && !sceneTextureReady)
+		sceneTextureReady = sceneTexture.resize({ WIDTH, HEIGHT });
+	if (grey && sceneTextureReady)
+	{
+		DrawWorld(sceneTexture);
+		sceneTexture.display();
+		target.setView(target.getDefaultView());
+		DrawGreyScene(target, sceneTexture, intro.gray);
+	}
+	else
+		DrawWorld(target);
+
 	// HUD and panel in screen pixels
 	target.setView(target.getDefaultView());
+	bool introPlaying = IsIntroPlaying(intro);
+	if (introPlaying)
+	{
+		DrawIntroSpace(target, intro);   // the moon shots (cover the whole screen)
+		DrawIntroStorm(target, intro);   // snow streaks
+		DrawIntroBars(target, intro);    // cinema bars + storybook line
+	}
 	if (IsOutroPlaying(outro) || outro.finished) DrawOutroBars(target, outro);
-	DrawHud(target, hud);
+	if (!introPlaying || !intro.hideHud) DrawHud(target, hud);
+	if (introPlaying) DrawIntroScreen(target, intro);
 	if (IsOutroPlaying(outro) || outro.finished) DrawOutroScreen(target, outro);
-	if (!IsOutroPlaying(outro) && !outro.finished)   // no HP / prompts during the ending
+	if (!IsOutroPlaying(outro) && !outro.finished && !introPlaying)   // no HP / prompts during the cutscenes
 		DrawInteractionUI(target, game.uiFont, player, env, dialogue);
 	DrawControlsPanel(target, howToPlay, game.uiFont, game.titleFont);
 }
