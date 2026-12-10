@@ -52,6 +52,7 @@ const NarratorOption NARRATORS[NARRATOR_COUNT] =
 	{ "prince",       { "I LIVED ON A LITTLE MOON... A TINY PRINCE. THAT'S ME!", "AND I LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT... A STORM CAUGHT MY SHIP!" } },
 	{ "moon",         { "ON A LITTLE MOON LIVED A TINY PRINCE...", "...WHO LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT, A STORM CAUGHT HIS SHIP!" } },
 };
+const char* const NARRATOR_NAMES[NARRATOR_COUNT] = { "EPIC TRAILER", "DOCUMENTARY", "FAIRY TALE", "THE PRINCE", "THE MOON" };
 static int narratorChoice = 0;           // <- which narrator plays (see above)
 const float NARRATION_MUSIC_VOLUME = 30; // the menu song gets quieter while the narrator speaks
 
@@ -189,6 +190,19 @@ static const char* IntroLine(int line)
 {
 	if (narratorChoice >= 0 && narratorChoice < NARRATOR_COUNT) return NARRATORS[narratorChoice].lines[line];
 	return INTRO_LINES[line];
+}
+
+// The N key in the intro: the next narrator (after the last one: no voice, then back to the first)
+static void NextNarrator()
+{
+	narratorChoice++;
+	if (narratorChoice >= NARRATOR_COUNT) narratorChoice = -1;
+}
+
+static const char* NarratorName()
+{
+	if (narratorChoice >= 0 && narratorChoice < NARRATOR_COUNT) return NARRATOR_NAMES[narratorChoice];
+	return "NO VOICE";
 }
 
 static void StopNarration()
@@ -756,6 +770,17 @@ static void DrawIntroBars(RenderTarget& target, const Intro& intro)
 	RectangleShape bottom = top;
 	bottom.setPosition({ 0, HEIGHT - bar });
 	target.draw(bottom);
+
+	// Which narrator is playing, and how to change it (bottom-right, inside the bar)
+	if (bar > 30)
+	{
+		Text label(game.uiFont, string("NARRATOR: ") + NarratorName() + "     PRESS N FOR THE NEXT VOICE", 18);
+		FloatRect lb = label.getLocalBounds();
+		label.setOrigin({ lb.position.x + lb.size.x, lb.position.y + lb.size.y / 2 });
+		label.setPosition({ WIDTH - 24.f, HEIGHT - bar / 2 });
+		label.setFillColor(Color(200, 205, 220, 170));
+		target.draw(label);
+	}
 
 	// Which storybook line is showing (fades in and out with its shot)
 	int line = -1;

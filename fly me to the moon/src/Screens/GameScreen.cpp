@@ -221,9 +221,19 @@ void HandleGameEvent(const Event& event)
 	if (!key)
 		return;
 
-	// During the intro: jump = jump out of the wreck, Esc = skip the intro
+	// During the intro: jump = jump out of the wreck, Esc = skip the intro, N = next narrator + start the intro again
 	if (IsIntroPlaying(intro))
 	{
+		if (key->code == KEY_NEXT_NARRATOR)
+		{
+			StopNarration();
+			RestoreMusicVolume(intro);
+			NextNarrator();
+			StartLevel(1);   // a fresh Level 1 (the crashed ship back in place)...
+			ResetHud(hud);
+			StartIntro(intro, env, LEVEL_NAMES[0]);   // ...and the intro from the beginning, with the new voice
+			return;
+		}
 		if (key->code == KEY_JUMP || key->code == Keyboard::Key::W || key->code == Keyboard::Key::Up)
 			intro.spacePressed = true;
 		if (key->code == Keyboard::Key::Escape)
