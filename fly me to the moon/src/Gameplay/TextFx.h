@@ -960,6 +960,7 @@ struct FxWord
 	float hold = 1;           // seconds the word stays once its last letter is in
 	float fadeTime = 0.35f;
 	Vector2f drift;           // TRAIL: how far the letters slide while they fade
+	float grow = 1;           // TRAIL: how big the letters end up (1 = same size)
 	Vector2f flyTo;           // TO_HUD: screen point the letters fly into
 	string tag;               // optional name, so a word can be taken away early (StopPathWords)
 };
@@ -1249,6 +1250,7 @@ static LetterPose PoseLetter(const FxWord& w, int i)
 		float life = LETTER_POP_TIME + w.hold + w.fadeTime;
 		float f = FxClamp(local / life);
 		p.position += w.drift * FxEaseValue(EASE_OUT_CUBIC, f);
+		p.size *= 1 + (w.grow - 1) * f;
 		alpha *= 1 - FxClamp((local - LETTER_POP_TIME - w.hold) / w.fadeTime);
 	}
 	else if (w.motion == MOTION_TO_HUD)
