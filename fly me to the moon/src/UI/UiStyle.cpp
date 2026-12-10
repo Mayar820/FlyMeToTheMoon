@@ -36,6 +36,13 @@ Text MakeCenteredText(const Font& font, const string& str, unsigned size, Vector
 	return text;
 }
 
+void SetLetterSpacingCentered(Text& text, float spacing)
+{
+	text.setLetterSpacing(spacing);
+	FloatRect bounds = text.getLocalBounds();   // measured again, now with the wider spacing
+	text.setOrigin(bounds.position + bounds.size / 2.f);
+}
+
 VertexArray MakeVerticalGradient(Vector2f size, Color top, Color bottom)
 {
 	VertexArray quad(PrimitiveType::TriangleStrip, 4);

@@ -140,7 +140,7 @@ static void DrawHeader(RenderTarget& target)
 	float drop = (1 - appear) * -30;   // the header settles down from above
 
 	Text small = MakeCenteredText(game.uiFont, "FLY ME TO THE MOON", SMALL_SIZE, { WIDTH / 2.f, 58 + drop }, Faded(AMBER, appear));
-	small.setLetterSpacing(3);
+	SetLetterSpacingCentered(small, 3);
 	target.draw(small);
 
 	Text title = MakeCenteredText(game.titleFont, "MADE  BY", TITLE_SIZE - 16, { WIDTH / 2.f, 135 + drop }, Faded(SNOW, appear));
@@ -244,7 +244,7 @@ static void DrawGroupPanel(RenderTarget& target, int groupIndex, Vector2f topLef
 	DrawGroupIcon(target, groupIndex, { centerX, topLeft.y + 46 });
 
 	Text groupTitle = MakeCenteredText(game.uiFont, group.title, SMALL_SIZE + 2, { centerX, topLeft.y + 90 }, Faded(AMBER, appear));
-	groupTitle.setLetterSpacing(2.5f);
+	SetLetterSpacingCentered(groupTitle, 2.5f);
 	target.draw(groupTitle);
 
 	RectangleShape underline({ 60 * appear, 2 });
@@ -273,7 +273,7 @@ static void DrawFooter(RenderTarget& target)
 	Text thanks = MakeCenteredText(game.uiFont, "THANKS FOR PLAYING", BODY_SIZE, { WIDTH / 2.f, 598 }, Faded(FROST, appear));
 	thanks.setOutlineThickness(3);
 	thanks.setOutlineColor(Faded(NAVY, appear));
-	thanks.setLetterSpacing(2);
+	SetLetterSpacingCentered(thanks, 2);
 	target.draw(thanks);
 }
 

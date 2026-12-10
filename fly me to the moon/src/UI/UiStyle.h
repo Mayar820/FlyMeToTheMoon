@@ -40,6 +40,10 @@ ConvexShape MakeRoundedRect(Vector2f position, Vector2f size, float radius, int 
 // Text whose middle is placed at "center"
 Text MakeCenteredText(const Font& font, const string& str, unsigned size, Vector2f center, Color color);
 
+// Wider letter spacing for a centered text. Use this instead of text.setLetterSpacing(),
+// which makes the text wider to the right only (it would drift off-center).
+void SetLetterSpacingCentered(Text& text, float spacing);
+
 // Top-to-bottom color gradient filling a rectangle (skies)
 VertexArray MakeVerticalGradient(Vector2f size, Color top, Color bottom);
 
