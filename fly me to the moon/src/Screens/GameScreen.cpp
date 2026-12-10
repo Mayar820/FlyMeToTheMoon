@@ -190,8 +190,7 @@ static void FinishIntro()
 		player.velocity = { 0, 0 };
 		player.facing = 1;
 	}
-	else
-		ResetIceWave(env);       // skipped: the chase starts normally when he runs
+	// (EndIntro already pulled the ice wave back; the hunt starts after a calm moment, see UpdateCalmBeforeHunt)
 
 	// Back to the normal camera size, from where the intro left it
 	Vector2f center = camera.getCenter();
@@ -407,6 +406,7 @@ void UpdateGameScreen(float deltaTime)
 				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
 					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
 				UpdateTutorialHints(tutorial, env, hud, player.shape.getGlobalBounds());   // one-time "how to" hints
+				UpdateCalmBeforeHunt(intro, env, hud, FIXED_STEP);   // after the intro: a calm moment, then the hunt
 				if (ShouldStartOutro(outro, env))
 				{
 					StartOutro(outro, env, hud, player.shape.getPosition(), camera.getCenter());
