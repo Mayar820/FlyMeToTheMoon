@@ -139,6 +139,11 @@ struct Intro
 	float savedTrigger = 0;
 	bool restoreTrigger = false;
 
+	// One-shot audio flags for intro cutscene cues
+	bool partsDropSoundPlayed = false;
+	bool partsLostSoundPlayed = false;
+	bool monsterAppeared = false;
+
 	// Smoke trail behind the falling ship
 	Vector2f smoke[SMOKE_LENGTH];
 	int smokeCount = 0;
@@ -233,6 +238,12 @@ static void StartIntroShot(Intro& intro, IntroShot shot)
 	int line = (shot == INTRO_HOME) ? 0 : (shot == INTRO_EXPLORE) ? 1 : (shot == INTRO_STORM) ? 2 : -1;
 	if (line >= 0 && narrationSounds[line].has_value())
 		narrationSounds[line]->play();
+	if (shot == INTRO_HOME)
+		PlayShipSound2(game.audio);
+	if (shot == INTRO_STORM)
+		StartAlarmSound(game.audio);
+	if (shot == INTRO_FALL)
+		PlayShipBreakingSound(game.audio);
 	if (shot == INTRO_PARTS)
 		RestoreMusicVolume(intro);
 }
@@ -319,6 +330,7 @@ static void StartIntro(Intro& intro, LevelEnvironment& env, const string& levelN
 		game.audio.targetBeginSongVol = NARRATION_MUSIC_VOLUME;
 	}
 	intro.vroomShown = false;
+	StopIntroSfx(game.audio);
 	StartIntroShot(intro, INTRO_HOME);
 }
 
@@ -332,6 +344,7 @@ static void EndIntro(Intro& intro, LevelEnvironment& env)
 	intro.gray = 0;
 	game.levelName = intro.levelName;
 	StopNarration();
+	StopIntroSfx(game.audio);
 	RestoreMusicVolume(intro);
 
 	// The giant lost him in the storm: the wave is gone, and the hunt starts after a calm moment
@@ -457,7 +470,8 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 			intro.shake = 0.6f;
 			intro.shakeStrength = 14;
 			intro.flash = 1;
-			PlayHitSound(game.audio);
+			StopAlarmSound(game.audio);
+			PlayCrashSound(game.audio);
 			StartIntroShot(intro, INTRO_IMPACT);
 		}
 	}
@@ -468,6 +482,19 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 	}
 	else if (intro.shot == INTRO_PARTS)
 	{
+		// The 3 parts pop out at 0.20s, 0.65s, 1.10s and finish flying away at 2.70s (final piece)
+		if (t >= 0.20f && !intro.partsLostSoundPlayed)
+		{
+			PlayPartGettingLostSound(game.audio);
+			intro.partsLostSoundPlayed = true;
+		}
+		float dropStart = max(0.20f, 2.70f - GetShipPartDroppedDuration(game.audio));
+		if (t >= dropStart && !intro.partsDropSoundPlayed)
+		{
+			PlayShipPartDroppedSound(game.audio);
+			intro.partsDropSoundPlayed = true;
+		}
+
 		// The 3 parts fly off to the right (drawn in DrawIntroScreen); the camera follows them
 		MoveIntroCamera(intro, { intro.wreckFeet.x + 700, 240 }, 600, t / PARTS_TIME);
 		if (t >= PARTS_TIME) StartIntroShot(intro, INTRO_ZOOM);
@@ -484,7 +511,16 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 	{
 		// Drift to the dark left edge: two huge eyes open. A low rumble.
 		MoveIntroCamera(intro, { intro.wreckFeet.x + 250, 330 }, 560, t / 1.4f);
-		if (t > 0.8f) { intro.shake = 0.1f; intro.shakeStrength = 3; }
+		if (t > 0.8f)
+		{
+			intro.shake = 0.1f;
+			intro.shakeStrength = 3;
+			if (!intro.monsterAppeared)
+			{
+				PlayMonsterAppearanceSound(game.audio);
+				intro.monsterAppeared = true;
+			}
+		}
 		if (t >= EYES_TIME)
 		{
 			StartIntroShot(intro, INTRO_JUMP);
