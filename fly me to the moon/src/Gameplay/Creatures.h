@@ -17,7 +17,7 @@ using namespace std;
 //   - the chaser never falls off the screen: it catches up to the left edge and stays right behind you,
 //     so it only reaches you if you stand still or walk back (about 2 seconds)
 //   - a roar (screen shake + "RUN!") when it appears, and a shake when it is stopped at the cave
-//   - a small hint next to the pinned friend, and a message when it is freed
+//   - a message when the friend is freed (tutorial hints like "how to pull" live in TutorialHints.h)
 //
 // Included only by GameScreen.cpp (header-only on purpose: no project file changes needed).
 
@@ -29,7 +29,6 @@ const float CHASER_SCREEN_MARGIN = 200;   // how far into the screen the beast's
 const float CHASER_CATCH_UP_SPEED = 330;  // extra speed while it is behind that line
 const float ROAR_SHAKE_TIME = 0.7f;
 const float ROAR_SHAKE_STRENGTH = 7;
-const float FRIEND_HINT_DISTANCE = 260;   // show the "pull" hint when this close to the pinned friend
 const int MAX_CHASERS = 8;
 
 // ==========================================
@@ -41,7 +40,6 @@ struct Creatures
 	bool wasActive[MAX_CHASERS] = {};
 	bool wasStopped[MAX_CHASERS] = {};
 	bool runHintShown[MAX_CHASERS] = {};
-	bool friendHintShown = false;
 	bool friendWasFreed = false;
 	float shakeTimeLeft = 0;
 	float time = 0;
@@ -105,20 +103,11 @@ static void UpdateCreatures(Creatures& creatures, LevelEnvironment& env, Hud& hu
 		creatures.wasStopped[i] = chaser.active && stopped;
 	}
 
-	// The pinned friend: a small hint when you get close, a message when it is free
-	if (env.friendCrystalIndex >= 0)
+	// The friend: a message when it is freed (the "how to pull" hint is in TutorialHints.h)
+	if (env.friendCrystalIndex >= 0 && env.friendFreed && !creatures.friendWasFreed)
 	{
-		float playerX = playerBox.position.x + playerBox.size.x / 2;
-		if (!env.friendFreed && !creatures.friendHintShown && fabs(playerX - env.friendPos.x) < FRIEND_HINT_DISTANCE)
-		{
-			ShowHint(hud, "IT'S STUCK!  HOLD E AND WALK AWAY TO PULL THE CRYSTAL", 5);
-			creatures.friendHintShown = true;
-		}
-		if (env.friendFreed && !creatures.friendWasFreed)
-		{
-			ShowHint(hud, "YOU FREED THE LITTLE CREATURE!", 3);
-			creatures.friendWasFreed = true;
-		}
+		ShowHint(hud, "YOU FREED THE LITTLE CREATURE!", 3);
+		creatures.friendWasFreed = true;
 	}
 }
 
