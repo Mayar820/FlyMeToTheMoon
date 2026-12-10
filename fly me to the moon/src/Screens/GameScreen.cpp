@@ -75,6 +75,9 @@ const int CRACK_CHANCE = 15;   // % chance of CRACK on a later near miss
 // ---- Words that come from what happens in the level (buttons, gates, hits, crystals, the rock, the fire wall) ----
 // The words themselves (where they go, how they sit) are in src/Gameplay/WordMoments.h.
 static vector<bool> buttonWasPressed;
+static vector<bool> checkpointWasLit;
+static vector<bool> partWasCollectedAudio;
+static vector<bool> chaserWasActiveAudio;
 static vector<float> crystalLastY;
 static vector<float> crystalLastTimer;
 static vector<float> pushableLastX;
@@ -84,11 +87,22 @@ static float crackCooldown = 0;
 static bool krikShown = false;          // KRIK only the first time he meets a falling crystal (StartGameScreen resets it)
 static bool crackShown = false;         // the first near miss always CRACKs, later ones only now and then
 static float scrapeCooldown = 0;
+static bool friendWasFreedAudio = false;
+static bool friendFlightAudioPlayed = false;
+static bool level1MonsterSoundPlayed = false;
+static float fireWallAudioTimer = 0.0f;
+const float FIRE_WALL_AUDIO_DURATION = 7.0f;   // seconds FriendFire.wav burns before naturally dying down
 
 static void ResetWorldTextFx()
 {
 	buttonWasPressed.clear();
 	for (const Button& b : env.buttons) buttonWasPressed.push_back(b.isPressed);
+	checkpointWasLit.clear();
+	for (const Checkpoint& c : env.checkpoints) checkpointWasLit.push_back(c.isLit);
+	partWasCollectedAudio.clear();
+	for (const ShipPart& p : env.parts) partWasCollectedAudio.push_back(p.collected);
+	chaserWasActiveAudio.clear();
+	for (const ChaseWall& c : env.chasers) chaserWasActiveAudio.push_back(c.active);
 	crystalLastY.clear();
 	crystalLastTimer.clear();
 	for (const Hazard& h : env.hazards)
@@ -102,6 +116,10 @@ static void ResetWorldTextFx()
 	fireWasOn = env.fireWallOn;
 	crackCooldown = 0;
 	scrapeCooldown = 0;
+	friendWasFreedAudio = env.friendFreed;
+	friendFlightAudioPlayed = env.friendFreed;
+	level1MonsterSoundPlayed = false;
+	fireWallAudioTimer = 0.0f;
 }
 
 // The prince's centre on the screen (screen words such as GOT IT! start there)
@@ -114,7 +132,8 @@ static Vector2f PrinceOnScreen()
 // Call every fixed step during play (after the player and the level have moved)
 static void WatchWorldForTextFx(float dt)
 {
-	if (buttonWasPressed.size() != env.buttons.size() ||
+	if (buttonWasPressed.size() != env.buttons.size() || checkpointWasLit.size() != env.checkpoints.size() ||
+		partWasCollectedAudio.size() != env.parts.size() || chaserWasActiveAudio.size() != env.chasers.size() ||
 		crystalLastY.size() != env.hazards.size() || pushableLastX.size() != env.pushables.size())
 		ResetWorldTextFx();
 	FloatRect box = player.shape.getGlobalBounds();
@@ -183,6 +202,53 @@ static void WatchWorldForTextFx(float dt)
 		}
 		pushableLastX[i] = o.position.x;
 	}
+
+	// Newly lit lantern checkpoints play Checkpoint.wav once
+	for (int i = 0; i < (int)env.checkpoints.size(); i++)
+	{
+		if (env.checkpoints[i].isLit && !checkpointWasLit[i])
+			PlayCheckpointSound(game.audio);
+		checkpointWasLit[i] = env.checkpoints[i].isLit;
+	}
+
+	// Ship parts (all 3, including the 3rd part right before the Outro starts) play PartCollect.wav once
+	for (int i = 0; i < (int)env.parts.size(); i++)
+	{
+		if (env.parts[i].collected && !partWasCollectedAudio[i])
+			PlayPartCollectSound(game.audio);
+		partWasCollectedAudio[i] = env.parts[i].collected;
+	}
+
+	// Level 1 friend: play FriendWhenFreed.wav when freed, then FriendFlightBegin.wav when it runs/flies away
+	if (env.friendFreed && !friendWasFreedAudio)
+	{
+		PlayFriendFreedSound(game.audio);
+		friendWasFreedAudio = true;
+	}
+	if (env.friendFreed && env.friendRunTimer >= 0.8f && !friendFlightAudioPlayed)
+	{
+		PlayFriendFlightBeginSound(game.audio);
+		friendFlightAudioPlayed = true;
+	}
+
+	// Monster appearance cue: plays on first appearance (if Intro was skipped) AND in Level 3 (last level)
+	for (int i = 0; i < (int)env.chasers.size(); i++)
+	{
+		const ChaseWall& c = env.chasers[i];
+		if (c.active && !chaserWasActiveAudio[i])
+		{
+			if (c.isBeast)
+			{
+				PlayMonsterAppearanceSound(game.audio);
+			}
+			else if (!level1MonsterSoundPlayed)
+			{
+				PlayMonsterAppearanceSound(game.audio);
+				level1MonsterSoundPlayed = true;
+			}
+		}
+		chaserWasActiveAudio[i] = c.active;
+	}
 }
 
 // The three levels are one continuous world (see Environment.h), so "starting a level"
@@ -197,6 +263,8 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	ResetWorldTextFx();
 	ResetOutro(outro, env);
 	ResetIntro(intro);
+	StopIntroSfx(game.audio);
+	StopOutroSfx(game.audio);
 	accumulator = 0;
 	endingTimer = -1;
 	shownLevel = levelNumber;
@@ -311,6 +379,8 @@ static void FinishIntro()
 	camera = View(center, { VIEW_HEIGHT * WIDTH / HEIGHT, VIEW_HEIGHT });
 	cameraX = center.x;
 
+	if (intro.monsterAppeared)
+		level1MonsterSoundPlayed = true;
 	StartGameplayMusic(game.audio);
 	if (controlsAfterIntro)
 	{
@@ -361,6 +431,8 @@ void HandleGameEvent(const Event& event)
 			outro.jumpPressed = true;
 		if (key->code == Keyboard::Key::Escape)
 		{
+			StopOutroSfx(game.audio);
+			StartEndSong(game.audio);
 			outro.shot = SHOT_NONE;
 			outro.finished = true;
 		}
@@ -470,7 +542,6 @@ static void SyncPartsAndLevel()
 		if (env.parts[i].collected && !game.collectedParts[i])
 		{
 			game.collectedParts[i] = true;
-			PlayPartCollectSound(game.audio);
 			WordGotIt(PrinceOnScreen(), i);   // GOT IT! over the prince, then into the part's slot
 		}
 	}
@@ -532,7 +603,6 @@ void UpdateGameScreen(float deltaTime)
 						if (env.parts[i].collected && !game.collectedParts[i]) lastPart = i;
 					WordGotIt(PrinceOnScreen(), lastPart);   // the last part streams into its slot
 					StartOutro(outro, env, hud, player.shape.getPosition(), camera.getCenter());
-					StartEndSong(game.audio);   // ending song plays from the ride through the credits
 				}
 			}
 			accumulator -= FIXED_STEP;
@@ -566,13 +636,67 @@ void UpdateGameScreen(float deltaTime)
 		UpdateTextFx(min(deltaTime, MAX_FRAME));
 	}
 
-	// Music, wind, footsteps, dragging and landing sounds update once per frame.
+	// Music, wind, footsteps, dragging and proximity loops update once per frame.
 	bool playingState = !howToPlay.visible && !IsOutroPlaying(outro) && !IsIntroPlaying(intro);
+	FloatRect pBox = player.shape.getGlobalBounds();
+	float playerCenterX = pBox.position.x + pBox.size.x * 0.5f;
+
+	// 1) Friend's fire wall (Level 3 Zone D): burns for a few seconds, stopping early once the 3rd part is collected
+	float fireWallIntensity = 0.0f;
+	bool thirdPartCollected = ((int)env.parts.size() > PART_FIN && env.parts[PART_FIN].collected)
+		|| IsOutroPlaying(outro) || outro.finished;
+	if (env.fireWallOn && !howToPlay.visible && !IsIntroPlaying(intro))
+	{
+		fireWallAudioTimer += deltaTime;
+		if (!thirdPartCollected && fireWallAudioTimer < FIRE_WALL_AUDIO_DURATION)
+		{
+			float fireDist = fabs(camera.getCenter().x - env.fireWallX);
+			fireWallIntensity = clamp(1.0f - (fireDist - 350.0f) / 850.0f, 0.0f, 1.0f);
+		}
+	}
+
+	// 2) Frozen friend (Level 1): loops while near the trapped friend until the crystal is pulled off
+	float frozenFriendIntensity = 0.0f;
+	if (playingState && env.friendCrystalIndex >= 0 && !env.friendFreed)
+	{
+		float friendDist = fabs(playerCenterX - env.friendPos.x);
+		frozenFriendIntensity = clamp(1.0f - (friendDist - 200.0f) / 500.0f, 0.0f, 1.0f);
+	}
+
+	// 3) Flying enemy chase (Level 1 & Level 3): rhythmic urgent flaps while actively chasing
+	float enemyFlightIntensity = 0.0f;
+	if (playingState)
+	{
+		for (const ChaseWall& c : env.chasers)
+		{
+			if (!c.active) continue;
+			bool stoppedAtEnd = (c.x >= c.stopX - 0.5f);
+			bool stoppedByFire = (c.isBeast && env.fireWallOn && c.x >= env.fireWallX - 10.5f);
+			if (stoppedAtEnd || stoppedByFire) continue;
+
+			float chaseDist = fabs(playerCenterX - c.x);
+			float prox = clamp(1.0f - (chaseDist - 260.0f) / 940.0f, 0.0f, 1.0f);
+			enemyFlightIntensity = max(enemyFlightIntensity, prox);
+		}
+	}
+
+	// 4) Friend flight loop (Outro): fades in from FriendFlightBegin.wav (t >= 0.85s) and fades out on SHOT_LAND
+	float friendFlightIntensity = 0.0f;
+	if (!howToPlay.visible && IsOutroPlaying(outro))
+	{
+		if ((outro.shot == SHOT_TAKEOFF && outro.shotTime >= 0.85f) || outro.shot == SHOT_FLIGHT)
+			friendFlightIntensity = 1.0f;
+	}
+
 	UpdateAudio(game.audio, deltaTime,
-		IsInCave(env, player.shape.getGlobalBounds()),
+		IsInCave(env, pBox),
 		playingState && player.isWalking,
 		player.onIce,
-		playingState && player.isDragging);
+		playingState && player.isDragging,
+		fireWallIntensity,
+		frozenFriendIntensity,
+		enemyFlightIntensity,
+		friendFlightIntensity);
 
 	if (endingTimer > 0)
 	{
