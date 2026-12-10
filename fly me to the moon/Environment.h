@@ -42,6 +42,10 @@ const Color PAL_SKYICE = Color(0x81, 0xB6, 0xD9); // #81B6D9 light ice
 const Color PAL_FROST = Color(0xC5, 0xD1, 0xDB); // #C5D1DB frost
 const Color PAL_SNOW = Color(0xF6, 0xF8, 0xF8); // #F6F8F8 snow
 
+// Size of the friend when it comes back in Level 3 and carries the prince (ride size).
+// Change this one number when the artists' friend sprite arrives.
+const float FRIEND_RIDE_SCALE = 2.2f;
+
 // 1. Kinds of static blocks
 enum class BlockType
 {
@@ -240,6 +244,7 @@ struct LevelEnvironment
     bool fireWallOn = false;
     float fireWallX = 0.0f;
     int fireButtonId = 2;
+    bool outroDrawsFriend = false;  // true while the ending cutscene (src/Gameplay/Outro.h) moves the friend itself
 
     vector<SolidBlock> solidBlocks;
     vector<MovingPlatform> movingPlatforms;
@@ -277,3 +282,4 @@ int GetLevelAt(float worldX);
 void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnvironment& env,
     const EnvironmentTextures& textures, bool showHitboxes = false);
 void DrawEnvironmentOverlay(RenderTarget& window, const LevelEnvironment& env, const EnvironmentTextures& textures); // banner + parts (screen space)
+void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time);   // the (warm) friend, for the ending cutscene

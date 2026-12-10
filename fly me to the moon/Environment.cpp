@@ -44,6 +44,7 @@ static void ClearEnvironment(LevelEnvironment& env)
     env.friendRunTimer = 0.0f;
     env.friendCrystalIndex = -1;
     env.fireWallOn = false;
+    env.outroDrawsFriend = false;
     env.gameCompleted = false;
 }
 
@@ -1407,12 +1408,14 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     const EnvironmentTextures& textures, bool showHitboxes)
 {
     // The camera can be any width (800 in the test main, ~1067 in the UI's 16:9 game screen).
-    // Backgrounds are drawn in "screen" coordinates of that same size.
-    viewW = camera.getSize().x;
-    View screenView(FloatRect({ 0.0f, 0.0f }, camera.getSize()));
+    // Backgrounds are drawn in "screen" coordinates that are always SCREEN_H tall, so they still fill
+    // the screen when the camera zooms out (e.g. in the ending cutscene). At normal zoom nothing changes.
+    float worldW = camera.getSize().x;
+    viewW = worldW * SCREEN_H / camera.getSize().y;
+    View screenView(FloatRect({ 0.0f, 0.0f }, { viewW, SCREEN_H }));
 
-    float camLeft = camera.getCenter().x - viewW * 0.5f;
-    float camRight = camLeft + viewW;
+    float camLeft = camera.getCenter().x - worldW * 0.5f;
+    float camRight = camLeft + worldW;
 
     // How deep into Level 2 the camera is (fades the giant mountains in and out)
     float giant = 0.0f;
@@ -1547,7 +1550,8 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     if (env.fireWallOn)
     {
         DrawFireWall(window, env.fireWallX, 460.0f, env.time);
-        DrawFriend(window, { env.fireWallX + 50.0f, 460.0f }, 1.1f);
+        if (!env.outroDrawsFriend)
+            DrawFriend(window, { env.fireWallX + 70.0f, 460.0f }, FRIEND_RIDE_SCALE);
     }
 
     for (const ChaseWall& c : env.chasers)
@@ -1570,6 +1574,12 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
         for (const ChaseWall& c : env.chasers) if (c.active) DrawBox(window, c.getBounds().position, c.getBounds().size, danger);
         DrawBox(window, env.exitZone.position, env.exitZone.size, Color(255, 230, 0, 80), 1.0f, Color::Yellow);
     }
+}
+
+// The warm friend at any position and size (used by the ending cutscene, src/Gameplay/Outro.h)
+void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time)
+{
+    DrawFriend(window, feet, scale, 255, false, time);
 }
 
 // Screen-space extras: the three part slots and the level banner

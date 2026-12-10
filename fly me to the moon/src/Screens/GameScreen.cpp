@@ -1,14 +1,18 @@
 #include "GameScreen.h"
 #include "../Core/Game.h"
+#include "../Core/Controls.h"
 #include "../UI/Hud.h"
 #include "../UI/ControlsPanel.h"
 #include "../../Environment.h"   // the team's levels
 #include "../../Movement.h"      // the team's player
 #include "../../Animation.h"     // player sprite animation (ported from the animation branch)
 #include "../../Interaction.h"   // F interactions / dialogue boxes
-#include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up, hints)
+#include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up)
+#include "../Gameplay/TutorialHints.h"   // one-time hints: push, crystals, pull, buttons, lantern
+#include "../Gameplay/Outro.h"       // the ending cutscene: ride the friend to the ship
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -41,6 +45,8 @@ static bool showHitboxes = false;
 
 static Hud hud;
 static Creatures creatures;
+static TutorialHints tutorial;
+static Outro outro;
 static ControlsPanel howToPlay;         // shown once, the first time the player presses Start
 static bool wasShowingControls = false;
 static float endingTimer = -1;           // counts down after the last level, then the credits roll
@@ -68,6 +74,8 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	LoadLevel(env, levelNumber);
 	InitPlayer(player, env.spawnPoint);
 	ResetCreatures(creatures);
+	ResetTutorialHints(tutorial);
+	ResetOutro(outro, env);
 	accumulator = 0;
 	endingTimer = -1;
 	shownLevel = levelNumber;
@@ -167,6 +175,19 @@ void HandleGameEvent(const Event& event)
 	if (!key)
 		return;
 
+	// During the ending: jump = climb onto the friend, Esc = skip to the credits
+	if (IsOutroPlaying(outro))
+	{
+		if (key->code == KEY_JUMP || key->code == Keyboard::Key::W || key->code == Keyboard::Key::Up)
+			outro.jumpPressed = true;
+		if (key->code == Keyboard::Key::Escape)
+		{
+			outro.shot = SHOT_NONE;
+			outro.finished = true;
+		}
+		return;
+	}
+
 	if (key->code == Keyboard::Key::Escape) ChangeScreen(TITLE_SCREEN);
 
 	// F: advance a dialogue or interact with a lever / ship part / dialogue zone.
@@ -179,6 +200,15 @@ void HandleGameEvent(const Event& event)
 			HandleInteract(player, env, dialogue);
 		}
 		return;
+	}
+
+	// Test the ending: the end of Level 3 with the big button already pressed (walk right to the fin)
+	if (key->code == Keyboard::Key::Num4)
+	{
+		StartLevel(3);
+		for (Button& b : env.buttons)
+			if (b.targetId == env.fireButtonId) b.isPressed = true;
+		player.shape.setPosition({ env.fireWallX + 300, 400 });
 	}
 
 	// The team's debug keys
@@ -202,14 +232,15 @@ static void UpdatePlayerAnimation(float deltaTime)
 
 	interactAnimTimer = max(0.f, interactAnimTimer - deltaTime);
 
+	const bool outroPlaying = IsOutroPlaying(outro);
 	const bool moving = fabs(player.velocity.x) > 10.f;
 
 	string clip = "idle";
 	if (player.isDying)                          clip = "death";
 	else if (player.stunTimer > 0.f)             clip = "hurt";
 	else if (interactAnimTimer > 0.f && player.isGrounded) clip = "interact";
-	else if (!player.isGrounded)                 clip = (player.velocity.y < 0.f) ? "jump" : "fall";
-	else if (moving)                             clip = "run";
+	else if (!player.isGrounded && !outroPlaying) clip = (player.velocity.y < 0.f) ? "jump" : "fall";
+	else if (moving && !outroPlaying)             clip = "run";
 
 	animator->play(clip);
 	animator->update(deltaTime);
@@ -217,20 +248,39 @@ static void UpdatePlayerAnimation(float deltaTime)
 	// The sprite's origin is between the feet, so put it on the bottom-centre of the hitbox.
 	const Vector2f pos = player.shape.getPosition();
 	const Vector2f size = player.shape.getSize();
-	playerSprite->setPosition({ pos.x + size.x / 2.f, pos.y + size.y });
+	Vector2f feet = { pos.x + size.x / 2.f, pos.y + size.y };
+
 	const float flip = (player.facing >= 0.f) == ART_FACES_RIGHT ? 1.f : -1.f;
 	playerSprite->setScale({ flip * playerSpriteScale, playerSpriteScale });
 
-	// Blink while invulnerable after a hit / respawn.
-	if (player.invulnTimer > 0.f && !player.isDying)
+	// Tip over during the death animation, then lie still until the respawn.
+	if (player.isDying)
 	{
-		const bool visible = fmod(player.invulnTimer, 0.16f) > 0.08f;
-		playerSprite->setColor(visible ? Color::White : Color(255, 255, 255, 90));
+		const float elapsed = PlayerDeathTime - player.deathTimer;
+		const float t = min(1.f, max(0.f, elapsed / 0.25f));
+		playerSprite->setRotation(degrees(-90.f * player.facing * t));
+		// Rotating around the feet would sink half the body into the floor, so lift it a little.
+		feet.y -= (playerSprite->getLocalBounds().size.x * playerSpriteScale / 2.f) * t;
 	}
 	else
 	{
-		playerSprite->setColor(Color::White);
+		playerSprite->setRotation(degrees(0.f));
 	}
+
+	playerSprite->setPosition(feet);
+
+	// Blink while invulnerable after a hit / respawn; fade with the outro when it is playing.
+	uint8_t alpha = 255;
+	if (outroPlaying)
+	{
+		alpha = (uint8_t)(255.f * outro.princeAlpha);
+	}
+	else if (player.invulnTimer > 0.f && !player.isDying)
+	{
+		const bool visible = fmod(player.invulnTimer, 0.16f) > 0.08f;
+		alpha = visible ? 255 : 90;
+	}
+	playerSprite->setColor(Color(255, 255, 255, alpha));
 }
 
 // Parts are picked up in the world (env.parts). Copy them to the HUD and say what was found.
@@ -277,16 +327,41 @@ void UpdateGameScreen(float deltaTime)
 		while (accumulator >= FIXED_STEP)
 		{
 			UpdateEnvironment(env, FIXED_STEP);
-			if (!env.gameCompleted)
-				UpdatePlayer(player, env, FIXED_STEP);
-			UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
-			UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
-				cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars, friend hints
+			if (IsOutroPlaying(outro))
+			{
+				UpdateOutro(outro, env, hud, FIXED_STEP);   // the ending moves the prince, the friend and the camera
+				player.shape.setPosition(outro.princePos);
+			}
+			else
+			{
+				if (!env.gameCompleted)
+					UpdatePlayer(player, env, FIXED_STEP);
+				UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
+				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
+					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
+				UpdateTutorialHints(tutorial, env, hud, player.shape.getGlobalBounds());   // one-time "how to" hints
+				if (ShouldStartOutro(outro, env))
+					StartOutro(outro, env, hud, player.shape.getPosition(), camera.getCenter());
+			}
 			accumulator -= FIXED_STEP;
 		}
-		FollowPlayer(deltaTime);
-		camera.move(GetCreatureShake(creatures));   // roar shake
-		SyncPartsAndLevel();
+		if (IsOutroPlaying(outro))
+			camera = GetOutroCamera(outro);
+		else
+		{
+			FollowPlayer(deltaTime);
+			camera.move(GetCreatureShake(creatures));   // roar shake
+			SyncPartsAndLevel();
+		}
+
+		// The ending finished (or was skipped): on to the credits
+		if (outro.finished && !env.gameCompleted)
+		{
+			env.gameCompleted = true;
+			ChangeScreen(CREDITS_SCREEN);
+		}
+
+		// Player sprite follows the hitbox (or the outro's prince position) and animates.
 		UpdatePlayerAnimation(min(deltaTime, MAX_FRAME));
 	}
 
@@ -306,14 +381,51 @@ void DrawGameScreen(RenderTarget& target)
 	target.clear(env.skyColor);
 	DrawEnvironment(target, camera, env, textures, showHitboxes);
 	target.setView(camera);
-	if (playerArtLoaded)
-		target.draw(*playerSprite);
+	if (IsOutroPlaying(outro))
+	{
+		DrawOutroWorld(target, outro);   // trail, friend, ship effects
+		if (outro.princeAlpha > 0.f)     // the prince fades out as he walks into the ship
+		{
+			if (playerArtLoaded)
+			{
+				target.draw(*playerSprite);
+			}
+			else   // no art: use the yellow hitbox, with the same fade
+			{
+				RectangleShape prince = player.shape;
+				Color fill = prince.getFillColor(), line = prince.getOutlineColor();
+				fill.a = (uint8_t)(255 * outro.princeAlpha);
+				line.a = fill.a;
+				prince.setFillColor(fill);
+				prince.setOutlineColor(line);
+				target.draw(prince);
+			}
+		}
+	}
 	else
-		target.draw(player.shape);   // fallback when assets/player is missing
+	{
+		if (playerArtLoaded)
+		{
+			target.draw(*playerSprite);
+			if (showHitboxes)   // debug: see-through hitbox on top of the sprite
+			{
+				RectangleShape debugBox = player.shape;
+				debugBox.setFillColor(Color(255, 220, 90, 60));
+				target.draw(debugBox);
+			}
+		}
+		else
+		{
+			target.draw(player.shape);   // fallback when assets/player is missing
+		}
+	}
 
 	// HUD and panel in screen pixels
 	target.setView(target.getDefaultView());
+	if (IsOutroPlaying(outro) || outro.finished) DrawOutroBars(target, outro);
 	DrawHud(target, hud);
-	DrawInteractionUI(target, game.uiFont, player, env, dialogue);   // HP + dialogue box / "Press F"
+	if (IsOutroPlaying(outro) || outro.finished) DrawOutroScreen(target, outro);
+	if (!IsOutroPlaying(outro) && !outro.finished)   // no HP / prompts during the ending
+		DrawInteractionUI(target, game.uiFont, player, env, dialogue);
 	DrawControlsPanel(target, howToPlay, game.uiFont, game.titleFont);
 }
