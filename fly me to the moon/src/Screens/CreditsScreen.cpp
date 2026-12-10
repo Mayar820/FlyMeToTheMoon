@@ -83,6 +83,9 @@ void UpdateCreditsScreen(float deltaTime)
 {
 	creditsTime += deltaTime;
 	UpdateBackdrop(backdrop, deltaTime);
+
+	// Keep the ending song rolling through the credits (or the menu song if opened from the title).
+	UpdateAudio(game.audio, deltaTime, false, false, false, false);
 }
 
 

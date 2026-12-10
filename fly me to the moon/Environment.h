@@ -269,6 +269,7 @@ void LoadLevel(LevelEnvironment& env, int levelNumber);   // builds the whole wo
 // Every fixed step
 void UpdateEnvironment(LevelEnvironment& env, float dt);
 void UpdateEnvironmentForPlayer(LevelEnvironment& env, const FloatRect& playerBounds); // checkpoints, parts, level changes, triggers
+bool IsInCave(const LevelEnvironment& env, const FloatRect& playerBounds); // for the audio wind fade (level 1 cave)
 
 // Helpers for the player code
 bool TouchesDeadlyEnvironment(const LevelEnvironment& env, const FloatRect& playerBounds); // spikes, crystals, ice wave, beast

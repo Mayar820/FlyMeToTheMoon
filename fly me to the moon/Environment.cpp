@@ -416,6 +416,17 @@ bool IsAtLevelExit(const LevelEnvironment& env, const FloatRect& playerBounds)
     return env.exitZone.findIntersection(playerBounds).has_value();
 }
 
+bool IsInCave(const LevelEnvironment& env, const FloatRect& playerBounds)
+{
+    // The continuous world only has one cave (level 1). The audio code uses this
+    // to muffle the wind while the player is inside it.
+    if (env.caveEndX <= env.caveStartX)
+        return false;
+
+    FloatRect cave({ env.caveStartX, 0.0f }, { env.caveEndX - env.caveStartX, SCREEN_H });
+    return cave.findIntersection(playerBounds).has_value();
+}
+
 // ============================================================
 // UPDATE
 // ============================================================

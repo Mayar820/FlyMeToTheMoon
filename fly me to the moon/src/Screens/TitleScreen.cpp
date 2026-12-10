@@ -82,6 +82,9 @@ void UpdateTitleScreen(float deltaTime)
 	UpdateBackdrop(backdrop, deltaTime);
 	for (int i = 0; i < MENU_COUNT; i++)
 		UpdateMenuButton(buttons[i], deltaTime);
+
+	// Fade the menu song in and any gameplay/ending song out while we are on the title.
+	UpdateAudio(game.audio, deltaTime, false, false, false, false);
 }
 
 void DrawTitleScreen(RenderTarget& target)

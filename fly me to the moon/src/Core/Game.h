@@ -2,6 +2,7 @@
 
 #include <SFML/Graphics.hpp>
 #include <string>
+#include "../../Audio.h"
 
 using namespace std;
 using namespace sf;
@@ -31,6 +32,8 @@ struct GameData
 	Font titleFont;           // big headings
 	Texture tileAtlas;        // the artists' 64 px tiles (HUD part icons)
 	bool hasTileAtlas = false;
+
+	GameAudio audio;          // menu / gameplay / ending music + sound effects (Audio.cpp)
 
 	ScreenType screen = TITLE_SCREEN;
 	ScreenType nextScreen = TITLE_SCREEN;

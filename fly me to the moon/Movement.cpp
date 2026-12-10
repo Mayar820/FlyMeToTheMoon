@@ -17,6 +17,9 @@ void InitPlayer(Player& player, sf::Vector2f spawnPos)
     player.shape.setPosition(spawnPos);
     player.velocity = { 0.f, 0.f };
     player.isGrounded = false;
+    player.isWalking = false;
+    player.isDragging = false;
+    player.onIce = false;
 
     player.facing = 1.f;
     player.hp = player.maxHp;
@@ -39,7 +42,8 @@ static void ResolveHorizontal(Player& player, const sf::FloatRect& box)
     }
 }
 
-static void ResolveVertical(Player& player, const sf::FloatRect& box, sf::Vector2f carryDelta = { 0.f, 0.f })
+// Returns true ONLY when the player lands on top of this box (not when bonking a ceiling)
+static bool ResolveVertical(Player& player, const sf::FloatRect& box, sf::Vector2f carryDelta = { 0.f, 0.f })
 {
     sf::FloatRect pBox = player.shape.getGlobalBounds();
     if (pBox.findIntersection(box))
@@ -49,6 +53,7 @@ static void ResolveVertical(Player& player, const sf::FloatRect& box, sf::Vector
             player.shape.setPosition({ pBox.position.x + carryDelta.x, box.position.y - pBox.size.y });
             player.velocity.y = 0.f;
             player.isGrounded = true;
+            return true;
         }
         else
         {
@@ -56,6 +61,7 @@ static void ResolveVertical(Player& player, const sf::FloatRect& box, sf::Vector
             player.velocity.y = 0.f;
         }
     }
+    return false;
 }
 
 // Back to the last checkpoint with full health.
@@ -64,6 +70,9 @@ static void RespawnPlayer(Player& player, LevelEnvironment& env)
     player.shape.setPosition(env.spawnPoint);
     player.velocity = { 0.f, 0.f };
     player.isGrounded = false;
+    player.isWalking = false;
+    player.isDragging = false;
+    player.onIce = false;
     player.hp = player.maxHp;
     player.invulnTimer = InvulnTime;
     player.stunTimer = 0.f;
@@ -73,11 +82,19 @@ static void RespawnPlayer(Player& player, LevelEnvironment& env)
 }
 
 // One point of damage + knockback + invincibility. Ignored while invulnerable.
-static void HurtPlayer(Player& player)
+// iceDamage picks the falling-crystal sound instead of the regular hit sound.
+static void HurtPlayer(Player& player, GameAudio& audio, bool iceDamage)
 {
     if (player.invulnTimer > 0.f || player.isDying) return;
 
+    if (iceDamage)
+        PlayIceDmgSound(audio);
+    else
+        PlayHitSound(audio);
+
     player.hp--;
+    player.isWalking = false;
+    player.isDragging = false;
     if (player.hp <= 0)
     {
         player.isDying = true;
@@ -92,7 +109,7 @@ static void HurtPlayer(Player& player)
     player.isGrounded = false;
 }
 
-void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
+void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float dt)
 {
     // Tick the animation / hurt timers.
     player.invulnTimer = std::max(0.f, player.invulnTimer - dt);
@@ -132,9 +149,11 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
     {
         player.velocity.y = player.jumpForce;
         player.isGrounded = false;
+        PlayJumpSound(audio);
     }
 
     // 3. Move horizontally and resolve wall collisions
+    float xBeforeMove = player.shape.getPosition().x;
     sf::FloatRect oldBox = player.shape.getGlobalBounds();
     bool pullHeld = canAct &&
         (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E) ||
@@ -167,6 +186,7 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
         player.shape.setPosition({ 0.f, player.shape.getPosition().y });
 
     // Walking into a pushable shoves it (PUSH); it stops at walls
+    bool pushedObject = false;
     for (int i = 0; i < (int)env.pushables.size(); i++)
     {
         if (i == pulledIndex) continue;
@@ -174,9 +194,15 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
         sf::FloatRect o = env.pushables[i].getBounds();
         if (!pBox.findIntersection(o)) continue;
         if (player.velocity.x > 0.f)
+        {
             MovePushable(env, i, (pBox.position.x + pBox.size.x) - o.position.x);
+            pushedObject = true;
+        }
         else if (player.velocity.x < 0.f)
+        {
             MovePushable(env, i, pBox.position.x - (o.position.x + o.size.x));
+            pushedObject = true;
+        }
         ResolveHorizontal(player, env.pushables[i].getBounds());
     }
 
@@ -187,6 +213,7 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
         if (!g.isOpen)
             ResolveHorizontal(player, g.getBounds());
     }
+    bool movedHorizontally = std::abs(player.shape.getPosition().x - xBeforeMove) > 0.01f;
 
     // The pulled object follows the player by however far the player really moved
     if (pulledIndex >= 0)
@@ -195,39 +222,75 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, float dt)
         MovePushable(env, pulledIndex, moved);
     }
 
-    // 4. Apply gravity, move vertically, and resolve floor/ceiling collisions
+    // 4. Apply gravity, resolve floors, and record whether the surface is ice or snow
+    bool wasGrounded = player.isGrounded;
     player.velocity.y += player.gravity * dt;
+    float fallSpeed = player.velocity.y;
     player.shape.move({ 0.f, player.velocity.y * dt });
     player.isGrounded = false;
 
     for (const SolidBlock& b : env.solidBlocks)
-        ResolveVertical(player, b.getBounds());
+    {
+        if (ResolveVertical(player, b.getBounds()))
+            player.onIce = (b.type == BlockType::IcePlatform);
+    }
     for (const MovingPlatform& mp : env.movingPlatforms)
-        ResolveVertical(player, mp.getBounds(), mp.lastDelta);
+    {
+        if (ResolveVertical(player, mp.getBounds(), mp.lastDelta))
+            player.onIce = true; // All moving platforms are ice
+    }
     for (const PushableObject& obj : env.pushables)
-        ResolveVertical(player, obj.getBounds());
+    {
+        if (ResolveVertical(player, obj.getBounds()))
+            player.onIce = false; // Rocks and crates are snow/wood
+    }
     for (const Gate& g : env.gates)
     {
-        if (!g.isOpen)
-            ResolveVertical(player, g.getBounds());
+        if (!g.isOpen && ResolveVertical(player, g.getBounds()))
+            player.onIce = true;
     }
 
-    // 5. Trigger buttons when stepped on
+    // Trigger the right landing sound (ice vs. snow) when touching down from a fall
+    if (!wasGrounded && player.isGrounded && fallSpeed > 150.f)
+        PlayLandSound(audio, player.onIce);
+
+    player.isWalking = player.isGrounded && movedHorizontally && !player.isDying;
+    player.isDragging = canAct && ((pulledIndex >= 0) || pushedObject);
+
+    // 5. Trigger buttons once when stepped on (targetId 2 = final mystical summoning button)
     sf::FloatRect pBox = player.shape.getGlobalBounds();
     for (Button& btn : env.buttons)
     {
-        if (pBox.findIntersection(btn.getBounds()))
+        if (!btn.isPressed && pBox.findIntersection(btn.getBounds()))
+        {
             btn.isPressed = true;
+            if (btn.targetId == 2)
+                PlaySummonButtonSound(audio);
+            else
+                PlayButtonSound(audio);
+        }
     }
 
     // 6. Falling off the world respawns immediately. Touching spikes / crystals / the
     //    ice wave / the beast costs 1 HP, with knockback and a short invincibility window.
+    bool hitIceHazard = false;
+    for (const Hazard& h : env.hazards)
+    {
+        if (pBox.findIntersection(h.getBounds()))
+        {
+            if (h.isFalling)
+                hitIceHazard = true; // Falling ceiling ice crystals play IceDmg.wav
+            break;
+        }
+    }
+
     if (player.shape.getPosition().y > DeathY)
     {
+        PlayHitSound(audio);
         RespawnPlayer(player, env);
     }
     else if (TouchesDeadlyEnvironment(env, pBox))
     {
-        HurtPlayer(player);
+        HurtPlayer(player, audio, hitIceHazard);
     }
 }

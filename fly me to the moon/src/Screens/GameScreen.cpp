@@ -291,6 +291,7 @@ static void SyncPartsAndLevel()
 		if (env.parts[i].collected && !game.collectedParts[i])
 		{
 			game.collectedParts[i] = true;
+			PlayPartCollectSound(game.audio);
 			ShowHint(hud, string("YOU FOUND ") + PART_NAMES[i], 3);
 		}
 	}
@@ -335,13 +336,16 @@ void UpdateGameScreen(float deltaTime)
 			else
 			{
 				if (!env.gameCompleted)
-					UpdatePlayer(player, env, FIXED_STEP);
+					UpdatePlayer(player, env, game.audio, FIXED_STEP);
 				UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
 				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
 					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
 				UpdateTutorialHints(tutorial, env, hud, player.shape.getGlobalBounds());   // one-time "how to" hints
 				if (ShouldStartOutro(outro, env))
+				{
 					StartOutro(outro, env, hud, player.shape.getPosition(), camera.getCenter());
+					StartEndSong(game.audio);   // ending song plays from the ride through the credits
+				}
 			}
 			accumulator -= FIXED_STEP;
 		}
@@ -364,6 +368,14 @@ void UpdateGameScreen(float deltaTime)
 		// Player sprite follows the hitbox (or the outro's prince position) and animates.
 		UpdatePlayerAnimation(min(deltaTime, MAX_FRAME));
 	}
+
+	// Music, wind, footsteps, dragging and landing sounds update once per frame.
+	bool playingState = !howToPlay.visible && !IsOutroPlaying(outro);
+	UpdateAudio(game.audio, deltaTime,
+		IsInCave(env, player.shape.getGlobalBounds()),
+		playingState && player.isWalking,
+		player.onIce,
+		playingState && player.isDragging);
 
 	if (endingTimer > 0)
 	{

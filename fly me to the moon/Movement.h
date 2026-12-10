@@ -1,6 +1,7 @@
 #pragma once
 #include <SFML/Graphics.hpp>
 #include "Environment.h"
+#include "Audio.h"
 
 constexpr float PlayerDeathTime = 0.8f;   // seconds the death animation plays before respawning
 
@@ -12,6 +13,9 @@ struct Player
     float jumpForce = -550.f;
     float gravity = 1500.f;
     bool isGrounded = false;
+    bool isWalking = false;
+    bool isDragging = false; // Set to true when push/pull physics are added
+    bool onIce = false;      // Tracks whether the player is standing on ice or snow
 
     // ---- Animation / interaction state (ported from the animation branch) ----
     float facing = 1.f;
@@ -25,4 +29,4 @@ struct Player
 };
 
 void InitPlayer(Player& player, sf::Vector2f spawnPos);
-void UpdatePlayer(Player& player, LevelEnvironment& env, float dt);
+void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float dt);

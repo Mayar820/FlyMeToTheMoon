@@ -35,8 +35,16 @@ void ResetParts()
 static void StartScreen(ScreenType screen)
 {
 	game.screen = screen;
-	if (screen == TITLE_SCREEN) StartTitleScreen();
-	if (screen == GAME_SCREEN) StartGameScreen();
+	if (screen == TITLE_SCREEN)
+	{
+		StartMenuMusic(game.audio);   // menu song resumes when coming back from the game / credits
+		StartTitleScreen();
+	}
+	if (screen == GAME_SCREEN)
+	{
+		StartGameplayMusic(game.audio);
+		StartGameScreen();
+	}
 	if (screen == CREDITS_SCREEN) StartCreditsScreen();
 }
 
@@ -136,6 +144,8 @@ int RunGame(int argc, char** argv)
 
 	if (argc == 4 && string(argv[1]) == "--screenshot")
 		return SaveScreenshot(argv[2], argv[3]) ? 0 : 1;
+
+	InitAudio(game.audio);   // loads all music + SFX and starts the menu song
 
 	RenderWindow window(VideoMode({ WIDTH, HEIGHT }), "Fly Me To The Moon", Style::Titlebar | Style::Close);
 	window.setFramerateLimit(60);
