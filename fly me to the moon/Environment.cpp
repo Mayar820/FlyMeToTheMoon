@@ -313,7 +313,7 @@ static void BuildLevel3(LevelEnvironment& env)
     beast.x = beast.startX;
     beast.triggerX = o + 260.0f;
     beast.stopX = WORLD_END;
-    beast.speed = 120.0f;      // tune in playtest
+    beast.speed = 50.0f;      // tune in playtest
     beast.width = 170.0f;
     beast.top = 300.0f;
     beast.bottom = 600.0f;
