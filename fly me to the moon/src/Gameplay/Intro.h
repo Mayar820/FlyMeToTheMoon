@@ -17,7 +17,8 @@ using namespace std;
 // Plays every time Start is pressed:
 //   the moon -> the ship flies off -> a storm -> it crashes at the start of Level 1 -> the 3 parts fly away
 //   -> zoom out (tiny in a giant world) -> glowing eyes in the snow -> the ice wave comes:
-//   SLOW MOTION + GREY: "PRESS SPACE TO JUMP OUT!"  In time = the chase starts. Too late = frozen, try again.
+//   SLOW MOTION + GREY: "PRESS SPACE TO JUMP OUT!"  In time = he escapes, a calm moment to look around
+//   (HUNT_DELAY), then the giant starts the hunt. Too late = frozen, try again.
 // Only art that already exists is used; everything else is camera work and code.
 // Esc skips it. Included only by GameScreen.cpp (header-only on purpose: no project file changes needed).
 
@@ -34,11 +35,35 @@ const char* const INTRO_LINES[INTRO_LINE_COUNT] =
 	"BUT ONE NIGHT, A STORM CAUGHT HIS SHIP!",
 };
 
+// The narrator (voice-over, recorded with Gemini Live). Files: assets/audio/narration/<folder>/line1..3.mp3
+// Change narratorChoice to hear another one: 0 epic trailer, 1 British documentary, 2 fairy-tale teller,
+// 3 the prince himself, 4 the Moon, -1 = no voice (text only). The subtitles follow the narrator.
+struct NarratorOption
+{
+	const char* folder;
+	const char* lines[INTRO_LINE_COUNT];
+};
+const int NARRATOR_COUNT = 5;
+const NarratorOption NARRATORS[NARRATOR_COUNT] =
+{
+	{ "epic_trailer", { "ON A LITTLE MOON LIVED A TINY PRINCE...", "...WHO LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT, A STORM CAUGHT HIS SHIP!" } },
+	{ "documentary",  { "ON A LITTLE MOON LIVED A TINY PRINCE...", "...WHO LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT, A STORM CAUGHT HIS SHIP!" } },
+	{ "fairytale",    { "ON A LITTLE MOON LIVED A TINY PRINCE...", "...WHO LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT, A STORM CAUGHT HIS SHIP!" } },
+	{ "prince",       { "I LIVED ON A LITTLE MOON... A TINY PRINCE. THAT'S ME!", "AND I LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT... A STORM CAUGHT MY SHIP!" } },
+	{ "moon",         { "ON A LITTLE MOON LIVED A TINY PRINCE...", "...WHO LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT, A STORM CAUGHT HIS SHIP!" } },
+};
+const char* const NARRATOR_NAMES[NARRATOR_COUNT] = { "EPIC TRAILER", "DOCUMENTARY", "FAIRY TALE", "THE PRINCE", "THE MOON" };
+static int narratorChoice = 0;           // <- which narrator plays (see above)
+const float NARRATION_MUSIC_VOLUME = 30; // the menu song gets quieter while the narrator speaks
+
+// After the crash the prince gets a calm moment to look around before the giant starts the hunt
+const float HUNT_DELAY = 3.5f;           // seconds (team feedback: 2 to 5)
+
 const float JUMP_WINDOW = 3.0f;          // real seconds to press Space before the wave hits
 const float SLOW_MOTION = 0.15f;         // world speed while waiting for the jump (1 = normal)
 const float INTRO_BAR_HEIGHT = 70;       // black cinema bars, screen pixels
 
-// How long each shot lasts (seconds)
+// How long each shot lasts (seconds). The 3 narrated shots get longer if their voice line is longer.
 const float HOME_TIME = 3.8f;
 const float EXPLORE_TIME = 2.8f;
 const float STORM_TIME = 3.2f;
@@ -100,6 +125,14 @@ struct Intro
 	float jumpTimeLeft = 0;
 	int tries = 0;
 	string levelName;
+	float lineShotTime[INTRO_LINE_COUNT] = { HOME_TIME, EXPLORE_TIME, STORM_TIME };   // the narrated shots' lengths
+	float savedMusicVolume = -1;
+
+	// The calm moment after the intro, before the hunt
+	float huntDelay = 0;
+	bool calmHintShown = false;
+	float savedTrigger = 0;
+	bool restoreTrigger = false;
 
 	// Smoke trail behind the falling ship
 	Vector2f smoke[SMOKE_LENGTH];
@@ -134,12 +167,69 @@ static float IntroHash(int n)
 	return s - floor(s);
 }
 
+// ---- Narration (voice-over) ----
+static SoundBuffer narrationBuffers[INTRO_LINE_COUNT];
+static optional<Sound> narrationSounds[INTRO_LINE_COUNT];
+static int loadedNarrator = -2;
+
+static void LoadNarration()
+{
+	if (loadedNarrator == narratorChoice) return;
+	loadedNarrator = narratorChoice;
+	for (int i = 0; i < INTRO_LINE_COUNT; i++)
+	{
+		narrationSounds[i].reset();
+		if (narratorChoice < 0 || narratorChoice >= NARRATOR_COUNT) continue;
+		string path = string("assets/audio/narration/") + NARRATORS[narratorChoice].folder + "/line" + to_string(i + 1) + ".mp3";
+		if (narrationBuffers[i].loadFromFile(path))
+			narrationSounds[i].emplace(narrationBuffers[i]);
+	}
+}
+
+static const char* IntroLine(int line)
+{
+	if (narratorChoice >= 0 && narratorChoice < NARRATOR_COUNT) return NARRATORS[narratorChoice].lines[line];
+	return INTRO_LINES[line];
+}
+
+// The N key in the intro: the next narrator (after the last one: no voice, then back to the first)
+static void NextNarrator()
+{
+	narratorChoice++;
+	if (narratorChoice >= NARRATOR_COUNT) narratorChoice = -1;
+}
+
+static const char* NarratorName()
+{
+	if (narratorChoice >= 0 && narratorChoice < NARRATOR_COUNT) return NARRATOR_NAMES[narratorChoice];
+	return "NO VOICE";
+}
+
+static void StopNarration()
+{
+	for (int i = 0; i < INTRO_LINE_COUNT; i++)
+		if (narrationSounds[i].has_value()) narrationSounds[i]->stop();
+}
+
+static void RestoreMusicVolume(Intro& intro)
+{
+	if (intro.savedMusicVolume >= 0) game.audio.targetBeginSongVol = intro.savedMusicVolume;
+	intro.savedMusicVolume = -1;
+}
+
 static void StartIntroShot(Intro& intro, IntroShot shot)
 {
 	intro.shot = shot;
 	intro.shotTime = 0;
 	intro.cameraFrom = intro.cameraCenter;
 	intro.viewHeightFrom = intro.viewHeight;
+
+	// The narrated shots play their voice line; after the crash the music comes back up
+	int line = (shot == INTRO_HOME) ? 0 : (shot == INTRO_EXPLORE) ? 1 : (shot == INTRO_STORM) ? 2 : -1;
+	if (line >= 0 && narrationSounds[line].has_value())
+		narrationSounds[line]->play();
+	if (shot == INTRO_PARTS)
+		RestoreMusicVolume(intro);
 }
 
 static void MoveIntroCamera(Intro& intro, Vector2f target, float height, float t)
@@ -212,6 +302,17 @@ static void StartIntro(Intro& intro, LevelEnvironment& env, const string& levelN
 	else intro.wreckFeet = { 150, 500 };
 
 	intro.princePos = { intro.wreckFeet.x - 17.5f, intro.wreckFeet.y - 50 };
+
+	// Narration: each narrated shot lasts at least as long as its voice line (plus a breath)
+	LoadNarration();
+	for (int i = 0; i < INTRO_LINE_COUNT; i++)
+		if (narrationSounds[i].has_value())
+			intro.lineShotTime[i] = max(intro.lineShotTime[i], narrationBuffers[i].getDuration().asSeconds() + 0.5f);
+	if (narrationSounds[0].has_value())
+	{
+		intro.savedMusicVolume = game.audio.targetBeginSongVol;
+		game.audio.targetBeginSongVol = NARRATION_MUSIC_VOLUME;
+	}
 	StartIntroShot(intro, INTRO_HOME);
 }
 
@@ -224,6 +325,47 @@ static void EndIntro(Intro& intro, LevelEnvironment& env)
 	intro.timeScale = 1;
 	intro.gray = 0;
 	game.levelName = intro.levelName;
+	StopNarration();
+	RestoreMusicVolume(intro);
+
+	// The giant lost him in the storm: the wave is gone, and the hunt starts after a calm moment
+	ChaseWall* wave = FindIceWave(env);
+	if (wave)
+	{
+		wave->active = false;
+		wave->x = wave->startX;
+		intro.savedTrigger = wave->triggerX;
+		wave->triggerX = 1e9f;   // can't start yet (see UpdateCalmBeforeHunt)
+		intro.restoreTrigger = false;
+		intro.huntDelay = HUNT_DELAY;
+		intro.calmHintShown = false;
+	}
+}
+
+// Call every fixed step during normal play: the calm moment after the intro, then the giant starts the hunt
+static void UpdateCalmBeforeHunt(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
+{
+	ChaseWall* wave = FindIceWave(env);
+	if (!wave) return;
+	if (intro.huntDelay > 0)
+	{
+		if (!intro.calmHintShown)
+		{
+			ShowHint(hud, "WHERE AM I...?", 2.5f);
+			intro.calmHintShown = true;
+		}
+		intro.huntDelay -= dt;
+		if (intro.huntDelay <= 0)
+		{
+			wave->triggerX = -1e9f;   // start right now, wherever the prince is (the giant roars: "RUN!")
+			intro.restoreTrigger = true;
+		}
+	}
+	else if (intro.restoreTrigger && wave->active)
+	{
+		wave->triggerX = intro.savedTrigger;   // back to normal (used again after a respawn)
+		intro.restoreTrigger = false;
+	}
 }
 
 // ==========================================
@@ -241,8 +383,8 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 	float t = intro.shotTime;
 	Vector2f wreckTop = { intro.wreckFeet.x, intro.wreckFeet.y - 30 };
 
-	if (intro.shot == INTRO_HOME && t >= HOME_TIME) StartIntroShot(intro, INTRO_EXPLORE);
-	else if (intro.shot == INTRO_EXPLORE && t >= EXPLORE_TIME)
+	if (intro.shot == INTRO_HOME && t >= intro.lineShotTime[0]) StartIntroShot(intro, INTRO_EXPLORE);
+	else if (intro.shot == INTRO_EXPLORE && t >= intro.lineShotTime[1])
 	{
 		// Cut to the ice planet's sky, high above the crash site
 		intro.cameraCenter = { intro.wreckFeet.x + 500, 170 };
@@ -254,13 +396,13 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 	else if (intro.shot == INTRO_STORM)
 	{
 		// Shoved around by the wind, sputtering smoke; the camera shakes like it's handheld
-		float k = t / STORM_TIME;
+		float k = t / intro.lineShotTime[2];
 		intro.shipPos = { intro.wreckFeet.x + 1150 - k * 600 + sin(t * 7) * 30, -10 + k * 90 + sin(t * 11) * 18 };
 		intro.shipAngle = sin(t * 9) * 12;
 		intro.shake = 0.15f;
 		intro.shakeStrength = 5;
 		MoveIntroCamera(intro, { intro.wreckFeet.x + 560, 190 }, 600, k);
-		if (t >= STORM_TIME)
+		if (t >= intro.lineShotTime[2])
 		{
 			intro.fallFrom = intro.shipPos;
 			StartIntroShot(intro, INTRO_FALL);
@@ -377,12 +519,11 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 			intro.princeGrounded = true;
 			PlayLandSound(game.audio, false);
 		}
+		ChaseWall* wave = FindIceWave(env);   // the giant loses him in the storm and pulls back
+		if (wave && wave->active) wave->x -= 900 * dt;
 		if (t >= JUMP_OUT_TIME + 0.15f)
 		{
-			// Keep the wave a little behind the prince, then hand over control: RUN!
-			ChaseWall* wave = FindIceWave(env);
-			if (wave) wave->x = min(wave->x, intro.princePos.x - 380);
-			EndIntro(intro, env);
+			EndIntro(intro, env);   // control to the player; the hunt starts after a calm moment
 			return;
 		}
 	}
@@ -574,14 +715,14 @@ static void DrawIntroSpace(RenderTarget& target, const Intro& intro)
 	float angle = 0;
 	if (!explore)
 	{
-		float k = IntroEase((t - 0.6f) / (HOME_TIME - 0.6f));
+		float k = IntroEase((t - 0.6f) / (intro.lineShotTime[0] - 0.6f));
 		ship = IntroLerp({ moon.x - 20, moon.y - 170 }, { 520, 170 }, k);
 		ship.y -= sin(k * 3.14159f) * 60;
 		angle = -12 * k;
 	}
 	else
 	{
-		float k = t / EXPLORE_TIME;
+		float k = t / intro.lineShotTime[1];
 		ship = { 1150 - k * 1300, 240 + k * 140 + sin(t * 4) * 10 };
 		angle = -8;
 	}
@@ -630,15 +771,27 @@ static void DrawIntroBars(RenderTarget& target, const Intro& intro)
 	bottom.setPosition({ 0, HEIGHT - bar });
 	target.draw(bottom);
 
+	// Which narrator is playing, and how to change it (bottom-right, inside the bar)
+	if (bar > 30)
+	{
+		Text label(game.uiFont, string("NARRATOR: ") + NarratorName() + "     PRESS N FOR THE NEXT VOICE", 18);
+		FloatRect lb = label.getLocalBounds();
+		label.setOrigin({ lb.position.x + lb.size.x, lb.position.y + lb.size.y / 2 });
+		label.setPosition({ WIDTH - 24.f, HEIGHT - bar / 2 });
+		label.setFillColor(Color(200, 205, 220, 170));
+		target.draw(label);
+	}
+
 	// Which storybook line is showing (fades in and out with its shot)
 	int line = -1;
 	float shotLength = 1;
-	if (intro.shot == INTRO_HOME) { line = 0; shotLength = HOME_TIME; }
-	if (intro.shot == INTRO_EXPLORE) { line = 1; shotLength = EXPLORE_TIME; }
-	if (intro.shot == INTRO_STORM) { line = 2; shotLength = STORM_TIME; }
+	if (intro.shot == INTRO_HOME) line = 0;
+	if (intro.shot == INTRO_EXPLORE) line = 1;
+	if (intro.shot == INTRO_STORM) line = 2;
+	if (line >= 0) shotLength = intro.lineShotTime[line];
 	if (line < 0) return;
 	float a = min(1.f, intro.shotTime / 0.5f) * min(1.f, (shotLength - intro.shotTime) / 0.4f);
-	Text text(game.uiFont, INTRO_LINES[line], 30);
+	Text text(game.uiFont, IntroLine(line), 30);
 	FloatRect b = text.getLocalBounds();
 	text.setOrigin(b.position + b.size / 2.f);
 	text.setPosition({ WIDTH / 2.f, HEIGHT - 105.f });

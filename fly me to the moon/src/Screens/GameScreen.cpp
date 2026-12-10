@@ -190,8 +190,7 @@ static void FinishIntro()
 		player.velocity = { 0, 0 };
 		player.facing = 1;
 	}
-	else
-		ResetIceWave(env);       // skipped: the chase starts normally when he runs
+	// (EndIntro already pulled the ice wave back; the hunt starts after a calm moment, see UpdateCalmBeforeHunt)
 
 	// Back to the normal camera size, from where the intro left it
 	Vector2f center = camera.getCenter();
@@ -222,9 +221,19 @@ void HandleGameEvent(const Event& event)
 	if (!key)
 		return;
 
-	// During the intro: jump = jump out of the wreck, Esc = skip the intro
+	// During the intro: jump = jump out of the wreck, Esc = skip the intro, N = next narrator + start the intro again
 	if (IsIntroPlaying(intro))
 	{
+		if (key->code == KEY_NEXT_NARRATOR)
+		{
+			StopNarration();
+			RestoreMusicVolume(intro);
+			NextNarrator();
+			StartLevel(1);   // a fresh Level 1 (the crashed ship back in place)...
+			ResetHud(hud);
+			StartIntro(intro, env, LEVEL_NAMES[0]);   // ...and the intro from the beginning, with the new voice
+			return;
+		}
 		if (key->code == KEY_JUMP || key->code == Keyboard::Key::W || key->code == Keyboard::Key::Up)
 			intro.spacePressed = true;
 		if (key->code == Keyboard::Key::Escape)
@@ -407,6 +416,7 @@ void UpdateGameScreen(float deltaTime)
 				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
 					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
 				UpdateTutorialHints(tutorial, env, hud, player.shape.getGlobalBounds());   // one-time "how to" hints
+				UpdateCalmBeforeHunt(intro, env, hud, FIXED_STEP);   // after the intro: a calm moment, then the hunt
 				if (ShouldStartOutro(outro, env))
 				{
 					StartOutro(outro, env, hud, player.shape.getPosition(), camera.getCenter());
