@@ -5,7 +5,8 @@
 #include "../UI/ControlsPanel.h"
 #include "../../Environment.h"   // the team's levels
 #include "../../Movement.h"      // the team's player
-#include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up, hints)
+#include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up)
+#include "../Gameplay/TutorialHints.h"   // one-time hints: push, crystals, pull, buttons, lantern
 #include "../Gameplay/Outro.h"       // the ending cutscene: ride the friend to the ship
 #include <algorithm>
 
@@ -37,8 +38,9 @@ static bool showHitboxes = false;
 
 static Hud hud;
 static Creatures creatures;
+static TutorialHints tutorial;
 static Outro outro;
-static ControlsPanel howToPlay;        // shown once, the first time the player presses Start
+static ControlsPanel howToPlay;         // shown once, the first time the player presses Start
 static bool wasShowingControls = false;
 static float endingTimer = -1;           // counts down after the last level, then the credits roll
 static float cameraX = 0;                // smoothed camera position
@@ -53,6 +55,7 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	LoadLevel(env, levelNumber);
 	InitPlayer(player, env.spawnPoint);
 	ResetCreatures(creatures);
+	ResetTutorialHints(tutorial);
 	ResetOutro(outro, env);
 	accumulator = 0;
 	endingTimer = -1;
@@ -211,7 +214,8 @@ void UpdateGameScreen(float deltaTime)
 					UpdatePlayer(player, env, FIXED_STEP);
 				UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
 				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
-					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars, friend hints
+					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
+				UpdateTutorialHints(tutorial, env, hud, player.shape.getGlobalBounds());   // one-time "how to" hints
 				if (ShouldStartOutro(outro, env))
 					StartOutro(outro, env, hud, player.shape.getPosition(), camera.getCenter());
 			}
