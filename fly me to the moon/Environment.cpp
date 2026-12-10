@@ -244,7 +244,7 @@ static void BuildLevel1(LevelEnvironment& env)
     // (8) Friend pinned by a crystal: PULL the crystal off its leg (left)
     env.friendCrystalIndex = AddPushable(env, o + 4100.0f, 500.0f, 45.0f, 60.0f, PushStyle::Crystal, true);
     env.friendCrystalStartX = o + 4100.0f;
-    env.friendPos = { o + 4185.0f, 500.0f };
+    env.friendPos = { o + 4172.0f, 500.0f };   // close enough that the crystal sits on its leg
 
     // (10) Crate stuck in a recess under the exit ledge: PULL it out, use it as a step.
     //      Ledge top is 130 px above the floor (too high), crate top to ledge is only 80.
@@ -590,10 +590,10 @@ void UpdateEnvironmentForPlayer(LevelEnvironment& env, const FloatRect& playerBo
         }
     }
 
-    // Friend is free once its crystal has been pulled away from its leg
+    // Friend is free once its crystal has been moved off its leg (pulled away, or pushed)
     if (!env.friendFreed && env.friendCrystalIndex >= 0)
     {
-        if (env.pushables[env.friendCrystalIndex].position.x < env.friendCrystalStartX - 45.0f)
+        if (fabs(env.pushables[env.friendCrystalIndex].position.x - env.friendCrystalStartX) > 30.0f)
             env.friendFreed = true;
     }
 
@@ -993,16 +993,182 @@ static void DrawShipPart(RenderTarget& window, const ShipPart& part, float time)
     }
 }
 
-static void DrawFriend(RenderTarget& window, Vector2f base, float scale, uint8_t alpha = 255)
+// An oval (a circle stretched by rx / ry), optionally turned by "angle" degrees
+static void DrawOval(RenderTarget& window, Vector2f center, float rx, float ry, Color fill, float angle = 0.0f,
+    float outline = 0.0f, Color outlineColor = Color::Transparent)
 {
-    float w = 60.0f * scale, h = 70.0f * scale;
-    RectangleShape body({ w, h - w * 0.5f });
-    body.setPosition({ base.x - w * 0.5f, base.y - h + w * 0.5f });
-    body.setFillColor(Color(253, 220, 180, alpha));
-    window.draw(body);
-    DrawCircle(window, { base.x, base.y - h + w * 0.5f }, w * 0.5f, Color(253, 220, 180, alpha));
-    DrawCircle(window, { base.x - w * 0.18f, base.y - h * 0.6f }, 4.0f * scale, Color(240, 140, 50, alpha));
-    DrawCircle(window, { base.x + w * 0.18f, base.y - h * 0.6f }, 4.0f * scale, Color(240, 140, 50, alpha));
+    CircleShape c(rx);
+    c.setOrigin({ rx, rx });
+    c.setScale({ 1.0f, ry / rx });
+    c.setPosition(center);
+    c.setRotation(degrees(angle));
+    c.setFillColor(fill);
+    c.setOutlineThickness(outline);
+    c.setOutlineColor(outlineColor);
+    window.draw(c);
+}
+
+static Color WithAlpha(Color c, uint8_t alpha)
+{
+    c.a = (uint8_t)(c.a * alpha / 255);
+    return c;
+}
+
+// The small friend (same kind as the ice beast, but tiny and warm).
+// pinned = stuck under the crystal: cold pale fur, sad face, struggles now and then, one leg stretched left.
+// Otherwise warm: cream fur, orange inner glow, happy face.
+static void DrawFriend(RenderTarget& window, Vector2f base, float scale, uint8_t alpha = 255,
+    bool pinned = false, float time = 0.0f)
+{
+    float s = scale;
+    Color fur = pinned ? Color(205, 220, 238) : Color(255, 238, 218);
+    Color furShade = pinned ? Color(165, 185, 210) : Color(240, 200, 165);
+    Color dark = Color(60, 45, 55);
+
+    // Struggle in short bursts: a quick shiver, then rest
+    float shiver = 0.0f;
+    if (pinned && fmod(time, 1.8f) < 0.6f) shiver = sin(time * 45.0f) * 2.0f * s;
+    Vector2f c = { base.x + shiver, base.y - 27.0f * s };   // body centre
+
+    // Warm glow around it (the friend's "fire skin"). Added light, so it also glows in the dark cave.
+    if (!pinned)
+    {
+        for (int i = 0; i < 7; i++)   // many faint rings = soft light that fades out at the edge
+        {
+            CircleShape glow((52.0f - i * 6.0f) * s);
+            glow.setOrigin({ glow.getRadius(), glow.getRadius() });
+            glow.setPosition(c);
+            glow.setFillColor(WithAlpha(Color(28, 17, 5), alpha));
+            window.draw(glow, BlendAdd);
+        }
+    }
+
+    // Feet (the left one is stretched out under the crystal while pinned)
+    if (pinned)
+        DrawOval(window, { base.x - 30.0f * s, base.y - 6.0f * s }, 15.0f * s, 6.0f * s, WithAlpha(furShade, alpha));
+    else
+        DrawOval(window, { c.x - 12.0f * s, base.y - 5.0f * s }, 10.0f * s, 6.0f * s, WithAlpha(furShade, alpha));
+    DrawOval(window, { c.x + 12.0f * s, base.y - 5.0f * s }, 10.0f * s, 6.0f * s, WithAlpha(furShade, alpha));
+
+    // Ears, body and fluffy tufts on top
+    DrawTriangle(window, { c.x - 20.0f * s, c.y - 16.0f * s }, { c.x - 8.0f * s, c.y - 22.0f * s },
+        { c.x - 20.0f * s, c.y - 34.0f * s }, WithAlpha(pinned ? furShade : Color(250, 150, 70), alpha));
+    DrawTriangle(window, { c.x + 20.0f * s, c.y - 16.0f * s }, { c.x + 8.0f * s, c.y - 22.0f * s },
+        { c.x + 20.0f * s, c.y - 34.0f * s }, WithAlpha(pinned ? furShade : Color(250, 150, 70), alpha));
+    DrawOval(window, c, 26.0f * s, 25.0f * s, WithAlpha(fur, alpha), 0.0f, 2.0f * s, WithAlpha(furShade, alpha));
+    for (int i = -1; i <= 1; i++)
+        DrawCircle(window, { c.x + i * 9.0f * s, c.y - 23.0f * s }, 6.0f * s, WithAlpha(fur, alpha));
+
+    // Orange belly glow (only once it is free and warm)
+    if (!pinned)
+        DrawOval(window, { c.x, c.y + 8.0f * s }, 14.0f * s, 11.0f * s, WithAlpha(Color(255, 180, 100), alpha));
+
+    // Face
+    float eyeY = c.y - 6.0f * s;
+    if (pinned)
+    {
+        // sad eyes with worried brows, and a tear now and then
+        DrawCircle(window, { c.x - 9.0f * s, eyeY }, 4.0f * s, WithAlpha(dark, alpha));
+        DrawCircle(window, { c.x + 9.0f * s, eyeY }, 4.0f * s, WithAlpha(dark, alpha));
+        DrawCircle(window, { c.x - 8.0f * s, eyeY - 1.5f * s }, 1.3f * s, WithAlpha(Color::White, alpha));
+        DrawCircle(window, { c.x + 10.0f * s, eyeY - 1.5f * s }, 1.3f * s, WithAlpha(Color::White, alpha));
+        RectangleShape brow({ 9.0f * s, 2.0f * s });
+        brow.setFillColor(WithAlpha(dark, alpha));
+        brow.setPosition({ c.x - 14.0f * s, eyeY - 7.0f * s });
+        brow.setRotation(degrees(-18.0f));
+        window.draw(brow);
+        brow.setPosition({ c.x + 6.0f * s, eyeY - 10.0f * s });
+        brow.setRotation(degrees(18.0f));
+        window.draw(brow);
+        DrawBox(window, { c.x - 4.0f * s, c.y + 6.0f * s }, { 8.0f * s, 2.0f * s }, WithAlpha(dark, alpha));
+        float tear = fmod(time * 0.8f, 1.0f);
+        DrawCircle(window, { c.x + 12.0f * s, eyeY + 6.0f * s + tear * 14.0f * s }, 2.2f * s,
+            WithAlpha(Color(140, 210, 255, (uint8_t)(220 * (1.0f - tear))), alpha));
+    }
+    else
+    {
+        // happy closed eyes (^ ^), rosy cheeks, little open smile
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float ex = c.x + side * 9.0f * s;
+            DrawTriangle(window, { ex - 5.0f * s, eyeY + 2.0f * s }, { ex + 5.0f * s, eyeY + 2.0f * s },
+                { ex, eyeY - 4.0f * s }, WithAlpha(dark, alpha));
+            DrawTriangle(window, { ex - 3.0f * s, eyeY + 2.5f * s }, { ex + 3.0f * s, eyeY + 2.5f * s },
+                { ex, eyeY - 1.0f * s }, WithAlpha(fur, alpha));
+            DrawCircle(window, { ex + side * 4.0f * s, eyeY + 7.0f * s }, 3.5f * s, WithAlpha(Color(255, 150, 120, 160), alpha));
+        }
+        DrawOval(window, { c.x, c.y + 6.0f * s }, 4.0f * s, 3.0f * s, WithAlpha(Color(200, 80, 60), alpha));
+    }
+}
+
+// The ice beast: a big white fluffy yeti with glowing blue eyes, running right and breathing frost.
+// roaring = it has been stopped (cave entrance, fire wall): arms up, mouth wide open.
+static void DrawYeti(RenderTarget& window, Vector2f base, float height, float time, bool roaring)
+{
+    float s = height / 150.0f;
+    Color fur(238, 244, 250), furShade(196, 212, 230), outline(150, 175, 200);
+    Color face(150, 180, 212), dark(40, 50, 80);
+
+    float stride = roaring ? 0.0f : sin(time * 9.0f);
+    float bob = roaring ? sin(time * 30.0f) * 1.5f * s : -fabs(stride) * 6.0f * s;
+    Vector2f c = { base.x, base.y - 72.0f * s + bob };   // body centre
+
+    // Back arm, legs
+    float swing = roaring ? -150.0f : stride * 35.0f;
+    DrawOval(window, { c.x - 44.0f * s, c.y + 4.0f * s }, 14.0f * s, 32.0f * s, furShade, -swing * 0.6f);
+    DrawOval(window, { base.x - 20.0f * s - stride * 12.0f * s, base.y - 12.0f * s }, 18.0f * s, 13.0f * s, furShade);
+    DrawOval(window, { base.x + 20.0f * s + stride * 12.0f * s, base.y - 12.0f * s }, 18.0f * s, 13.0f * s, furShade);
+
+    // Body with fluffy tufts around the top and back
+    DrawOval(window, c, 58.0f * s, 64.0f * s, fur, 0.0f, 3.0f * s, outline);
+    for (int i = 0; i < 9; i++)
+    {
+        float ang = 3.14159f * (0.85f + i * 0.12f);   // from the back, over the top
+        DrawCircle(window, { c.x + cos(ang) * 54.0f * s, c.y + sin(ang) * 60.0f * s }, 11.0f * s, fur);
+    }
+    DrawOval(window, { c.x + 4.0f * s, c.y + 22.0f * s }, 34.0f * s, 30.0f * s, Color(248, 251, 253));
+
+    // Horns
+    DrawTriangle(window, { c.x - 22.0f * s, c.y - 52.0f * s }, { c.x - 6.0f * s, c.y - 58.0f * s },
+        { c.x - 26.0f * s, c.y - 84.0f * s }, Color(205, 215, 230));
+    DrawTriangle(window, { c.x + 10.0f * s, c.y - 58.0f * s }, { c.x + 26.0f * s, c.y - 52.0f * s },
+        { c.x + 24.0f * s, c.y - 84.0f * s }, Color(205, 215, 230));
+
+    // Face (looking right, where it runs)
+    Vector2f f = { c.x + 20.0f * s, c.y - 22.0f * s };
+    DrawOval(window, f, 30.0f * s, 25.0f * s, face);
+    for (int i = 0; i < 2; i++)
+    {
+        Vector2f e = { f.x - 10.0f * s + i * 22.0f * s, f.y - 6.0f * s };
+        DrawCircle(window, e, 10.0f * s, Color(90, 200, 255, 80));   // glow
+        DrawCircle(window, e, 5.5f * s, Color(60, 170, 230));
+        DrawCircle(window, { e.x + 1.5f * s, e.y - 1.5f * s }, 2.0f * s, Color::White);
+        RectangleShape brow({ 16.0f * s, 4.0f * s });
+        brow.setFillColor(dark);
+        brow.setPosition({ e.x - 8.0f * s, e.y - (i == 0 ? 12.0f : 6.0f) * s });
+        brow.setRotation(degrees(i == 0 ? 20.0f : -20.0f));
+        window.draw(brow);
+    }
+    float mouthH = roaring ? 14.0f + 3.0f * sin(time * 20.0f) : 6.0f;
+    Vector2f m = { f.x + 6.0f * s, f.y + 12.0f * s };
+    DrawOval(window, m, 13.0f * s, mouthH * s, dark);
+    DrawTriangle(window, { m.x - 9.0f * s, m.y - mouthH * s * 0.8f }, { m.x - 3.0f * s, m.y - mouthH * s * 0.8f },
+        { m.x - 6.0f * s, m.y }, Color::White);
+    DrawTriangle(window, { m.x + 3.0f * s, m.y - mouthH * s * 0.8f }, { m.x + 9.0f * s, m.y - mouthH * s * 0.8f },
+        { m.x + 6.0f * s, m.y }, Color::White);
+
+    // Front arm (swings while running, raised while roaring)
+    DrawOval(window, { c.x + 40.0f * s, c.y + 10.0f * s }, 15.0f * s, 32.0f * s, fur, swing, 2.0f * s, outline);
+
+    // Frost breath: puffs drift out of the mouth, grow and fade (cyan = ice, like the team's fireworks idea)
+    int puffs = roaring ? 18 : 10;
+    float reach = (roaring ? 110.0f : 60.0f) * s;
+    for (int i = 0; i < puffs; i++)
+    {
+        float u = fmod(time * 1.8f + i / (float)puffs, 1.0f);
+        Vector2f p = { m.x + 10.0f * s + u * reach, m.y + sin(time * 4.0f + i * 1.7f) * 8.0f * s * u - u * 10.0f * s };
+        DrawCircle(window, p, (3.0f + u * 9.0f) * s, Color(205, 240, 255, (uint8_t)(170 * (1.0f - u))));
+    }
 }
 
 static void DrawShip(RenderTarget& window, Vector2f base, bool crashed, bool glowing, float time)
@@ -1082,9 +1248,24 @@ static void DrawCrystalCluster(RenderTarget& window, Vector2f base, float scale,
     }
 }
 
-static void DrawChaseWall(RenderTarget& window, const ChaseWall& c, float time)
+// Top of the snowy ground under world x (so the beast walks on the ground, also through spike valleys)
+static float GroundYAt(const LevelEnvironment& env, float x)
+{
+    float y = 600.0f;
+    for (const SolidBlock& b : env.solidBlocks)
+        if (b.type == BlockType::SnowGround && x >= b.position.x && x <= b.position.x + b.size.x)
+            y = min(y, b.position.y);
+    return y;
+}
+
+static void DrawChaseWall(RenderTarget& window, const ChaseWall& c, const LevelEnvironment& env, float time)
 {
     FloatRect r = c.getBounds();
+
+    // Stopped at the end of its run (cave entrance) or by the friend's fire wall: it roars
+    bool stopped = (c.x >= c.stopX - 0.5f) || (c.isBeast && env.fireWallOn && c.x >= env.fireWallX - 10.5f);
+    Vector2f beastFeet = { c.x - 64.0f, GroundYAt(env, c.x - 64.0f) };
+
     if (!c.isBeast)
     {
         // Ice wave: a rolling wall of frost with a curling crest
@@ -1096,26 +1277,14 @@ static void DrawChaseWall(RenderTarget& window, const ChaseWall& c, float time)
             DrawCircle(window, { x, r.position.y + bob }, 24.0f - i * 1.5f, Color(235, 245, 250, 220));
         }
         DrawCircle(window, { r.position.x + r.size.x, r.position.y + 25.0f }, 28.0f, Color(245, 250, 255, 230));
+
+        // Level 1: the ice beast rides at the front of its wave
+        DrawYeti(window, beastFeet, 140.0f, time, stopped);
     }
     else
     {
-        // Beast placeholder (swap for the real sprite): big white furry block with angry eyes
-        float bob = sin(time * 6.0f) * 4.0f;
-        DrawBox(window, { r.position.x, r.position.y + 30.0f + bob }, { r.size.x, r.size.y }, Color(235, 242, 248), 3.0f,
-            Color(170, 190, 210));
-        DrawCircle(window, { r.position.x + r.size.x * 0.5f, r.position.y + 40.0f + bob }, r.size.x * 0.5f,
-            Color(235, 242, 248));
-        float ex = r.position.x + r.size.x * 0.62f, ey = r.position.y + 70.0f + bob;
-        DrawCircle(window, { ex, ey }, 6.0f, Color(60, 170, 230));
-        DrawCircle(window, { ex + 34.0f, ey }, 6.0f, Color(60, 170, 230));
-        RectangleShape brow({ 22.0f, 4.0f });
-        brow.setFillColor(Color(60, 70, 90));
-        brow.setPosition({ ex - 12.0f, ey - 16.0f });
-        brow.setRotation(degrees(20.0f));
-        window.draw(brow);
-        brow.setPosition({ ex + 26.0f, ey - 8.0f });
-        brow.setRotation(degrees(-20.0f));
-        window.draw(brow);
+        // Level 3: the ice beast itself (placeholder art until the artists' sprite arrives)
+        DrawYeti(window, beastFeet, 155.0f, time, stopped);
     }
 }
 
@@ -1330,15 +1499,42 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
         }
     }
 
-    // Level 1 friend: pinned, then runs off up-right and fades away
-    if (env.friendCrystalIndex >= 0 && env.friendRunTimer < 2.0f)
+    // Level 1 friend: pinned under the crystal. Once freed it warms up, hops for joy twice,
+    // then runs off to the right and fades away (it comes back in Level 3).
+    const float FRIEND_HOP_TIME = 0.8f;
+    const float FRIEND_RUN_TIME = 2.8f;
+    if (env.friendCrystalIndex >= 0 && env.friendRunTimer < FRIEND_RUN_TIME)
     {
         float t = env.friendRunTimer;
-        Vector2f pos = { env.friendPos.x + t * 260.0f, env.friendPos.y - t * 140.0f * (env.friendFreed ? 1.0f : 0.0f) };
-        uint8_t a = (uint8_t)(255 * (1.0f - t / 2.0f));
+        Vector2f pos = env.friendPos;
+        uint8_t a = 255;
         if (env.friendFreed)
-            DrawCircle(window, { pos.x, pos.y - 35.0f }, 55.0f, Color(255, 200, 120, (uint8_t)(a / 4)));  // glows warm
-        DrawFriend(window, pos, 1.0f, a);
+        {
+            if (t < FRIEND_HOP_TIME)
+                pos.y -= fabs(sin(t * 3.14159f / (FRIEND_HOP_TIME * 0.5f))) * 26.0f;   // two hops
+            else
+            {
+                float run = t - FRIEND_HOP_TIME;
+                pos.x += run * 230.0f;
+                pos.y -= fabs(sin(run * 12.0f)) * 7.0f;                            // bouncy little steps
+            }
+            if (t > FRIEND_RUN_TIME - 0.7f)
+                a = (uint8_t)(255 * (FRIEND_RUN_TIME - t) / 0.7f);
+
+            // Sparkles burst out when it is freed
+            for (int i = 0; i < 8 && t < 1.2f; i++)
+            {
+                float ang = i * 0.785f;
+                float d = 20.0f + t * 70.0f;
+                Vector2f p = { env.friendPos.x + cos(ang) * d, env.friendPos.y - 30.0f + sin(ang) * d * 0.7f };
+                CircleShape spark(5.0f * (1.2f - t) + 1.0f);
+                spark.setOrigin({ spark.getRadius(), spark.getRadius() });
+                spark.setPosition(p);
+                spark.setFillColor(Color(255, 210, 110, (uint8_t)(255 * (1.0f - t / 1.2f))));
+                window.draw(spark, BlendAdd);
+            }
+        }
+        DrawFriend(window, pos, 1.0f, a, !env.friendFreed, env.time);
     }
 
     // Gates first (they slide down behind the ground)
@@ -1381,7 +1577,7 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     }
 
     for (const ChaseWall& c : env.chasers)
-        if (c.active) DrawChaseWall(window, c, env.time);
+        if (c.active) DrawChaseWall(window, c, env, env.time);
 
     // Foreground snow (screen space again)
     window.setView(screenView);
