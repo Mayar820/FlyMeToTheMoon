@@ -17,6 +17,8 @@ struct Player
     bool isDragging = false; // Set to true when push/pull physics are added
     bool onIce = false;      // Tracks whether the player is standing on ice or snow
 
+    bool isPushingOrPulling = false;
+
     // ---- Animation / interaction state (ported from the animation branch) ----
     float facing = 1.f;
     int   hp = 3;
@@ -26,6 +28,8 @@ struct Player
     bool  isDying = false;                   // playing the death animation, respawn when deathTimer ends
     float deathTimer = 0.f;
     bool  inputLocked = false;               // true while a dialogue is open
+
+    
 };
 
 void InitPlayer(Player& player, sf::Vector2f spawnPos);

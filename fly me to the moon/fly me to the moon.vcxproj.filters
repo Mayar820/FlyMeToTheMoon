@@ -143,36 +143,39 @@
     <ClInclude Include="Interaction.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\Gameplay\Creatures.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <Image Include="assets\player\hurt_death\hurt_01.png">
-      <Filter>assets\player\hurt_death</Filter>
-    </Image>
-    <Image Include="assets\player\hurt_death\death_01.png">
-      <Filter>assets\player\hurt_death</Filter>
-    </Image>
-    <Image Include="assets\player\idle\idle_01.png">
+    <Image Include="..\prince_assets_for_game\assets\player\idle\idle_01.png">
       <Filter>assets\player\idle</Filter>
     </Image>
-    <Image Include="assets\player\idle\idle_02.png">
+    <Image Include="..\prince_assets_for_game\assets\player\idle\idle_02.png">
       <Filter>assets\player\idle</Filter>
     </Image>
-    <Image Include="assets\player\interaction\interact_02.png">
+    <Image Include="..\prince_assets_for_game\assets\player\interaction\interact_01.png">
       <Filter>assets\player\interaction</Filter>
     </Image>
-    <Image Include="assets\player\interaction\interact_01.png">
+    <Image Include="..\prince_assets_for_game\assets\player\interaction\interact_02.png">
       <Filter>assets\player\interaction</Filter>
     </Image>
-    <Image Include="assets\player\jump\jump_01.png">
+    <Image Include="..\prince_assets_for_game\assets\player\hurt_death\hurt_01.png">
+      <Filter>assets\player\hurt_death</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\hurt_death\death_01.png">
+      <Filter>assets\player\hurt_death</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\jump\jump_02.png">
       <Filter>assets\player\jump</Filter>
     </Image>
-    <Image Include="assets\player\jump\jump_02.png">
+    <Image Include="..\prince_assets_for_game\assets\player\jump\jump_01.png">
       <Filter>assets\player\jump</Filter>
     </Image>
-    <Image Include="assets\player\run\run_01.png">
+    <Image Include="..\prince_assets_for_game\assets\player\run\run_02.png">
       <Filter>assets\player\run</Filter>
     </Image>
-    <Image Include="assets\player\run\run_02.png">
+    <Image Include="..\prince_assets_for_game\assets\player\run\run_01.png">
       <Filter>assets\player\run</Filter>
     </Image>
   </ItemGroup>

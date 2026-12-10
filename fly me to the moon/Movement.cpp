@@ -20,6 +20,7 @@ void InitPlayer(Player& player, sf::Vector2f spawnPos)
     player.isWalking = false;
     player.isDragging = false;
     player.onIce = false;
+    player.isPushingOrPulling = false;
 
     player.facing = 1.f;
     player.hp = player.maxHp;
@@ -111,6 +112,7 @@ static void HurtPlayer(Player& player, GameAudio& audio, bool iceDamage)
 
 void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float dt)
 {
+    player.isPushingOrPulling = false;
     // Tick the animation / hurt timers.
     player.invulnTimer = std::max(0.f, player.invulnTimer - dt);
     player.stunTimer = std::max(0.f, player.stunTimer - dt);
@@ -155,8 +157,8 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
             dir += 1.f;
     }
 
-    if (canAct && dir != 0.f)
-        player.facing = dir;
+
+
 
     // While stunned keep the knockback velocity instead of overwriting it from input.
     if (player.stunTimer <= 0.f)
@@ -202,6 +204,9 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
         }
     }
 
+    if (canAct && dir != 0.f && pulledIndex < 0)
+        player.facing = dir;
+
     player.shape.move({ player.velocity.x * dt, 0.f });
     if (player.shape.getPosition().x < 0.f)
         player.shape.setPosition({ 0.f, player.shape.getPosition().y });
@@ -213,7 +218,11 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
         if (i == pulledIndex) continue;
         sf::FloatRect pBox = player.shape.getGlobalBounds();
         sf::FloatRect o = env.pushables[i].getBounds();
+
         if (!pBox.findIntersection(o)) continue;
+
+        float oldObjectX = env.pushables[i].getBounds().position.x;
+
         if (player.velocity.x > 0.f)
         {
             MovePushable(env, i, (pBox.position.x + pBox.size.x) - o.position.x);
@@ -224,6 +233,11 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
             MovePushable(env, i, pBox.position.x - (o.position.x + o.size.x));
             pushedObject = true;
         }
+
+        float newObjectX = env.pushables[i].getBounds().position.x;
+        if (std::fabs(newObjectX - oldObjectX) > 0.01f)
+            player.isPushingOrPulling = true;
+
         ResolveHorizontal(player, env.pushables[i].getBounds());
     }
 
@@ -240,7 +254,15 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
     if (pulledIndex >= 0)
     {
         float moved = player.shape.getPosition().x - oldBox.position.x;
+
+        float oldObjectX = env.pushables[pulledIndex].getBounds().position.x;
+
         MovePushable(env, pulledIndex, moved);
+
+        float newObjectX = env.pushables[pulledIndex].getBounds().position.x;
+
+        if (std::fabs(newObjectX - oldObjectX) > 0.01f)
+            player.isPushingOrPulling = true;
     }
 
     // 4. Apply gravity, resolve floors, and record whether the surface is ice or snow
@@ -269,6 +291,29 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
     {
         if (g.isSolid() && ResolveVertical(player, g.getBounds()))
             player.onIce = true;
+    }
+
+    // FIX: a platform moving DOWN drops faster than gravity pulls the player at first, so the feet end
+    // up a hair above it, "grounded" flips to false and the jump/fall animation plays. If we were standing
+    // last tick and the platform top is only a tiny gap below the feet, snap back onto it.
+    if (wasGrounded && !player.isGrounded && player.velocity.y >= 0.f)
+    {
+        for (const MovingPlatform& mp : env.movingPlatforms)
+        {
+            const sf::FloatRect feetBox = player.shape.getGlobalBounds();
+            const sf::FloatRect top = mp.getBounds();
+            const bool overlapsX = feetBox.position.x + feetBox.size.x > top.position.x &&
+                feetBox.position.x < top.position.x + top.size.x;
+            const float gap = top.position.y - (feetBox.position.y + feetBox.size.y);   // > 0 = platform is below the feet
+            const float maxGap = std::max(0.f, mp.lastDelta.y) + 2.f;                  // one tick of platform travel + margin
+            if (overlapsX && gap >= -1.f && gap <= maxGap)
+            {
+                player.shape.setPosition({ feetBox.position.x + mp.lastDelta.x, top.position.y - feetBox.size.y });
+                player.velocity.y = 0.f;
+                player.isGrounded = true;
+                break;
+            }
+        }
     }
 
     // Trigger the right landing sound (ice vs. snow) when touching down from a fall

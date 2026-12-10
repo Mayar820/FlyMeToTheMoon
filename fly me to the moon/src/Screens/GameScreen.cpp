@@ -60,15 +60,18 @@ static float cameraX = 0;                // smoothed camera position
 static int shownLevel = 1;               // level whose name the HUD shows
 
 // ---- Player animation (ported from the animation branch) ----
-constexpr float PLAYER_DRAW_HEIGHT = PRINCE_DRAW_HEIGHT;   // how tall the sprite is drawn (Environment.h: the prince is tiny)
+constexpr float PLAYER_DRAW_HEIGHT = PRINCE_DRAW_HEIGHT * 326.f / (326.f - 47.f);   // whole frame (with the empty space under
+                                             // the feet) so the visible prince is PRINCE_DRAW_HEIGHT tall: he stays tiny
 constexpr bool  ART_FACES_RIGHT = true;      // false if the player PNGs face left
+constexpr float PLAYER_FOOT_PADDING = 47.f;  // transparent pixels BELOW the feet in every player PNG (without this the sprite floats)
 
 static Texture playerBlankTexture;           // keeps the sprite valid before the real frames load
 static std::unique_ptr<Sprite> playerSprite;
 static std::unique_ptr<Animator> animator;
 static bool playerArtLoaded = false;
-static float playerSpriteScale = 1.f;
-static float interactAnimTimer = 0.f;        // how long the "interact" animation still plays
+
+//static float playerSpriteScale = 1.f;
+
 static DialogueState dialogue;               // open dialogue, if any
 
 
@@ -243,7 +246,6 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	endingTimer = -1;
 	shownLevel = levelNumber;
 	dialogue = DialogueState{};
-	interactAnimTimer = 0.f;
 	game.levelName = LEVEL_NAMES[levelNumber - 1];
 	for (int i = 0; i < PART_COUNT && i < (int)env.parts.size(); i++)
 		game.collectedParts[i] = env.parts[i].collected || (keepHudParts && game.collectedParts[i]);
@@ -281,7 +283,7 @@ void StartGameScreen()
 	{
 		(void)playerBlankTexture.resize({ 1, 1 });
 		playerSprite = std::make_unique<Sprite>(playerBlankTexture);
-		animator = std::make_unique<Animator>(*playerSprite);
+		animator = std::make_unique<Animator>(*playerSprite, PLAYER_FOOT_PADDING);
 	}
 	if (!playerArtLoaded)
 	{
@@ -292,15 +294,17 @@ void StartGameScreen()
 			{ dir + "run/run_01.png", dir + "run/run_02.png" }, 0.15f);
 		animator->loadClip("jump", { dir + "jump/jump_01.png" }, 0.12f, false);
 		animator->loadClip("fall", { dir + "jump/jump_02.png" }, 0.12f, false);
+
 		animator->loadClip("interact",
-			{ dir + "interaction/interact_01.png", dir + "interaction/interact_02.png" }, 0.15f, false);
+			{ dir + "interaction/interact_01.png",
+			  dir + "interaction/interact_02.png" }, 0.15f, true);
+
 		animator->loadClip("hurt", { dir + "hurt_death/hurt_01.png" }, 0.10f);
 		animator->loadClip("death", { dir + "hurt_death/death_01.png" }, 0.30f, false);
 
 		playerArtLoaded = idleOk && animator->hasClip("idle");
-		if (playerArtLoaded)
-			playerSpriteScale = PLAYER_DRAW_HEIGHT / static_cast<float>(animator->frameSize("idle").y);
-		else
+
+		if (!playerArtLoaded)
 			std::cout << "Player art not found under \"assets/player/\" (drawing the yellow hitbox instead)\n";
 	}
 	animator->play("idle");
@@ -416,13 +420,11 @@ void HandleGameEvent(const Event& event)
 
 	if (key->code == Keyboard::Key::Escape) ChangeScreen(TITLE_SCREEN);
 
-	// F: advance a dialogue or interact with a lever / ship part / dialogue zone.
+	// F: advance dialogue or interact with a lever / ship part / dialogue zone.
 	if (key->code == Keyboard::Key::F)
 	{
 		if (dialogue.active || IsNearInteractable(player, env))
 		{
-			if (player.isGrounded && !player.isDying)
-				interactAnimTimer = 0.35f;
 			HandleInteract(player, env, dialogue);
 		}
 		return;
@@ -442,12 +444,11 @@ void HandleGameEvent(const Event& event)
 	if (key->code == Keyboard::Key::Num2) StartLevel(2);
 	if (key->code == Keyboard::Key::Num3) StartLevel(3);
 	if (key->code == Keyboard::Key::H) showHitboxes = !showHitboxes;
-	if (key->code == Keyboard::Key::R)   // back to the last lantern
+	if (key->code == Keyboard::Key::R)
 	{
 		InitPlayer(player, env.spawnPoint);
 		OnPlayerRespawn(env);
 		dialogue = DialogueState{};
-		interactAnimTimer = 0.f;
 	}
 }
 
@@ -456,7 +457,7 @@ static void UpdatePlayerAnimation(float deltaTime)
 {
 	if (!animator) return;
 
-	interactAnimTimer = max(0.f, interactAnimTimer - deltaTime);
+
 
 	const bool outroPlaying = IsOutroPlaying(outro);
 	const bool moving = fabs(player.velocity.x) > 10.f;
@@ -464,7 +465,10 @@ static void UpdatePlayerAnimation(float deltaTime)
 	string clip = "idle";
 	if (player.isDying)                          clip = "death";
 	else if (player.stunTimer > 0.f)             clip = "hurt";
-	else if (interactAnimTimer > 0.f && player.isGrounded) clip = "interact";
+
+	else if (player.isPushingOrPulling)
+		clip = "interact";
+
 	else if (!player.isGrounded && !outroPlaying) clip = (player.velocity.y < 0.f) ? "jump" : "fall";
 	else if (moving && !outroPlaying)             clip = "run";
 
@@ -476,17 +480,27 @@ static void UpdatePlayerAnimation(float deltaTime)
 	const Vector2f size = player.shape.getSize();
 	Vector2f feet = { pos.x + size.x / 2.f, pos.y + size.y };
 
-	const float flip = (player.facing >= 0.f) == ART_FACES_RIGHT ? 1.f : -1.f;
-	playerSprite->setScale({ flip * playerSpriteScale, playerSpriteScale });
+
+	const float flip =
+		(player.facing >= 0.f) == ART_FACES_RIGHT ? 1.f : -1.f;
+
+	// Normalize every animation frame independently.
+	const float frameHeight =
+		static_cast<float>(animator->currentFrameSize().y);
+
+	const float scale = PLAYER_DRAW_HEIGHT / frameHeight;
+
+	playerSprite->setScale({ flip * scale, scale });
+
 
 	// Tip over during the death animation, then lie still until the respawn.
 	if (player.isDying)
 	{
 		const float elapsed = PlayerDeathTime - player.deathTimer;
 		const float t = min(1.f, max(0.f, elapsed / 0.25f));
-		playerSprite->setRotation(degrees(-90.f * player.facing * t));
-		// Rotating around the feet would sink half the body into the floor, so lift it a little.
-		feet.y -= (playerSprite->getLocalBounds().size.x * playerSpriteScale / 2.f) * t;
+
+		playerSprite->setRotation(degrees(0.f));
+
 	}
 	else
 	{
