@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TextFx.h"
+#include "LevelAnchors.h"   // where things sit in the level and in the team's art (one place)
 
 // ==========================================
 // WORD MOMENTS: where each game word goes, and how it sits there
@@ -105,7 +106,7 @@ static void WordRun(Vector2f princeOnScreen)
 //    to the left (the pull direction) and fades quickly, with the E key on the crystal.
 static void WordHelp(Vector2f friendPos)
 {
-	friendPos += Px(0, -32);   // the friend is drawn a little above friendPos
+	friendPos.y -= FRIEND_DRAWN_ABOVE;   // the friend is drawn a little above friendPos (LevelAnchors.h)
 	FxWord w = NewPathWord(LOOK_SOFT, MOTION_SHIVER, true, 1.4f);
 	w.tag = "help";
 	PathShape s;
@@ -153,7 +154,7 @@ static void WordSnap(const FloatRect& crystal)
 
 static void WordYay(Vector2f friendPos)
 {
-	friendPos += Px(0, -32);
+	friendPos.y -= FRIEND_DRAWN_ABOVE;
 	FxWord w = NewPathWord(LOOK_GOLD, MOTION_POP, true, 1.0f, 0.35f);
 	PathShape s;
 	s.sizeStart = 48;  s.sizeEnd = 48;

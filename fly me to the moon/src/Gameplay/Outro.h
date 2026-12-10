@@ -8,6 +8,7 @@
 #include "../Core/Game.h"
 #include "../UI/Hud.h"
 #include "WordMoments.h"   // WHOOSH / KA-CHUNK / VROOM words
+#include "LevelAnchors.h"  // the ground, the fire wall and what to fly over, read from the level (no fixed positions)
 
 using namespace sf;
 using namespace std;
@@ -34,7 +35,7 @@ enum OutroEnding { ENDING_SHIP_AT_LEVEL_END, ENDING_BACK_TO_CRASH_SITE };
 
 static OutroEnding outroEnding = ENDING_BACK_TO_CRASH_SITE;   // <- which ending to play (try both)
 
-const float OUTRO_GROUND_Y = 460;          // Level 3's last ground (where the fire wall is)
+const float OUTRO_CLEARANCE = 300;         // the friend flies at least this high above anything solid below it
 const float LETTERBOX_HEIGHT = 70;         // black cinema bars, screen pixels
 const float NORMAL_VIEW_HEIGHT = 600;      // same as GameScreen's VIEW_HEIGHT
 
@@ -64,6 +65,8 @@ struct Outro
 	float time = 0;
 	bool jumpPressed = false;
 	bool finished = false;
+
+	float groundY = 460;         // the ground where the ending starts (by the fire wall), read from the level
 
 	// The friend (its feet) and the prince (top-left of his box)
 	Vector2f friendFeet;
@@ -206,13 +209,20 @@ static bool ShouldStartOutro(const Outro& outro, const LevelEnvironment& env)
 	return true;
 }
 
+// A height to fly at over x: the wanted height, or higher if anything solid nearby is in the way
+static float FlightHeight(const LevelEnvironment& env, float x, float wanted)
+{
+	return min(wanted, LevelHighestTop(env, x - 300, x + 300) - OUTRO_CLEARANCE);
+}
+
 static void StartOutro(Outro& outro, LevelEnvironment& env, Hud& hud, Vector2f playerPos, Vector2f cameraCenter)
 {
 	outro = Outro();
 	env.outroDrawsFriend = true;
-	outro.friendFeet = { env.fireWallX + 70, OUTRO_GROUND_Y };
+	outro.groundY = LevelGroundY(env, playerPos.x + 17.5f);
+	outro.friendFeet = { env.fireWallX + 70, LevelGroundY(env, env.fireWallX + 70) };
 	outro.friendFrom = outro.friendFeet;
-	outro.princePos = { playerPos.x, OUTRO_GROUND_Y - 45 };
+	outro.princePos = { playerPos.x, outro.groundY - 45 };
 	outro.cameraCenter = cameraCenter;
 
 	// Which ship do we fly to?
@@ -220,24 +230,34 @@ static void StartOutro(Outro& outro, LevelEnvironment& env, Hud& hud, Vector2f p
 	for (int i = 0; i < (int)env.decor.size(); i++)
 		if (env.decor[i].type == wanted) { outro.shipIndex = i; outro.shipFeet = env.decor[i].position; break; }
 
-	// The flight path (world points the friend flies through)
-	Vector2f start = { outro.princePos.x, 80 };
+	// The flight path (world points the friend flies through). It is worked out from the level itself, so it
+	// still fits when the levels change: a gentle arc between the start and the ship, lifted wherever
+	// something solid (mountains, cave roofs, rocks) would be in the way.
+	Vector2f start = { outro.princePos.x, outro.groundY - 380 };
 	if (outroEnding == ENDING_BACK_TO_CRASH_SITE)
 	{
 		// Back over Level 3, the giant mountains, high over the crystal cave, down to the crash site
-		Vector2f points[] = { start, { 10200, 60 }, { 7600, 30 }, { 5300, -60 }, { 3500, -190 }, { 1900, -150 },
-			{ outro.shipFeet.x + 420, 120 } };
+		Vector2f end = { outro.shipFeet.x + 420, outro.shipFeet.y - 340 };
+		const float stops[5] = { 0.2f, 0.42f, 0.62f, 0.8f, 0.92f };
+		outro.path[0] = start;
+		for (int i = 0; i < 5; i++)
+		{
+			float x = start.x + (end.x - start.x) * stops[i];
+			float arc = start.y + (end.y - start.y) * stops[i] - sinf(stops[i] * 3.14159f) * 170;
+			outro.path[i + 1] = { x, FlightHeight(env, x, arc) };
+		}
+		outro.path[6] = end;
 		outro.pathCount = 7;
-		for (int i = 0; i < outro.pathCount; i++) outro.path[i] = points[i];
 		outro.flightTime = FLIGHT_TIME_BACK;
 	}
 	else
 	{
 		// A loop up over the chase route, then down to the ship at the end of the level
-		Vector2f points[] = { start, { start.x - 700, -80 }, { start.x - 1500, -140 }, { start.x - 1300, -20 },
-			{ start.x - 300, 20 }, { outro.shipFeet.x - 260, 140 } };
+		Vector2f points[] = { start, { start.x - 700, start.y - 160 }, { start.x - 1500, start.y - 220 },
+			{ start.x - 1300, start.y - 100 }, { start.x - 300, start.y - 60 }, { outro.shipFeet.x - 260, outro.shipFeet.y - 320 } };
 		outro.pathCount = 6;
-		for (int i = 0; i < outro.pathCount; i++) outro.path[i] = points[i];
+		for (int i = 0; i < outro.pathCount; i++)
+			outro.path[i] = { points[i].x, (i == 0) ? points[i].y : FlightHeight(env, points[i].x, points[i].y) };
 		outro.flightTime = FLIGHT_TIME_SHORT;
 	}
 
@@ -269,11 +289,11 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	if (outro.shot == SHOT_QUIET)
 	{
 		// The friend hops over to the prince; the camera pushes in on the two of them
-		Vector2f to = { outro.princePos.x - 120, OUTRO_GROUND_Y };
+		Vector2f to = { outro.princePos.x - 120, LevelGroundY(env, outro.princePos.x - 120) };
 		float walk = Ease(t / 2.2f);
 		outro.friendFeet = LerpPoint(outro.friendFrom, to, walk);
 		if (walk < 1) outro.friendFeet.y -= fabs(sin(t * 9)) * 10;
-		MoveCamera(outro, { (to.x + princeCenter.x) / 2, 390 }, 470, t / QUIET_TIME);
+		MoveCamera(outro, { (to.x + princeCenter.x) / 2, outro.groundY - 70 }, 470, t / QUIET_TIME);
 		if (t >= QUIET_TIME) StartShot(outro, SHOT_JUMP_ON);
 	}
 	else if (outro.shot == SHOT_JUMP_ON)
@@ -309,7 +329,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 			float rise = Ease((t - 0.85f) / (TAKEOFF_TIME - 0.85f));
 			outro.friendFeet = LerpPoint(outro.friendFrom, outro.path[0], rise);
 		}
-		MoveCamera(outro, { outro.friendFeet.x, min(outro.friendFeet.y + 40, 390.f) }, 650, t / TAKEOFF_TIME);
+		MoveCamera(outro, { outro.friendFeet.x, min(outro.friendFeet.y + 40, outro.groundY - 70) }, 650, t / TAKEOFF_TIME);
 		if (t >= TAKEOFF_TIME) StartShot(outro, SHOT_FLIGHT);
 	}
 	else if (outro.shot == SHOT_FLIGHT)
@@ -322,7 +342,8 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 		float zoomOut = sin(clamp(k, 0.f, 1.f) * 3.14159f);  // wide in the middle of the flight
 		float height = 650 + 450 * zoomOut;
 		float lead = (outro.path[outro.pathCount - 1].x < outro.path[0].x) ? -ViewWidth(height) * 0.18f : ViewWidth(height) * 0.12f;
-		float centerY = min(outro.friendFeet.y + height * 0.12f, 700 - height / 2);   // never show below the ground
+		float below = LevelGroundY(env, outro.friendFeet.x, outro.groundY) + 240;   // how far down the view may reach here
+		float centerY = min(outro.friendFeet.y + height * 0.12f, below - height / 2);   // never show below the ground
 		outro.cameraCenter = { outro.friendFeet.x + lead * zoomOut, centerY };
 		outro.viewHeight = height;
 		if (t >= outro.flightTime)

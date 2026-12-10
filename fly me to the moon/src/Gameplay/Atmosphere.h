@@ -7,6 +7,7 @@
 #include <algorithm>
 #include "../../Environment.h"   // the team's levels: zones, lanterns, cave, fire wall, chasers
 #include "../Core/Game.h"
+#include "LevelAnchors.h"   // zones, the cave, lantern flames, read from the level (one place)
 
 using namespace sf;
 using namespace std;
@@ -188,7 +189,7 @@ static bool OnSnowGround(const LevelEnvironment& env, float feetX, float feetY)
 
 static bool InCave(const LevelEnvironment& env, float x)
 {
-	return env.caveEndX > env.caveStartX && x > env.caveStartX && x < env.caveEndX;
+	return LevelInCave(env, x);
 }
 
 // The look of the place the camera is looking at
@@ -196,13 +197,13 @@ static AtmosphereLook ZoneLook(const LevelEnvironment& env, float x)
 {
 	// Along the world: morning (Level 1) -> giant mountains (Level 2) -> dusk (Level 3)
 	AtmosphereLook look = MOOD_MORNING;
-	float toGiants = AtmoClamp01((x - (LEVEL2_START - ATMO_ZONE_FADE)) / ATMO_ZONE_FADE);
+	float toGiants = AtmoClamp01((x - (LevelStartX(2) - ATMO_ZONE_FADE)) / ATMO_ZONE_FADE);
 	look = LerpLook(look, MOOD_GIANTS, toGiants);
-	float toDusk = AtmoClamp01((x - (LEVEL3_START - ATMO_ZONE_FADE)) / ATMO_ZONE_FADE);
+	float toDusk = AtmoClamp01((x - (LevelStartX(3) - ATMO_ZONE_FADE)) / ATMO_ZONE_FADE);
 	look = LerpLook(look, MOOD_DUSK, toDusk);
 
 	// Inside the cave
-	if (env.caveEndX > env.caveStartX)
+	if (LevelHasCave(env))
 	{
 		float inside = min(x - env.caveStartX, env.caveEndX - x);
 		float cave = AtmoClamp01((inside + 150) / 300);
@@ -332,7 +333,7 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 		if (c.isLit && !a.lanternWasLit[i])
 		{
 			LanternFlare f;
-			f.position = { c.position.x + 16, c.position.y - 72 };
+			f.position = LanternFlame(c);
 			a.flares.push_back(f);
 		}
 		a.lanternWasLit[i] = c.isLit;
@@ -517,7 +518,7 @@ static void DrawAtmosphereWorld(RenderTarget& target, const Atmosphere& a, const
 	{
 		if (!c.isLit || c.position.x < left || c.position.x > right) continue;
 		float flicker = 0.88f + 0.12f * sinf(a.time * 9 + c.position.x) * sinf(a.time * 3.7f + c.position.x * 0.3f);
-		Vector2f lamp = { c.position.x + 16, c.position.y - 72 };
+		Vector2f lamp = LanternFlame(c);
 		DrawSoftLight(target, lamp, LANTERN_LIGHT_RADIUS * flicker, LANTERN_LIGHT_RADIUS * flicker, Color(255, 185, 105, 60));
 		DrawSoftLight(target, { lamp.x, c.position.y }, 130 * flicker, 24, Color(255, 190, 110, 50));
 	}
@@ -538,7 +539,7 @@ static void DrawAtmosphereWorld(RenderTarget& target, const Atmosphere& a, const
 	}
 
 	// Glowing motes drifting in the cave air
-	if (a.look.motes > 0.02f && env.caveEndX > env.caveStartX && right > env.caveStartX && left < env.caveEndX)
+	if (a.look.motes > 0.02f && LevelHasCave(env) && right > env.caveStartX && left < env.caveEndX)
 	{
 		float width = env.caveEndX - env.caveStartX;
 		for (int i = 0; i < 60; i++)
