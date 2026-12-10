@@ -1,11 +1,13 @@
 #include "GameScreen.h"
 #include "../Core/Game.h"
+#include "../Core/Controls.h"
 #include "../UI/Hud.h"
 #include "../UI/ControlsPanel.h"
 #include "../../Environment.h"   // the team's levels
 #include "../../Movement.h"      // the team's player
 #include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up)
 #include "../Gameplay/TutorialHints.h"   // one-time hints: push, crystals, pull, buttons, lantern
+#include "../Gameplay/Outro.h"       // the ending cutscene: ride the friend to the ship
 #include <algorithm>
 
 // ==========================================
@@ -37,6 +39,7 @@ static bool showHitboxes = false;
 static Hud hud;
 static Creatures creatures;
 static TutorialHints tutorial;
+static Outro outro;
 static ControlsPanel howToPlay;         // shown once, the first time the player presses Start
 static bool wasShowingControls = false;
 static float endingTimer = -1;           // counts down after the last level, then the credits roll
@@ -53,6 +56,7 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	InitPlayer(player, env.spawnPoint);
 	ResetCreatures(creatures);
 	ResetTutorialHints(tutorial);
+	ResetOutro(outro, env);
 	accumulator = 0;
 	endingTimer = -1;
 	shownLevel = levelNumber;
@@ -120,7 +124,29 @@ void HandleGameEvent(const Event& event)
 	if (!key)
 		return;
 
+	// During the ending: jump = climb onto the friend, Esc = skip to the credits
+	if (IsOutroPlaying(outro))
+	{
+		if (key->code == KEY_JUMP || key->code == Keyboard::Key::W || key->code == Keyboard::Key::Up)
+			outro.jumpPressed = true;
+		if (key->code == Keyboard::Key::Escape)
+		{
+			outro.shot = SHOT_NONE;
+			outro.finished = true;
+		}
+		return;
+	}
+
 	if (key->code == Keyboard::Key::Escape) ChangeScreen(TITLE_SCREEN);
+
+	// Test the ending: the end of Level 3 with the big button already pressed (walk right to the fin)
+	if (key->code == Keyboard::Key::Num4)
+	{
+		StartLevel(3);
+		for (Button& b : env.buttons)
+			if (b.targetId == env.fireButtonId) b.isPressed = true;
+		player.shape.setPosition({ env.fireWallX + 300, 400 });
+	}
 
 	// The team's debug keys
 	if (key->code == Keyboard::Key::Num1) StartLevel(1);
@@ -177,17 +203,40 @@ void UpdateGameScreen(float deltaTime)
 		while (accumulator >= FIXED_STEP)
 		{
 			UpdateEnvironment(env, FIXED_STEP);
-			if (!env.gameCompleted)
-				UpdatePlayer(player, env, FIXED_STEP);
-			UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
-			UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
-				cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
-			UpdateTutorialHints(tutorial, env, hud, player.shape.getGlobalBounds());   // one-time "how to" hints
+			if (IsOutroPlaying(outro))
+			{
+				UpdateOutro(outro, env, hud, FIXED_STEP);   // the ending moves the prince, the friend and the camera
+				player.shape.setPosition(outro.princePos);
+			}
+			else
+			{
+				if (!env.gameCompleted)
+					UpdatePlayer(player, env, FIXED_STEP);
+				UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
+				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
+					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
+				UpdateTutorialHints(tutorial, env, hud, player.shape.getGlobalBounds());   // one-time "how to" hints
+				if (ShouldStartOutro(outro, env))
+					StartOutro(outro, env, hud, player.shape.getPosition(), camera.getCenter());
+			}
 			accumulator -= FIXED_STEP;
 		}
-		FollowPlayer(deltaTime);
-		camera.move(GetCreatureShake(creatures));   // roar shake
-		SyncPartsAndLevel();
+
+		if (IsOutroPlaying(outro))
+			camera = GetOutroCamera(outro);
+		else
+		{
+			FollowPlayer(deltaTime);
+			camera.move(GetCreatureShake(creatures));   // roar shake
+			SyncPartsAndLevel();
+		}
+
+		// The ending finished (or was skipped): on to the credits
+		if (outro.finished && !env.gameCompleted)
+		{
+			env.gameCompleted = true;
+			ChangeScreen(CREDITS_SCREEN);
+		}
 	}
 
 	if (endingTimer > 0)
@@ -206,10 +255,27 @@ void DrawGameScreen(RenderTarget& target)
 	target.clear(env.skyColor);
 	DrawEnvironment(target, camera, env, textures, showHitboxes);
 	target.setView(camera);
-	target.draw(player.shape);
+	if (IsOutroPlaying(outro))
+	{
+		if (!outro.riding && outro.princeAlpha > 0)   // the prince fades out as he walks into the ship
+		{
+			RectangleShape prince = player.shape;
+			Color fill = prince.getFillColor(), line = prince.getOutlineColor();
+			fill.a = (uint8_t)(255 * outro.princeAlpha);
+			line.a = fill.a;
+			prince.setFillColor(fill);
+			prince.setOutlineColor(line);
+			target.draw(prince);
+		}
+		DrawOutroWorld(target, outro, player.shape);
+	}
+	else
+		target.draw(player.shape);
 
 	// HUD and panel in screen pixels
 	target.setView(target.getDefaultView());
+	if (IsOutroPlaying(outro) || outro.finished) DrawOutroBars(target, outro);
 	DrawHud(target, hud);
+	if (IsOutroPlaying(outro) || outro.finished) DrawOutroScreen(target, outro);
 	DrawControlsPanel(target, howToPlay, game.uiFont, game.titleFont);
 }
