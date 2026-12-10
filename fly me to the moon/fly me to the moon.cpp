@@ -25,6 +25,7 @@ int main()
 
     GameAudio audio;
     InitAudio(audio);
+    StartGameplayMusic(audio); // Plays Background.mp3 + wind right away while testing without the UI branch
 
     Player player;
     InitPlayer(player, env.spawnPoint);
@@ -37,17 +38,18 @@ int main()
     {
         float frameTime = min(clock.restart().asSeconds(), 0.05f);
 
-        // 1) Events (optional quick jump with 1, 2, 3; H toggles hitboxes)
+        // 1) Events (optional quick jump with 1, 2, 3; H toggles hitboxes; M tests ending song)
         while (const optional event = window.pollEvent())
         {
             if (event->is<Event::Closed>())
                 window.close();
             else if (const auto* key = event->getIf<Event::KeyPressed>())
             {
-                if (key->code == Keyboard::Key::Num1) { LoadLevel(env, 1); InitPlayer(player, env.spawnPoint); }
-                if (key->code == Keyboard::Key::Num2) { LoadLevel(env, 2); InitPlayer(player, env.spawnPoint); }
-                if (key->code == Keyboard::Key::Num3) { LoadLevel(env, 3); InitPlayer(player, env.spawnPoint); }
+                if (key->code == Keyboard::Key::Num1) { LoadLevel(env, 1); InitPlayer(player, env.spawnPoint); StartGameplayMusic(audio); window.setTitle("Fly Me to the Moon - Level 1"); }
+                if (key->code == Keyboard::Key::Num2) { LoadLevel(env, 2); InitPlayer(player, env.spawnPoint); window.setTitle("Fly Me to the Moon - Level 2"); }
+                if (key->code == Keyboard::Key::Num3) { LoadLevel(env, 3); InitPlayer(player, env.spawnPoint); window.setTitle("Fly Me to the Moon - Level 3"); }
                 if (key->code == Keyboard::Key::H) showHitboxes = !showHitboxes;
+                if (key->code == Keyboard::Key::M) StartEndSong(audio);
             }
         }
 
@@ -60,9 +62,9 @@ int main()
             accumulator -= FIXED_DT;
         }
 
-        // 3) Update wind cave-fades, dragging loop, and footsteps once per frame
+        // 3) Update gameplay song, wind cave-fades, dragging loop, and footsteps once per frame
         bool inCave = IsInCave(env, player.shape.getGlobalBounds());
-        UpdateAudio(audio, frameTime, inCave, player.isWalking,player.onIce, player.isDragging);
+        UpdateAudio(audio, frameTime, inCave, player.isWalking, player.onIce, player.isDragging);
 
         // 4) Continuous level check: did the player reach the gold exit zone?
         if (!env.gameCompleted && IsAtLevelExit(env, player.shape.getGlobalBounds()))

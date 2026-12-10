@@ -3,31 +3,63 @@
 #include <optional>
 #include <string>
 
+// The 3 music phases of the game (only one is active at a time)
+enum class MusicState
+{
+    MenuIntro,  // BeginningSong.mp3 loops across Main Menu & Intro
+    Gameplay,   // Background.mp3 (Ice Cavern) + two-layer ice-planet wind (reacts to caves)
+    Ending      // EndSong.mp3 plays from jumping on the monster through Credits
+};
+
 struct GameAudio
 {
+    MusicState musicState = MusicState::MenuIntro;
+
+    // --- Menu & Intro song ("Great Fairy Fountain") ---
+    sf::Music beginSongMusic;
+    bool beginSongLoaded = false;
+    float currentBeginSongVol = 0.0f;
+    float targetBeginSongVol = 75.0f;
+    float beginSongFadeSpeed = 55.0f;
+
+    // --- Gameplay background song (Background.mp3 - "Ice Cavern") ---
+    sf::Music gameplaySongMusic;
+    bool gameplaySongLoaded = false;
+    float currentGameplaySongVol = 0.0f;
+    float outsideGameplaySongVol = 45.0f; // Leaves headroom for wind, steps, and jumps
+    float caveGameplaySongVol = 38.0f;    // Stays clear and atmospheric as wind muffles in caves
+    float gameplaySongFadeSpeed = 35.0f;
+
     // --- Constant background wind (2 acoustic layers streamed from disk) ---
+    // Starts at 0.0f because the game opens on the Main Menu
     sf::Music midWindMusic;
     sf::Music lowWindMusic;
     bool midWindLoaded = false;
     bool lowWindLoaded = false;
 
-    // Volume targets (0.0f = silent, 100.0f = full)
-    float currentMidWindVol = 70.0f;
-    float outsideMidWindVol = 70.0f;
+    float currentMidWindVol = 0.0f;
+    float outsideMidWindVol = 50.0f;
     float caveMidWindVol = 5.0f;      // Cave walls block almost all sharp wind
 
-    float currentLowWindVol = 45.0f;
-    float outsideLowWindVol = 45.0f;
-    float caveLowWindVol = 22.0f;     // Deep wind still rumbles softly inside
+    float currentLowWindVol = 0.0f;
+    float outsideLowWindVol = 32.0f;
+    float caveLowWindVol = 16.0f;     // Deep wind still rumbles softly inside
 
-    float windFadeSpeed = 45.0f;      // Units per second (~1.4s full transition)
+    float windFadeSpeed = 40.0f;      // Units per second (~1.3s full transition)
+
+    // --- Ending song ("Fly Me to the Moon") ---
+    sf::Music endSongMusic;
+    bool endSongLoaded = false;
+    float currentEndSongVol = 0.0f;
+    float targetEndSongVol = 80.0f;
+    float endSongFadeSpeed = 50.0f;   // Smooth ~1.6s fade-in
 
     // --- Continuous dragging loop (for pushing/pulling rocks & crates) ---
     sf::SoundBuffer draggingBuffer;
     std::optional<sf::Sound> draggingSound;
     float currentDragVol = 0.0f;
-    float maxDragVol = 75.0f;
-    float dragFadeSpeed = 250.0f;     // Fast fade so pushing feels snappy without clicks
+    float maxDragVol = 70.0f;
+    float dragFadeSpeed = 250.0f;
 
     // --- Jump grunts (alternates jump 1 and jump 2) ---
     sf::SoundBuffer jumpBuffers[2];
@@ -48,7 +80,7 @@ struct GameAudio
     int nextIceStepIndex = 0;
 
     float stepTimer = 0.06f;
-    float stepInterval = 0.30f;       // Seconds between left and right steps
+    float stepInterval = 0.30f;
 
     // --- Surface-specific landing sounds ---
     sf::SoundBuffer landSnowBuffer;
@@ -68,6 +100,12 @@ struct GameAudio
 void InitAudio(GameAudio& audio);
 void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool onIce, bool isDragging);
 
+// Music phase controls (easy for your UI/story teammates to call)
+void StartMenuMusic(GameAudio& audio);
+void StartGameplayMusic(GameAudio& audio);
+void StartEndSong(GameAudio& audio);
+
+// Sound effect triggers
 void PlayJumpSound(GameAudio& audio);
 void PlayLandSound(GameAudio& audio, bool onIce);
 void PlayButtonSound(GameAudio& audio);
