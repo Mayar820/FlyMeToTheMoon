@@ -4,6 +4,7 @@
 #include "../UI/ControlsPanel.h"
 #include "../../Environment.h"   // the team's levels
 #include "../../Movement.h"      // the team's player
+#include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up, hints)
 #include <algorithm>
 
 // ==========================================
@@ -33,7 +34,8 @@ static float accumulator = 0;
 static bool showHitboxes = false;
 
 static Hud hud;
-static ControlsPanel howToPlay;          // shown once, the first time the player presses Start
+static Creatures creatures;
+static ControlsPanel howToPlay;         // shown once, the first time the player presses Start
 static bool wasShowingControls = false;
 static float endingTimer = -1;           // counts down after the last level, then the credits roll
 static float cameraX = 0;                // smoothed camera position
@@ -47,6 +49,7 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 {
 	LoadLevel(env, levelNumber);
 	InitPlayer(player, env.spawnPoint);
+	ResetCreatures(creatures);
 	accumulator = 0;
 	endingTimer = -1;
 	shownLevel = levelNumber;
@@ -174,9 +177,12 @@ void UpdateGameScreen(float deltaTime)
 			if (!env.gameCompleted)
 				UpdatePlayer(player, env, FIXED_STEP);
 			UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
+			UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
+				cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars, friend hints
 			accumulator -= FIXED_STEP;
 		}
 		FollowPlayer(deltaTime);
+		camera.move(GetCreatureShake(creatures));   // roar shake
 		SyncPartsAndLevel();
 	}
 
