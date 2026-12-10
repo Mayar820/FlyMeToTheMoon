@@ -255,6 +255,6 @@ string GetLevelName(int levelNumber);
 int GetLevelAt(float worldX);
 
 // Drawing
-void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnvironment& env,
+void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnvironment& env,
     const EnvironmentTextures& textures, bool showHitboxes = false);
-void DrawEnvironmentOverlay(RenderWindow& window, const LevelEnvironment& env, const EnvironmentTextures& textures); // banner + parts (screen space)
+void DrawEnvironmentOverlay(RenderTarget& window, const LevelEnvironment& env, const EnvironmentTextures& textures); // banner + parts (screen space)

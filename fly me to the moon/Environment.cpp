@@ -672,7 +672,7 @@ bool LoadEnvironmentTextures(EnvironmentTextures& textures)
 // ============================================================
 // DRAWING - small pieces
 // ============================================================
-static void DrawBox(RenderWindow& window, Vector2f pos, Vector2f size, Color fill,
+static void DrawBox(RenderTarget& window, Vector2f pos, Vector2f size, Color fill,
     float outline = 0.0f, Color outlineColor = Color::Transparent)
 {
     RectangleShape rect(size);
@@ -683,7 +683,7 @@ static void DrawBox(RenderWindow& window, Vector2f pos, Vector2f size, Color fil
     window.draw(rect);
 }
 
-static void DrawTriangle(RenderWindow& window, Vector2f a, Vector2f b, Vector2f c, Color fill)
+static void DrawTriangle(RenderTarget& window, Vector2f a, Vector2f b, Vector2f c, Color fill)
 {
     ConvexShape tri(3);
     tri.setPoint(0, a);
@@ -693,7 +693,7 @@ static void DrawTriangle(RenderWindow& window, Vector2f a, Vector2f b, Vector2f 
     window.draw(tri);
 }
 
-static void DrawCircle(RenderWindow& window, Vector2f center, float r, Color fill)
+static void DrawCircle(RenderTarget& window, Vector2f center, float r, Color fill)
 {
     CircleShape c(r);
     c.setOrigin({ r, r });
@@ -703,7 +703,7 @@ static void DrawCircle(RenderWindow& window, Vector2f center, float r, Color fil
 }
 
 // Little icicles hanging under a block
-static void DrawIcicles(RenderWindow& window, float x, float y, float w, float spacing, float len, Color c)
+static void DrawIcicles(RenderTarget& window, float x, float y, float w, float spacing, float len, Color c)
 {
     int i = (int)x;
     for (float ix = x + 6.0f; ix < x + w - 8.0f; ix += spacing)
@@ -713,7 +713,7 @@ static void DrawIcicles(RenderWindow& window, float x, float y, float w, float s
     }
 }
 
-static void DrawPine(RenderWindow& window, Vector2f base, float scale, Color body, Color snow)
+static void DrawPine(RenderTarget& window, Vector2f base, float scale, Color body, Color snow)
 {
     float h = 110.0f * scale;
     float w = 60.0f * scale;
@@ -730,7 +730,7 @@ static void DrawPine(RenderWindow& window, Vector2f base, float scale, Color bod
 }
 
 // The snowy ground: artist texture if we have it, otherwise coloured layers
-static void DrawSnowGround(RenderWindow& window, const SolidBlock& b, const EnvironmentTextures& textures)
+static void DrawSnowGround(RenderTarget& window, const SolidBlock& b, const EnvironmentTextures& textures)
 {
     // Ice body (also fills below the texture strip)
     DrawBox(window, b.position, b.size, Color(80, 146, 172));
@@ -789,7 +789,7 @@ static void DrawSnowGround(RenderWindow& window, const SolidBlock& b, const Envi
     }
 }
 
-static void DrawIcePlatform(RenderWindow& window, Vector2f pos, Vector2f size, bool moving, float time)
+static void DrawIcePlatform(RenderTarget& window, Vector2f pos, Vector2f size, bool moving, float time)
 {
     DrawIcicles(window, pos.x, pos.y + size.y - 2.0f, size.x, 14.0f, 14.0f, PAL_SKYICE);
     DrawBox(window, pos, size, PAL_SKYICE, 2.0f, PAL_ICE);
@@ -805,7 +805,7 @@ static void DrawIcePlatform(RenderWindow& window, Vector2f pos, Vector2f size, b
     }
 }
 
-static void DrawCaveWall(RenderWindow& window, const SolidBlock& b)
+static void DrawCaveWall(RenderTarget& window, const SolidBlock& b)
 {
     DrawBox(window, b.position, b.size, PAL_DEEP);
     // rocky blobs
@@ -825,14 +825,14 @@ static void DrawCaveWall(RenderWindow& window, const SolidBlock& b)
     DrawIcicles(window, b.position.x, b.position.y + b.size.y, b.size.x, 22.0f, 22.0f, PAL_SKYICE);
 }
 
-static void DrawHeavyRock(RenderWindow& window, const SolidBlock& b)
+static void DrawHeavyRock(RenderTarget& window, const SolidBlock& b)
 {
     DrawBox(window, b.position, b.size, PAL_MAUVE, 3.0f, Color(0x6E, 0x60, 0x6A));
     DrawBox(window, { b.position.x + 6.0f, b.position.y + 6.0f }, { b.size.x * 0.4f, 6.0f }, Color(0xB8, 0xA8, 0xB0));
     DrawBox(window, { b.position.x, b.position.y - 4.0f }, { b.size.x, 8.0f }, PAL_SNOW);
 }
 
-static void DrawSpikes(RenderWindow& window, const Hazard& h)
+static void DrawSpikes(RenderTarget& window, const Hazard& h)
 {
     // Drawn a little taller than the hitbox so near-misses feel fair
     float baseY = h.position.y + h.size.y;
@@ -846,7 +846,7 @@ static void DrawSpikes(RenderWindow& window, const Hazard& h)
     }
 }
 
-static void DrawFallingCrystal(RenderWindow& window, const Hazard& h, float time)
+static void DrawFallingCrystal(RenderTarget& window, const Hazard& h, float time)
 {
     // Ice cluster that stays on the ceiling (shows where crystals come from)
     float cx = h.position.x + h.size.x * 0.5f;
@@ -877,7 +877,7 @@ static void DrawFallingCrystal(RenderWindow& window, const Hazard& h, float time
     window.draw(shadow);
 }
 
-static void DrawPushable(RenderWindow& window, const PushableObject& obj)
+static void DrawPushable(RenderTarget& window, const PushableObject& obj)
 {
     Vector2f p = obj.position, s = obj.size;
     if (obj.style == PushStyle::Rock)
@@ -916,7 +916,7 @@ static void DrawPushable(RenderWindow& window, const PushableObject& obj)
     }
 }
 
-static void DrawButton(RenderWindow& window, const Button& btn)
+static void DrawButton(RenderTarget& window, const Button& btn)
 {
     float capH = btn.isPressed ? 4.0f : btn.size.y;
     Color cap = btn.isPressed ? Color(120, 230, 140) : Color(255, 200, 70);
@@ -925,7 +925,7 @@ static void DrawButton(RenderWindow& window, const Button& btn)
     DrawBox(window, { btn.position.x, btn.position.y + btn.size.y - 4.0f }, { btn.size.x, 4.0f }, Color(70, 60, 60));
 }
 
-static void DrawGate(RenderWindow& window, const Gate& g)
+static void DrawGate(RenderTarget& window, const Gate& g)
 {
     // Slides down into the ground when open (the ground is drawn after it, hiding the bottom)
     float drop = g.size.y * g.openAmount;
@@ -938,7 +938,7 @@ static void DrawGate(RenderWindow& window, const Gate& g)
     }
 }
 
-static void DrawCheckpoint(RenderWindow& window, const Checkpoint& c, float time)
+static void DrawCheckpoint(RenderTarget& window, const Checkpoint& c, float time)
 {
     Vector2f b = c.position;
     DrawBox(window, { b.x - 3.0f, b.y - 90.0f }, { 6.0f, 90.0f }, Color(70, 55, 55));
@@ -953,7 +953,7 @@ static void DrawCheckpoint(RenderWindow& window, const Checkpoint& c, float time
         c.isLit ? Color(255, 215, 120) : Color(90, 100, 120), 2.0f, Color(60, 45, 45));
 }
 
-static void DrawShipPart(RenderWindow& window, const ShipPart& part, float time)
+static void DrawShipPart(RenderTarget& window, const ShipPart& part, float time)
 {
     if (part.collected) return;
     Vector2f p = { part.position.x, part.position.y + sin(time * 3.0f + part.position.x) * 5.0f };
@@ -993,7 +993,7 @@ static void DrawShipPart(RenderWindow& window, const ShipPart& part, float time)
     }
 }
 
-static void DrawFriend(RenderWindow& window, Vector2f base, float scale, uint8_t alpha = 255)
+static void DrawFriend(RenderTarget& window, Vector2f base, float scale, uint8_t alpha = 255)
 {
     float w = 60.0f * scale, h = 70.0f * scale;
     RectangleShape body({ w, h - w * 0.5f });
@@ -1005,7 +1005,7 @@ static void DrawFriend(RenderWindow& window, Vector2f base, float scale, uint8_t
     DrawCircle(window, { base.x + w * 0.18f, base.y - h * 0.6f }, 4.0f * scale, Color(240, 140, 50, alpha));
 }
 
-static void DrawShip(RenderWindow& window, Vector2f base, bool crashed, bool glowing, float time)
+static void DrawShip(RenderTarget& window, Vector2f base, bool crashed, bool glowing, float time)
 {
     if (glowing)
         DrawCircle(window, { base.x, base.y - 40.0f }, 90.0f + 6.0f * sin(time * 4.0f), Color(255, 240, 170, 50));
@@ -1052,7 +1052,7 @@ static void DrawShip(RenderWindow& window, Vector2f base, bool crashed, bool glo
     }
 }
 
-static void DrawSignpost(RenderWindow& window, Vector2f base)
+static void DrawSignpost(RenderTarget& window, Vector2f base)
 {
     DrawBox(window, { base.x - 3.0f, base.y - 70.0f }, { 6.0f, 70.0f }, Color(110, 75, 50));
     ConvexShape arrow(5);
@@ -1068,7 +1068,7 @@ static void DrawSignpost(RenderWindow& window, Vector2f base)
     DrawBox(window, { base.x - 26.0f, base.y - 74.0f }, { 48.0f, 5.0f }, PAL_SNOW);
 }
 
-static void DrawCrystalCluster(RenderWindow& window, Vector2f base, float scale, float time)
+static void DrawCrystalCluster(RenderTarget& window, Vector2f base, float scale, float time)
 {
     uint8_t glow = (uint8_t)(50 + 30 * sin(time * 2.0f + base.x));
     DrawCircle(window, { base.x, base.y - 20.0f * scale }, 50.0f * scale, Color(120, 220, 255, glow));
@@ -1082,7 +1082,7 @@ static void DrawCrystalCluster(RenderWindow& window, Vector2f base, float scale,
     }
 }
 
-static void DrawChaseWall(RenderWindow& window, const ChaseWall& c, float time)
+static void DrawChaseWall(RenderTarget& window, const ChaseWall& c, float time)
 {
     FloatRect r = c.getBounds();
     if (!c.isBeast)
@@ -1119,7 +1119,7 @@ static void DrawChaseWall(RenderWindow& window, const ChaseWall& c, float time)
     }
 }
 
-static void DrawFireWall(RenderWindow& window, float x, float groundY, float time)
+static void DrawFireWall(RenderTarget& window, float x, float groundY, float time)
 {
     for (int i = 0; i < 6; i++)
     {
@@ -1134,13 +1134,17 @@ static void DrawFireWall(RenderWindow& window, float x, float groundY, float tim
 // ============================================================
 // DRAWING - backgrounds (screen space, Project 13 parallax idea)
 // ============================================================
-static void DrawSky(RenderWindow& window, const EnvironmentTextures& textures)
+
+// Width of the visible area, set at the start of DrawEnvironment from the camera
+static float viewW = SCREEN_W;
+
+static void DrawSky(RenderTarget& window, const EnvironmentTextures& textures)
 {
     if (textures.hasSky)
     {
         Sprite sky(textures.sky);
         Vector2u s = textures.sky.getSize();
-        sky.setScale({ SCREEN_W / (float)s.x, SCREEN_H / (float)s.y });
+        sky.setScale({ viewW / (float)s.x, SCREEN_H / (float)s.y });
         window.draw(sky);
         return;
     }
@@ -1148,14 +1152,14 @@ static void DrawSky(RenderWindow& window, const EnvironmentTextures& textures)
     for (int i = 0; i < 30; i++)
     {
         float t = i / 29.0f;
-        DrawBox(window, { 0.0f, i * SCREEN_H / 30.0f }, { SCREEN_W, SCREEN_H / 30.0f + 1.0f },
+        DrawBox(window, { 0.0f, i * SCREEN_H / 30.0f }, { viewW, SCREEN_H / 30.0f + 1.0f },
             MixColor(Color(93, 160, 199), Color(170, 226, 254), t));
     }
 }
 
-static void DrawClouds(RenderWindow& window, const EnvironmentTextures& textures, float camLeft, float time)
+static void DrawClouds(RenderTarget& window, const EnvironmentTextures& textures, float camLeft, float time)
 {
-    const float span = SCREEN_W + 900.0f;
+    const float span = viewW + 900.0f;
     for (int i = 0; i < 3; i++)
     {
         // distance = speed x time, plus a tiny bit of camera parallax; fmod wraps it around
@@ -1184,7 +1188,7 @@ static void DrawClouds(RenderWindow& window, const EnvironmentTextures& textures
     }
 }
 
-static void DrawMountains(RenderWindow& window, const EnvironmentTextures& textures, float camLeft, float giantness)
+static void DrawMountains(RenderTarget& window, const EnvironmentTextures& textures, float camLeft, float giantness)
 {
     // giantness 0 -> normal, 1 -> Level 2's "you are tiny" mountains
     float heightScale = 1.0f + 0.35f * giantness;
@@ -1192,12 +1196,12 @@ static void DrawMountains(RenderWindow& window, const EnvironmentTextures& textu
     if (textures.hasMountains)
     {
         Vector2u s = textures.mountains.getSize();
-        float scaleX = SCREEN_W / (float)s.x * heightScale;
+        float scaleX = viewW / (float)s.x * heightScale;
         float scaleY = SCREEN_H / (float)s.y * 0.85f * heightScale;
         float scroll = fmod(camLeft * 0.15f / scaleX, (float)s.x);
 
         Sprite mtn(textures.mountains);
-        mtn.setTextureRect(IntRect({ (int)scroll, 0 }, { (int)(SCREEN_W / scaleX) + 2, (int)s.y }));
+        mtn.setTextureRect(IntRect({ (int)scroll, 0 }, { (int)(viewW / scaleX) + 2, (int)s.y }));
         mtn.setScale({ scaleX, scaleY });
         mtn.setPosition({ 0.0f, SCREEN_H - s.y * scaleY + 40.0f });
         window.draw(mtn);
@@ -1219,14 +1223,14 @@ static void DrawMountains(RenderWindow& window, const EnvironmentTextures& textu
 }
 
 // Mid-distance pine forest silhouettes (parallax 0.45). Taller in Level 2.
-static void DrawForestLayer(RenderWindow& window, float camLeft, float giantness)
+static void DrawForestLayer(RenderTarget& window, float camLeft, float giantness)
 {
     const float parallax = 0.45f;
     const float spacing = 55.0f;
     float shifted = camLeft * parallax;
     int first = (int)floor(shifted / spacing) - 2;
     Color body = MixColor(Color(150, 170, 200), Color(135, 155, 195), giantness);
-    for (int i = first; i < first + (int)(SCREEN_W / spacing) + 5; i++)
+    for (int i = first; i < first + (int)(viewW / spacing) + 5; i++)
     {
         float x = i * spacing - shifted;
         float h = (60.0f + Hash01(i) * 70.0f) * (1.0f + giantness * 0.9f);
@@ -1234,16 +1238,16 @@ static void DrawForestLayer(RenderWindow& window, float camLeft, float giantness
         float baseY = 520.0f;
         DrawTriangle(window, { x - w, baseY }, { x + w, baseY }, { x, baseY - h }, body);
     }
-    DrawBox(window, { 0.0f, 518.0f }, { SCREEN_W, 90.0f }, body);
+    DrawBox(window, { 0.0f, 518.0f }, { viewW, 90.0f }, body);
 }
 
-static void DrawSnowfall(RenderWindow& window, const LevelEnvironment& env, float camLeft)
+static void DrawSnowfall(RenderTarget& window, const LevelEnvironment& env, float camLeft)
 {
     for (int i = 0; i < 80; i++)
     {
         float speed = 30.0f + Hash01(i * 3) * 50.0f;
-        float x = fmod(Hash01(i) * 1000.0f - camLeft * 0.8f + sin(env.time + i) * 15.0f, SCREEN_W);
-        if (x < 0.0f) x += SCREEN_W;
+        float x = fmod(Hash01(i) * 1000.0f - camLeft * 0.8f + sin(env.time + i) * 15.0f, viewW);
+        if (x < 0.0f) x += viewW;
         float y = fmod(Hash01(i * 5) * SCREEN_H + env.time * speed, SCREEN_H);
 
         float worldX = camLeft + x;
@@ -1256,11 +1260,16 @@ static void DrawSnowfall(RenderWindow& window, const LevelEnvironment& env, floa
 // ============================================================
 // DRAWING - the whole environment
 // ============================================================
-void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnvironment& env,
+void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnvironment& env,
     const EnvironmentTextures& textures, bool showHitboxes)
 {
-    float camLeft = camera.getCenter().x - SCREEN_W * 0.5f;
-    float camRight = camLeft + SCREEN_W;
+    // The camera can be any width (800 in the test main, ~1067 in the UI's 16:9 game screen).
+    // Backgrounds are drawn in "screen" coordinates of that same size.
+    viewW = camera.getSize().x;
+    View screenView(FloatRect({ 0.0f, 0.0f }, camera.getSize()));
+
+    float camLeft = camera.getCenter().x - viewW * 0.5f;
+    float camRight = camLeft + viewW;
 
     // How deep into Level 2 the camera is (fades the giant mountains in and out)
     float giant = 0.0f;
@@ -1269,13 +1278,13 @@ void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnviro
         giant = min(1.0f, min(camMid - (LEVEL2_START - 400.0f), (LEVEL3_START + 400.0f) - camMid) / 600.0f);
 
     // ---------- A. PARALLAX BACKGROUND (fixed screen coordinates) ----------
-    window.setView(window.getDefaultView());
+    window.setView(screenView);
     DrawSky(window, textures);
 
     // Level 3 is tense: the sky darkens a little
     float dusk = max(0.0f, min(1.0f, (camMid - (LEVEL3_START - 300.0f)) / 800.0f));
     if (dusk > 0.0f)
-        DrawBox(window, { 0.0f, 0.0f }, { SCREEN_W, SCREEN_H }, Color(60, 40, 90, (uint8_t)(70 * dusk)));
+        DrawBox(window, { 0.0f, 0.0f }, { viewW, SCREEN_H }, Color(60, 40, 90, (uint8_t)(70 * dusk)));
 
     DrawClouds(window, textures, camLeft, env.time);
     DrawMountains(window, textures, camLeft, giant);
@@ -1375,7 +1384,7 @@ void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnviro
         if (c.active) DrawChaseWall(window, c, env.time);
 
     // Foreground snow (screen space again)
-    window.setView(window.getDefaultView());
+    window.setView(screenView);
     DrawSnowfall(window, env, camLeft);
     window.setView(camera);
 
@@ -1394,9 +1403,9 @@ void DrawEnvironment(RenderWindow& window, const View& camera, const LevelEnviro
 }
 
 // Screen-space extras: the three part slots and the level banner
-void DrawEnvironmentOverlay(RenderWindow& window, const LevelEnvironment& env, const EnvironmentTextures& textures)
+void DrawEnvironmentOverlay(RenderTarget& window, const LevelEnvironment& env, const EnvironmentTextures& textures)
 {
-    window.setView(window.getDefaultView());
+    window.setView(View(FloatRect({ 0.0f, 0.0f }, { viewW, SCREEN_H })));
 
     // Part slots (top-left): crystal, gear, fin
     for (int i = 0; i < (int)env.parts.size() && i < 3; i++)
@@ -1426,7 +1435,7 @@ void DrawEnvironmentOverlay(RenderWindow& window, const LevelEnvironment& env, c
         text.setOutlineThickness(3.0f);
         text.setOutlineColor(Color(32, 37, 53, (uint8_t)(255 * alpha)));
         FloatRect bounds = text.getLocalBounds();
-        text.setPosition({ (SCREEN_W - bounds.size.x) * 0.5f, 90.0f });
+        text.setPosition({ (viewW - bounds.size.x) * 0.5f, 90.0f });
         window.draw(text);
     }
 
@@ -1437,7 +1446,7 @@ void DrawEnvironmentOverlay(RenderWindow& window, const LevelEnvironment& env, c
         text.setOutlineThickness(3.0f);
         text.setOutlineColor(PAL_NIGHT);
         FloatRect bounds = text.getLocalBounds();
-        text.setPosition({ (SCREEN_W - bounds.size.x) * 0.5f, 200.0f });
+        text.setPosition({ (viewW - bounds.size.x) * 0.5f, 200.0f });
         window.draw(text);
     }
 }
