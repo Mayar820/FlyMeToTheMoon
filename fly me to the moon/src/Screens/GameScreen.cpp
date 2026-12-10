@@ -337,7 +337,7 @@ void HandleGameEvent(const Event& event)
 	// During the intro: jump = jump out of the wreck, Esc = skip the intro, N = next narrator + start the intro again
 	if (IsIntroPlaying(intro))
 	{
-		if (key->code == KEY_NEXT_NARRATOR)
+		if (NARRATOR_SWITCH && key->code == KEY_NEXT_NARRATOR)
 		{
 			StopNarration();
 			RestoreMusicVolume(intro);
