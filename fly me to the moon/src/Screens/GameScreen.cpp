@@ -13,6 +13,7 @@
 #include "../Gameplay/Outro.h"       // the ending cutscene: ride the friend to the ship
 #include "../Gameplay/Intro.h"       // the opening cutscene: the crash
 #include "../Gameplay/Atmosphere.h"  // mood per zone: colour grade, vignette, frost, near snow, wind, light, breath, footprints
+#include "../Gameplay/Juice.h"       // feedback: hit-stop, flash, shake, snow puffs, shards, pickup slow motion
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -199,6 +200,7 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	ResetOutro(outro, env);
 	ResetIntro(intro);
 	ResetAtmosphere(atmosphere);
+	ResetJuice(juice);
 	accumulator = 0;
 	endingTimer = -1;
 	shownLevel = levelNumber;
@@ -500,7 +502,7 @@ void UpdateGameScreen(float deltaTime)
 	if (!howToPlay.visible)
 	{
 		player.inputLocked = dialogue.active;   // no walking while a dialogue box is open
-		accumulator += min(deltaTime, MAX_FRAME);
+		accumulator += min(deltaTime, MAX_FRAME) * JuiceTimeScale(juice);   // stops for a hit, slows for a pickup (Juice.h)
 		while (accumulator >= FIXED_STEP)
 		{
 			bool introPlaying = IsIntroPlaying(intro);
@@ -527,6 +529,9 @@ void UpdateGameScreen(float deltaTime)
 					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
 				UpdateCalmBeforeHunt(intro, env, player.shape.getGlobalBounds(), FIXED_STEP);   // after the intro: a calm moment, then the hunt
 				WatchWorldForTextFx(FIXED_STEP);                     // CLICK / KA-CHUNK / CRACK / KRIK / SKRRRT / FWOOSH...
+				WatchPlayerForJuice(juice, player, env, FIXED_STEP);   // landing / jump / run puffs, hits
+				WatchWorldForJuice(juice, env, player.shape.getGlobalBounds(), cameraX - camera.getSize().x / 2,
+					cameraX + camera.getSize().x / 2, FIXED_STEP);    // pickups, shattering crystals, gates, the rock, fire
 				if (ShouldStartOutro(outro, env))
 				{
 					int lastPart = PART_COUNT - 1;
@@ -553,6 +558,8 @@ void UpdateGameScreen(float deltaTime)
 		{
 			FollowPlayer(deltaTime);
 			camera.move(GetCreatureShake(creatures));   // roar shake
+			camera.move(GetJuiceShake(juice));          // hits, landings, gates, fire
+			camera.setSize(Vector2f(VIEW_HEIGHT * WIDTH / HEIGHT, VIEW_HEIGHT) * GetJuiceZoom(juice));   // pickup zoom punch
 			SyncPartsAndLevel();
 		}
 
@@ -566,6 +573,7 @@ void UpdateGameScreen(float deltaTime)
 		// Player sprite follows the hitbox (or the outro's prince position) and animates.
 		UpdatePlayerAnimation(min(deltaTime, MAX_FRAME));
 		UpdateTextFx(min(deltaTime, MAX_FRAME));
+		UpdateJuice(juice, min(deltaTime, MAX_FRAME));
 		// The ending's dreamy mood: builds at the jump-on, fullest in the flight and the liftoff (Atmosphere.h)
 		float dream = 0, liftoff = 0;
 		Vector2f dustFrom;
@@ -669,6 +677,7 @@ static void DrawWorld(RenderTarget& target)
 	}
 
 	DrawAtmosphereWorld(target, atmosphere, env, camera);   // lantern light, cave motes, breath, ice glints
+	DrawJuiceWorld(target, juice);                          // puffs, shards, sparks, rays, rings
 	DrawTextFx(target, true);   // the animated words that live in the world (next to the giant, the prince...)
 }
 
@@ -704,6 +713,7 @@ void DrawGameScreen(RenderTarget& target)
 	// HUD and panel in screen pixels
 	target.setView(target.getDefaultView());
 	DrawAtmosphereScreen(target, atmosphere);   // sun shafts, near snow, wind
+	DrawJuiceScreen(target, juice);             // flash
 	bool introPlaying = IsIntroPlaying(intro);
 	if (introPlaying)
 	{
