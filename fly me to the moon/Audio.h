@@ -35,11 +35,17 @@ struct GameAudio
     int jumpCount = 0;
     int nextJumpIndex = 0;
 
-    // --- Walking footsteps (alternates LeftFoot and RightFoot) ---
-    sf::SoundBuffer footstepBuffers[2];
-    std::optional<sf::Sound> footstepSounds[2];
-    int footstepCount = 0;
-    int nextFootstepIndex = 0;
+    // --- Snow footsteps (alternates LeftFoot and RightFoot) ---
+    sf::SoundBuffer snowStepBuffers[2];
+    std::optional<sf::Sound> snowStepSounds[2];
+    int snowStepCount = 0;
+    int nextSnowStepIndex = 0;
+
+    // --- Ice footsteps (alternates IceLeft and IceRight) ---
+    sf::SoundBuffer iceStepBuffers[2];
+    std::optional<sf::Sound> iceStepSounds[2];
+    int iceStepCount = 0;
+    int nextIceStepIndex = 0;
 
     float stepTimer = 0.06f;
     float stepInterval = 0.30f;       // Seconds between left and right steps
@@ -60,7 +66,7 @@ struct GameAudio
 };
 
 void InitAudio(GameAudio& audio);
-void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool isDragging);
+void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool onIce, bool isDragging);
 
 void PlayJumpSound(GameAudio& audio);
 void PlayLandSound(GameAudio& audio, bool onIce);

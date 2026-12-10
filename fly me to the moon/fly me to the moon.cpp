@@ -62,7 +62,7 @@ int main()
 
         // 3) Update wind cave-fades, dragging loop, and footsteps once per frame
         bool inCave = IsInCave(env, player.shape.getGlobalBounds());
-        UpdateAudio(audio, frameTime, inCave, player.isWalking, player.isDragging);
+        UpdateAudio(audio, frameTime, inCave, player.isWalking,player.onIce, player.isDragging);
 
         // 4) Continuous level check: did the player reach the gold exit zone?
         if (!env.gameCompleted && IsAtLevelExit(env, player.shape.getGlobalBounds()))

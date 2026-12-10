@@ -104,21 +104,28 @@ void InitAudio(GameAudio& audio)
     LoadVariantSfx(audio.jumpBuffers, audio.jumpSounds, audio.jumpCount, 2, folder + "jump 1.wav");
     LoadVariantSfx(audio.jumpBuffers, audio.jumpSounds, audio.jumpCount, 2, folder + "jump 2.wav");
 
-    // 4. Alternating left and right footsteps
-    LoadVariantSfx(audio.footstepBuffers, audio.footstepSounds, audio.footstepCount, 2, folder + "LeftFoot.wav");
-    LoadVariantSfx(audio.footstepBuffers, audio.footstepSounds, audio.footstepCount, 2, folder + "RightFoot.wav");
+    // 4. Alternating left and right footsteps on snow
+    LoadVariantSfx(audio.snowStepBuffers, audio.snowStepSounds, audio.snowStepCount, 2, folder + "LeftFoot.wav");
+    LoadVariantSfx(audio.snowStepBuffers, audio.snowStepSounds, audio.snowStepCount, 2, folder + "RightFoot.wav");
 
-    // 5. Surface-specific landings
+    // 5. Alternating left and right footsteps on ice
+    LoadVariantSfx(audio.iceStepBuffers, audio.iceStepSounds, audio.iceStepCount, 2, folder + "IceLeft.wav");
+    LoadVariantSfx(audio.iceStepBuffers, audio.iceStepSounds, audio.iceStepCount, 2, folder + "IceRight.wav");
+
+
+
+
+    // 6. Surface-specific landings
     LoadSingleSfx(audio.landSnowBuffer, audio.landSnowSound, folder + "LandOnSnow.wav");
     LoadSingleSfx(audio.landIceBuffer, audio.landIceSound, folder + "LandOnIce.wav");
 
-    // 6. Optional future sounds (safe to leave missing for now)
+    // 7. Optional future sounds (safe to leave missing for now)
     LoadSingleSfx(audio.buttonBuffer, audio.buttonSound, folder + "button.wav");
     LoadSingleSfx(audio.hitBuffer, audio.hitSound, folder + "hit.wav");
     LoadSingleSfx(audio.levelClearBuffer, audio.levelClearSound, folder + "level_clear.wav");
 }
 
-void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool isDragging)
+void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool onIce, bool isDragging)
 {
     float windStep = audio.windFadeSpeed * dt;
 
@@ -152,25 +159,41 @@ void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool i
             audio.draggingSound->pause();
     }
 
-    // 4. Left / right footstep rhythm while walking on the ground
+    // 4. Left / right footstep rhythm — switches automatically between ice and snow
+// 4. Left / right footstep rhythm — switches automatically between ice and snow
+    // Always let active cooldowns (like landing) count down in real time
+    if (audio.stepTimer > 0.0f)
+        audio.stepTimer -= dt;
+
     if (isWalking)
     {
-        audio.stepTimer -= dt;
         if (audio.stepTimer <= 0.0f)
         {
-            // Slightly quieter and subtly deeper inside caves for a gentle acoustic shift
-            float volume = inCave ? 65.0f : 78.0f;
+            // Slightly lower volumes leave room so overlapping sounds never distort or duck
+            float volume = inCave ? 50.0f : 62.0f;
             float minPitch = inCave ? 0.88f : 0.94f;
             float maxPitch = inCave ? 0.98f : 1.06f;
 
-            PlayNextVariant(audio.footstepSounds, audio.footstepCount, audio.nextFootstepIndex,
-                minPitch, maxPitch, volume);
+            if (onIce)
+            {
+                PlayNextVariant(audio.iceStepSounds, audio.iceStepCount, audio.nextIceStepIndex,
+                    minPitch, maxPitch, volume);
+            }
+            else
+            {
+                PlayNextVariant(audio.snowStepSounds, audio.snowStepCount, audio.nextSnowStepIndex,
+                    minPitch, maxPitch, volume);
+            }
+
             audio.stepTimer = audio.stepInterval;
         }
     }
     else
     {
-        audio.stepTimer = 0.06f;
+        // Keep a small minimum wait so rapid A/D taps can't spam footsteps,
+        // WITHOUT wiping out a longer cooldown (like a landing sound)
+        if (audio.stepTimer < 0.06f)
+            audio.stepTimer = 0.06f;
     }
 }
 
@@ -186,14 +209,13 @@ void PlayLandSound(GameAudio& audio, bool onIce)
     if (chosenSound.has_value())
     {
         chosenSound->setPitch(RandomRange(0.95f, 1.05f));
-        chosenSound->setVolume(90.0f);
+        chosenSound->setVolume(72.0f);
         chosenSound->play();
     }
 
-    // Wait briefly before the next walking step so landing doesn't double-fire a footstep
-    audio.stepTimer = audio.stepInterval * 0.65f;
+    // Count the landing as one full step beat so the first walking step follows naturally
+    audio.stepTimer = audio.stepInterval;
 }
-
 void PlayButtonSound(GameAudio& audio)
 {
     if (audio.buttonSound.has_value())
