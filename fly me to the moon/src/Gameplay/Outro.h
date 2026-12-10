@@ -225,7 +225,7 @@ static void StartOutro(Outro& outro, LevelEnvironment& env, Hud& hud, Vector2f p
 {
 	outro = Outro();
 	env.outroDrawsFriend = true;
-	outro.groundY = LevelGroundY(env, playerPos.x + 17.5f);
+	outro.groundY = LevelGroundY(env, playerPos.x + PRINCE_W / 2);
 	outro.friendFeet = { env.fireWallX + 70, LevelGroundY(env, env.fireWallX + 70) };
 	outro.friendFrom = outro.friendFeet;
 	outro.princePos = { playerPos.x, outro.groundY - PRINCE_H };
