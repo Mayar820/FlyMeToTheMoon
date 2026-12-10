@@ -7,6 +7,7 @@
 #include "../../Environment.h"   // the team's levels: the friend, the fire wall, the ships
 #include "../Core/Game.h"
 #include "../UI/Hud.h"
+#include "TextFx.h"   // WHOOSH / KA-CHUNK / VROOM text effects
 
 using namespace sf;
 using namespace std;
@@ -308,6 +309,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 		if (t >= 0.85f)
 		{
 			if (outro.shake <= 0 && t < 0.9f) outro.shake = 0.4f;
+			if (t - dt < 0.85f) SpawnTextFx("whoosh", outro.friendFeet + Vector2f(60, -170), true, 0.9f);   // the leap
 			float rise = Ease((t - 0.85f) / (TAKEOFF_TIME - 0.85f));
 			outro.friendFeet = LerpPoint(outro.friendFrom, outro.path[0], rise);
 		}
@@ -362,7 +364,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 			outro.shipRepaired = true;
 			outro.shake = 0.3f;
 			if (outro.shipIndex >= 0) env.decor[outro.shipIndex].type = DecorType::RepairedShip;
-			ShowHint(hud, "THE SHIP IS FIXED!", 2.5f);
+			SpawnTextFx("ka_chunk", { outro.shipFeet.x, outro.shipFeet.y - 150 }, true, 0.9f);   // the ship is fixed
 		}
 		if (t >= REPAIR_TIME) StartShot(outro, SHOT_GOODBYE);
 	}
@@ -386,6 +388,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 		// The engine rumbles, the ship rises into the sky, the camera tilts up with it, fade out
 		outro.princeAlpha = 0;
 		if (t < 0.8f) outro.shake = 0.1f;
+		if (t >= 0.8f && t - dt < 0.8f) SpawnTextFx("vroom", { outro.shipFeet.x + 40, outro.shipFeet.y - 190 }, true, 1, 0, "", -10);
 		float rise = (t < 0.8f) ? 0 : Ease((t - 0.8f) / (LIFTOFF_TIME - 0.8f));
 		Vector2f shipNow = { outro.shipFeet.x, outro.shipFeet.y - rise * 900 };
 		if (outro.shipIndex >= 0) env.decor[outro.shipIndex].position = shipNow;

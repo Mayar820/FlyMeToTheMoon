@@ -7,6 +7,7 @@
 #include "../../Movement.h"      // the team's player
 #include "../../Animation.h"     // player sprite animation (ported from the animation branch)
 #include "../../Interaction.h"   // F interactions / dialogue boxes
+#include "../Gameplay/TextFx.h"     // animated game words (ROAAAR, RUN!, CRACK...) from the art team's text pack
 #include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up)
 #include "../Gameplay/TutorialHints.h"   // one-time hints: push, crystals, pull, buttons, lantern
 #include "../Gameplay/Outro.h"       // the ending cutscene: ride the friend to the ship
@@ -71,6 +72,79 @@ static float interactAnimTimer = 0.f;        // how long the "interact" animatio
 static DialogueState dialogue;               // open dialogue, if any
 
 
+// ---- Text effects that come from what happens in the level (buttons, gates, hits, falling crystals) ----
+static vector<bool> buttonWasPressed;
+static vector<bool> gateWasOpen;
+static vector<float> crystalLastY;
+static int lastHp = -1;
+static float crackCooldown = 0;
+
+static void ResetWorldTextFx()
+{
+	buttonWasPressed.clear();
+	for (const Button& b : env.buttons) buttonWasPressed.push_back(b.isPressed);
+	gateWasOpen.clear();
+	for (const Gate& g : env.gates) gateWasOpen.push_back(g.isOpen);
+	crystalLastY.clear();
+	for (const Hazard& h : env.hazards) crystalLastY.push_back(h.position.y);
+	lastHp = player.hp;
+	crackCooldown = 0;
+}
+
+// Call every fixed step during play (after the player and the level have moved)
+static void WatchWorldForTextFx(float dt)
+{
+	if (buttonWasPressed.size() != env.buttons.size() || gateWasOpen.size() != env.gates.size() || crystalLastY.size() != env.hazards.size())
+		ResetWorldTextFx();
+	FloatRect box = player.shape.getGlobalBounds();
+	Vector2f head = { box.position.x + box.size.x / 2, box.position.y - 40 };
+
+	// Hit: BRRR when the ice wave / beast got him, OUCH! for anything else (spikes, crystals)
+	if (lastHp >= 0 && player.hp < lastHp)
+	{
+		FloatRect nearBox = box;
+		nearBox.position.x -= 40;
+		nearBox.size.x += 80;
+		bool icy = false;
+		for (const ChaseWall& c : env.chasers)
+			if (c.active && c.getBounds().findIntersection(nearBox)) icy = true;
+		SpawnTextFx(icy ? "brrr" : "ouch", head, true, 0.7f);
+	}
+	lastHp = player.hp;
+
+	// A button clicks; a gate opens with a heavy KA-CHUNK
+	for (int i = 0; i < (int)env.buttons.size(); i++)
+	{
+		const Button& b = env.buttons[i];
+		if (b.isPressed && !buttonWasPressed[i])
+			SpawnTextFx("click", { b.position.x + b.size.x / 2, b.position.y - 45 }, true, 0.75f);
+		buttonWasPressed[i] = b.isPressed;
+	}
+	for (int i = 0; i < (int)env.gates.size(); i++)
+	{
+		const Gate& g = env.gates[i];
+		if (g.isOpen && !gateWasOpen[i])
+			SpawnTextFx("ka_chunk", { g.position.x + g.size.x / 2, g.position.y + 40 }, true, 0.85f, 0.2f);
+		gateWasOpen[i] = g.isOpen;
+	}
+
+	// A falling crystal smashes down right next to the prince: CRACK (not for every crystal, only near misses)
+	crackCooldown -= dt;
+	for (int i = 0; i < (int)env.hazards.size(); i++)
+	{
+		const Hazard& h = env.hazards[i];
+		if (!h.isFalling) continue;
+		bool landed = crystalLastY[i] > h.startY + 60 && h.position.y <= h.startY + 1;   // it just hit the floor and reset
+		float landX = h.position.x + h.size.x / 2;
+		if (landed && crackCooldown <= 0 && fabs(landX - head.x) < 200)
+		{
+			SpawnTextFx("crack", { landX, h.maxY + h.size.y - 55 }, true, 0.7f);
+			crackCooldown = 2.5f;
+		}
+		crystalLastY[i] = h.position.y;
+	}
+}
+
 // The three levels are one continuous world (see Environment.h), so "starting a level"
 // just puts the player at that level's first lantern.
 // keepHudParts = true keeps parts already marked in game.collectedParts (used by the "hud" screenshot preview)
@@ -79,6 +153,8 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	LoadLevel(env, levelNumber);
 	InitPlayer(player, env.spawnPoint);
 	ResetCreatures(creatures);
+	ClearTextFx();
+	ResetWorldTextFx();
 	ResetTutorialHints(tutorial);
 	ResetOutro(outro, env);
 	ResetIntro(intro);
@@ -111,6 +187,7 @@ void StartGameScreen()
 	if (!texturesLoaded)
 	{
 		LoadEnvironmentTextures(textures);   // falls back to colored boxes if a PNG is missing
+		LoadTextFx();                        // the art team's animated words (plays without them if missing)
 		texturesLoaded = true;
 	}
 
@@ -358,7 +435,7 @@ static void SyncPartsAndLevel()
 		{
 			game.collectedParts[i] = true;
 			PlayPartCollectSound(game.audio);
-			ShowHint(hud, string("YOU FOUND ") + PART_NAMES[i], 3);
+			SpawnTextFx("got_it", env.parts[i].position + Vector2f(0, -55), true, 0.8f);   // the reward pops where the part was
 		}
 	}
 
@@ -417,8 +494,10 @@ void UpdateGameScreen(float deltaTime)
 					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
 				UpdateTutorialHints(tutorial, env, hud, player.shape.getGlobalBounds());   // one-time "how to" hints
 				UpdateCalmBeforeHunt(intro, env, hud, FIXED_STEP);   // after the intro: a calm moment, then the hunt
+				WatchWorldForTextFx(FIXED_STEP);                     // CLICK / KA-CHUNK / CRACK / OUCH! / BRRR
 				if (ShouldStartOutro(outro, env))
 				{
+					SpawnTextFx("got_it", player.shape.getPosition() + Vector2f(17, -60), true, 0.8f);   // the last part
 					StartOutro(outro, env, hud, player.shape.getPosition(), camera.getCenter());
 					StartEndSong(game.audio);   // ending song plays from the ride through the credits
 				}
@@ -451,6 +530,7 @@ void UpdateGameScreen(float deltaTime)
 
 		// Player sprite follows the hitbox (or the outro's prince position) and animates.
 		UpdatePlayerAnimation(min(deltaTime, MAX_FRAME));
+		UpdateTextFx(min(deltaTime, MAX_FRAME));
 	}
 
 	// Music, wind, footsteps, dragging and landing sounds update once per frame.
@@ -525,6 +605,7 @@ static void DrawWorld(RenderTarget& target)
 		}
 	}
 
+	DrawTextFx(target, true);   // the animated words that live in the world (next to the giant, the prince...)
 }
 
 void DrawGameScreen(RenderTarget& target)
@@ -556,6 +637,7 @@ void DrawGameScreen(RenderTarget& target)
 	if (!introPlaying || !intro.hideHud) DrawHud(target, hud);
 	if (introPlaying) DrawIntroScreen(target, intro);
 	if (IsOutroPlaying(outro) || outro.finished) DrawOutroScreen(target, outro);
+	DrawTextFx(target, false);   // the animated words placed on the screen (intro)
 	if (!IsOutroPlaying(outro) && !outro.finished && !introPlaying)   // no HP / prompts during the cutscenes
 		DrawInteractionUI(target, game.uiFont, player, env, dialogue);
 	DrawControlsPanel(target, howToPlay, game.uiFont, game.titleFont);

@@ -5,6 +5,7 @@
 #include <cmath>
 #include "../../Environment.h"   // the team's levels (ice wave, beast, friend live in LevelEnvironment)
 #include "../UI/Hud.h"
+#include "TextFx.h"                    // ROAAAR / RUN! / SNAP! text effects
 
 using namespace sf;
 using namespace std;
@@ -82,7 +83,12 @@ static void UpdateCreatures(Creatures& creatures, LevelEnvironment& env, Hud& hu
 			Roar(creatures);
 			if (!creatures.runHintShown[i])
 			{
-				ShowHint(hud, chaser.isBeast ? "THE BEAST IS BACK - RUN!" : "RUN!", 2.5f);
+				// ROAAAR by the giant's face, then RUN! just ahead of the prince. Both are placed on the screen,
+				// so they stay readable while the camera follows the running prince.
+				float giantX = max(chaser.x - 110, cameraLeft + 190);
+				SpawnTextFx("roaaar", TextFxWorldToScreen({ giantX, 250 }, cameraLeft), false, 0.85f, 0, chaser.isBeast ? "roaaar_power" : "");
+				Vector2f ahead = { playerBox.position.x + 150, playerBox.position.y - 60 };
+				SpawnTextFx("run", TextFxWorldToScreen(ahead, cameraLeft), false, 0.75f, 0.45f);
 				creatures.runHintShown[i] = true;
 			}
 		}
@@ -109,7 +115,8 @@ static void UpdateCreatures(Creatures& creatures, LevelEnvironment& env, Hud& hu
 	// The friend: a message when it is freed (the "how to pull" hint is in TutorialHints.h)
 	if (env.friendCrystalIndex >= 0 && env.friendFreed && !creatures.friendWasFreed)
 	{
-		ShowHint(hud, "YOU FREED THE LITTLE CREATURE!", 3);
+		const PushableObject& crystal = env.pushables[env.friendCrystalIndex];
+		SpawnTextFx("snap", crystal.position + Vector2f(crystal.size.x / 2, -30), true, 0.8f);   // the crystal comes off
 		creatures.friendWasFreed = true;
 	}
 }
