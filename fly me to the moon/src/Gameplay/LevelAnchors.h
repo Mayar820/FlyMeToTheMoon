@@ -24,8 +24,8 @@ using namespace std;
 const float ANCHOR_FALLBACK_GROUND = 460;   // used only if no ground is found at all
 
 // ---- Art anchors: where things sit inside the team's current drawings (change here when the art changes) ----
-const Vector2f LANTERN_FLAME_OFFSET = { 16, -72 };   // the flame, from a lantern's base (DrawCheckpoint)
-const float FRIEND_DRAWN_ABOVE = 27;                  // the friend's body centre is this far above friendPos
+const Vector2f LANTERN_FLAME_OFFSET = { 0, -92 };    // the flame, from a lantern's base (DrawCheckpoint)
+const float FRIEND_DRAWN_ABOVE = 30 * FRIEND_SCALE;   // the friend's body centre is this far above friendPos (FRIEND_SCALE: Environment.h)
 const float YETI_MOUTH_BEHIND_FRONT = 94;             // the giant's mouth: this far behind its front edge (DrawYeti, BEAST_HEIGHT 430)
 const float YETI_MOUTH_HEIGHT = 232;                  // ...and this high above the ground
 
