@@ -1,5 +1,12 @@
 #include "Movement.h"
+#include <algorithm>
 #include <cmath>
+
+constexpr float DeathY = 650.f;
+constexpr float InvulnTime = 1.0f;     // seconds of invincibility after a hit or respawn
+constexpr float StunTime = 0.25f;      // seconds the player can't steer after a hit
+constexpr float KnockbackX = 200.f;
+constexpr float KnockbackY = -300.f;
 
 void InitPlayer(Player& player, sf::Vector2f spawnPos)
 {
@@ -13,6 +20,14 @@ void InitPlayer(Player& player, sf::Vector2f spawnPos)
     player.isWalking = false;
     player.isDragging = false;
     player.onIce = false;
+
+    player.facing = 1.f;
+    player.hp = player.maxHp;
+    player.invulnTimer = 0.f;
+    player.stunTimer = 0.f;
+    player.isDying = false;
+    player.deathTimer = 0.f;
+    player.inputLocked = false;
 }
 
 static void ResolveHorizontal(Player& player, const sf::FloatRect& box)
@@ -49,19 +64,88 @@ static bool ResolveVertical(Player& player, const sf::FloatRect& box, sf::Vector
     return false;
 }
 
+// Back to the last checkpoint with full health.
+static void RespawnPlayer(Player& player, LevelEnvironment& env)
+{
+    player.shape.setPosition(env.spawnPoint);
+    player.velocity = { 0.f, 0.f };
+    player.isGrounded = false;
+    player.isWalking = false;
+    player.isDragging = false;
+    player.onIce = false;
+    player.hp = player.maxHp;
+    player.invulnTimer = InvulnTime;
+    player.stunTimer = 0.f;
+    player.isDying = false;
+    player.deathTimer = 0.f;
+    OnPlayerRespawn(env);
+}
+
+// One point of damage + knockback + invincibility. Ignored while invulnerable.
+// iceDamage picks the falling-crystal sound instead of the regular hit sound.
+static void HurtPlayer(Player& player, GameAudio& audio, bool iceDamage)
+{
+    if (player.invulnTimer > 0.f || player.isDying) return;
+
+    if (iceDamage)
+        PlayIceDmgSound(audio);
+    else
+        PlayHitSound(audio);
+
+    player.hp--;
+    player.isWalking = false;
+    player.isDragging = false;
+    if (player.hp <= 0)
+    {
+        player.isDying = true;
+        player.deathTimer = PlayerDeathTime;
+        player.velocity.x = 0.f;
+        return;
+    }
+
+    player.invulnTimer = InvulnTime;
+    player.stunTimer = StunTime;
+    player.velocity = { -player.facing * KnockbackX, KnockbackY };
+    player.isGrounded = false;
+}
+
 void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float dt)
 {
+    // Tick the animation / hurt timers.
+    player.invulnTimer = std::max(0.f, player.invulnTimer - dt);
+    player.stunTimer = std::max(0.f, player.stunTimer - dt);
+
+    if (player.isDying)
+    {
+        player.deathTimer -= dt;
+        if (player.deathTimer <= 0.f)
+            RespawnPlayer(player, env);
+    }
+
+    const bool canAct = !player.inputLocked && player.stunTimer <= 0.f && !player.isDying;
+
     // 1. Horizontal input (A/D or Left/Right)
-    player.velocity.x = 0.f;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
-        player.velocity.x -= player.moveSpeed;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
-        player.velocity.x += player.moveSpeed;
+    float dir = 0.f;
+    if (canAct)
+    {
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+            dir -= 1.f;
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+            dir += 1.f;
+    }
+
+    if (canAct && dir != 0.f)
+        player.facing = dir;
+
+    // While stunned keep the knockback velocity instead of overwriting it from input.
+    if (player.stunTimer <= 0.f)
+        player.velocity.x = player.isDying ? 0.f : dir * player.moveSpeed;
 
     // 2. Jump (W, Up, or Space when grounded)
-    if (player.isGrounded && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) ||
-        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) ||
-        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space)))
+    if (canAct && player.isGrounded &&
+        (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) ||
+            sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) ||
+            sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space)))
     {
         player.velocity.y = player.jumpForce;
         player.isGrounded = false;
@@ -71,8 +155,9 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
     // 3. Move horizontally and resolve wall collisions
     float xBeforeMove = player.shape.getPosition().x;
     sf::FloatRect oldBox = player.shape.getGlobalBounds();
-    bool pullHeld = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E) ||
-        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift);
+    bool pullHeld = canAct &&
+        (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E) ||
+            sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift));
 
     // Holding E / Shift while walking AWAY from a pullable object grabs it (PULL)
     int pulledIndex = -1;
@@ -169,8 +254,8 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
     if (!wasGrounded && player.isGrounded && fallSpeed > 150.f)
         PlayLandSound(audio, player.onIce);
 
-    player.isWalking = player.isGrounded && movedHorizontally;
-    player.isDragging = (pulledIndex >= 0) || pushedObject;
+    player.isWalking = player.isGrounded && movedHorizontally && !player.isDying;
+    player.isDragging = canAct && ((pulledIndex >= 0) || pushedObject);
 
     // 5. Trigger buttons once when stepped on (targetId 2 = final mystical summoning button)
     sf::FloatRect pBox = player.shape.getGlobalBounds();
@@ -186,11 +271,9 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
         }
     }
 
-    // 6. Respawn at level start if touching spikes/crystals or falling off the world
-    // (spikes, falling crystals, the ice wave and the beast all count; respawn = last lit lantern)
-    bool hitHazard = (player.shape.getPosition().y > 650.f);
+    // 6. Falling off the world respawns immediately. Touching spikes / crystals / the
+    //    ice wave / the beast costs 1 HP, with knockback and a short invincibility window.
     bool hitIceHazard = false;
-
     for (const Hazard& h : env.hazards)
     {
         if (pBox.findIntersection(h.getBounds()))
@@ -200,22 +283,14 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
             break;
         }
     }
-    if (TouchesDeadlyEnvironment(env, pBox))
-        hitHazard = true;
 
-    if (hitHazard)
+    if (player.shape.getPosition().y > DeathY)
     {
-        if (hitIceHazard)
-            PlayIceDmgSound(audio);
-        else
-            PlayHitSound(audio);
-
-        player.shape.setPosition(env.spawnPoint);
-        player.velocity = { 0.f, 0.f };
-        player.isGrounded = false;
-        player.isWalking = false;
-        player.isDragging = false;
-        player.onIce = false;
-        OnPlayerRespawn(env);
+        PlayHitSound(audio);
+        RespawnPlayer(player, env);
+    }
+    else if (TouchesDeadlyEnvironment(env, pBox))
+    {
+        HurtPlayer(player, audio, hitIceHazard);
     }
 }

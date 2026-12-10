@@ -3,6 +3,8 @@
 #include "Environment.h"
 #include "Audio.h"
 
+constexpr float PlayerDeathTime = 0.8f;   // seconds the death animation plays before respawning
+
 struct Player
 {
     sf::RectangleShape shape;
@@ -14,6 +16,16 @@ struct Player
     bool isWalking = false;
     bool isDragging = false; // Set to true when push/pull physics are added
     bool onIce = false;      // Tracks whether the player is standing on ice or snow
+
+    // ---- Animation / interaction state (ported from the animation branch) ----
+    float facing = 1.f;
+    int   hp = 3;
+    int   maxHp = 3;
+    float invulnTimer = 0.f;                 // seconds of invincibility (also drives the flash)
+    float stunTimer = 0.f;                   // input is ignored briefly after a hit so knockback works
+    bool  isDying = false;                   // playing the death animation, respawn when deathTimer ends
+    float deathTimer = 0.f;
+    bool  inputLocked = false;               // true while a dialogue is open
 };
 
 void InitPlayer(Player& player, sf::Vector2f spawnPos);

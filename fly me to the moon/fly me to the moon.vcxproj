@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
       <Configuration>Debug</Configuration>
@@ -156,6 +156,8 @@
     <ClCompile Include="src\UI\MenuButton.cpp" />
     <ClCompile Include="src\UI\SnowBackdrop.cpp" />
     <ClCompile Include="src\UI\UiStyle.cpp" />
+    <ClCompile Include="Animation.cpp" />
+    <ClCompile Include="Interaction.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Audio.h" />
@@ -163,6 +165,7 @@
     <ClInclude Include="Movement.h" />
     <ClInclude Include="src\Core\Controls.h" />
     <ClInclude Include="src\Core\Game.h" />
+    <ClInclude Include="src\Gameplay\Creatures.h" />
     <ClInclude Include="src\Screens\CreditsScreen.h" />
     <ClInclude Include="src\Screens\GameScreen.h" />
     <ClInclude Include="src\Screens\TitleScreen.h" />
@@ -171,8 +174,22 @@
     <ClInclude Include="src\UI\MenuButton.h" />
     <ClInclude Include="src\UI\SnowBackdrop.h" />
     <ClInclude Include="src\UI\UiStyle.h" />
+    <ClInclude Include="Animation.h" />
+    <ClInclude Include="Interaction.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemGroup>
+    <Image Include="assets\player\hurt_death\death_01.png" />
+    <Image Include="assets\player\hurt_death\hurt_01.png" />
+    <Image Include="assets\player\idle\idle_01.png" />
+    <Image Include="assets\player\idle\idle_02.png" />
+    <Image Include="assets\player\interaction\interact_01.png" />
+    <Image Include="assets\player\interaction\interact_02.png" />
+    <Image Include="assets\player\jump\jump_01.png" />
+    <Image Include="assets\player\jump\jump_02.png" />
+    <Image Include="assets\player\run\run_01.png" />
+    <Image Include="assets\player\run\run_02.png" />
+  </ItemGroup>
 </Project>
