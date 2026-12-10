@@ -566,6 +566,31 @@ void UpdateGameScreen(float deltaTime)
 		// Player sprite follows the hitbox (or the outro's prince position) and animates.
 		UpdatePlayerAnimation(min(deltaTime, MAX_FRAME));
 		UpdateTextFx(min(deltaTime, MAX_FRAME));
+		// The ending's dreamy mood: builds at the jump-on, fullest in the flight and the liftoff (Atmosphere.h)
+		float dream = 0, liftoff = 0;
+		Vector2f dustFrom;
+		bool dust = false;
+		if (IsOutroPlaying(outro) || outro.finished)
+		{
+			dream = 1;
+			if (outro.shot == SHOT_QUIET || outro.shot == SHOT_JUMP_ON) dream = 0.55f;
+			if (outro.shot == SHOT_LAND || outro.shot == SHOT_REPAIR || outro.shot == SHOT_GOODBYE) dream = 0.85f;
+			if (outro.shot == SHOT_TAKEOFF || outro.shot == SHOT_FLIGHT)
+			{
+				dustFrom = WorldToScreen(outro, outro.friendFeet + Vector2f(0, -45));   // behind the friend
+				dust = outro.shot == SHOT_FLIGHT || outro.shotTime > 0.85f;
+			}
+			if (outro.shot == SHOT_LIFTOFF)
+			{
+				liftoff = 1;
+				if (outro.shipIndex >= 0)
+				{
+					dustFrom = WorldToScreen(outro, env.decor[outro.shipIndex].position);   // under the ship
+					dust = outro.shotTime > 0.8f;
+				}
+			}
+		}
+		SetAtmosphereOutro(atmosphere, dream, liftoff, dustFrom, dust);
 		UpdateAtmosphere(atmosphere, env, camera, player.shape.getGlobalBounds(), player.isGrounded, player.facing, player.hp,
 			!IsIntroPlaying(intro) && !IsOutroPlaying(outro), min(deltaTime, MAX_FRAME));
 	}

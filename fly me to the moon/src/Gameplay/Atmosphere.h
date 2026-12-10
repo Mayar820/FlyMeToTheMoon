@@ -22,6 +22,8 @@ using namespace std;
 //   - weather: big soft snowflakes close to the camera, wind gusts, sun shafts outside
 //   - light: warm pools around lit lanterns, a flare when one lights up, glowing motes in the cave
 //   - life: the prince's breath in the cold air, footprints in the snow, glints on the ice
+//   - the ending ("Fly Me to the Moon"): a dreamy twilight, a soft glow, stars, the moon rising, and stardust
+//     trailing behind the friend and under the ship (SetAtmosphereOutro, every frame)
 //
 // Use (GameScreen.cpp): UpdateAtmosphere once per frame; DrawAtmosphereGround under the prince,
 // DrawAtmosphereWorld after the world, DrawAtmospherePost to put the world picture on the screen,
@@ -65,6 +67,7 @@ const AtmosphereLook MOOD_MORNING = { { 1.03f, 1.01f, 0.98f }, { 0.00f, 0.01f, 0
 const AtmosphereLook MOOD_CAVE    = { { 0.88f, 0.95f, 1.12f }, { 0.02f, 0.035f, 0.07f }, 0.9f, 1.1f, 0.6f, { 0.00f, 0.02f, 0.07f }, 0.0f, 1.0f, 0.0f, 1.0f, 0.6f };
 const AtmosphereLook MOOD_GIANTS  = { { 0.96f, 1.00f, 1.06f }, { 0.00f, 0.01f, 0.03f }, 1.0f, 1.06f, 0.32f, { 0.04f, 0.07f, 0.15f }, 0.85f, 1.1f, 0.45f, 0.0f, 1.0f };
 const AtmosphereLook MOOD_DUSK    = { { 0.95f, 0.94f, 1.03f }, { 0.012f, 0.0f, 0.025f }, 0.9f, 1.1f, 0.45f, { 0.05f, 0.03f, 0.10f }, 1.25f, 1.35f, 0.0f, 0.0f, 1.0f };
+const AtmosphereLook MOOD_OUTRO   = { { 1.04f, 0.97f, 1.02f }, { 0.03f, 0.01f, 0.05f }, 1.08f, 1.07f, 0.42f, { 0.20f, 0.07f, 0.22f }, 0.25f, 0.5f, 0.0f, 0.0f, 0.0f };
 const AtmosphereLook MOOD_FIRE    = { { 1.12f, 1.00f, 0.86f }, { 0.03f, 0.01f, 0.00f }, 1.1f, 1.05f, 0.35f, { 0.15f, 0.05f, 0.00f }, 0.5f, 1.0f, 0.0f, 0.0f, 0.3f };
 
 // ==========================================
@@ -75,6 +78,11 @@ struct Footprint { Vector2f position; float age = 0; };
 struct BreathPuff { Vector2f position; Vector2f velocity; float age = 0; float life = 1.2f; float size = 3; };
 struct IceGlint { Vector2f position; float age = 0; };
 struct LanternFlare { Vector2f position; float age = 0; };
+struct Stardust { Vector2f position; Vector2f velocity; float age = 0; float life = 1.5f; float size = 2; float twinkle = 0; };
+
+const float OUTRO_GLOW = 0.45f;           // the soft dreamy glow in the ending (0 = none)
+const float STARDUST_PER_SECOND = 70;    // golden sparkles behind the friend / under the ship
+const int STARDUST_MAX = 260;
 
 struct Atmosphere
 {
@@ -101,6 +109,16 @@ struct Atmosphere
 	float glintWait = 0;
 	vector<LanternFlare> flares;
 	vector<bool> lanternWasLit;
+
+	// The ending
+	float outro = 0;           // 0..1, how much of the ending's dreamy mood is on (smoothed)
+	float outroTarget = 0;
+	float liftoff = 0;         // 0..1, the ship is lifting off to the moon (smoothed)
+	float liftoffTarget = 0;
+	Vector2f dustSource;       // screen point the stardust comes from
+	bool dustOn = false;
+	float dustDebt = 0;
+	vector<Stardust> dust;
 
 	Shader shader;
 	int shaderState = 0;       // 0 = not tried, 1 = works, 2 = not available (vignette drawn by hand)
@@ -218,6 +236,22 @@ static void ResetAtmosphere(Atmosphere& a)
 	a.lastHp = -1;
 	a.hitFrost = 0;
 	a.printDistance = 0;
+	a.outro = 0;
+	a.outroTarget = 0;
+	a.liftoff = 0;
+	a.liftoffTarget = 0;
+	a.dustOn = false;
+	a.dust.clear();
+}
+
+// The ending tells the atmosphere how dreamy to be (0..1), whether the ship is lifting off (0..1), and where the
+// stardust comes from (a screen point, only while emit is true). Call every frame (with 0s outside the ending).
+static void SetAtmosphereOutro(Atmosphere& a, float dream, float liftoff, Vector2f dustSource, bool emit)
+{
+	a.outroTarget = dream;
+	a.liftoffTarget = liftoff;
+	a.dustSource = dustSource;
+	a.dustOn = emit;
 }
 
 // gameplay = false during the cutscenes (no breath / footprints from the hidden player then)
@@ -240,6 +274,9 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 	target.saturation -= 0.12f * a.chase;
 	target.snowSpeed *= 1 + 0.4f * a.chase;
 	target.gain = LerpVector3(target.gain, { target.gain.x * 0.97f, target.gain.y * 0.98f, target.gain.z * 1.03f }, a.chase);
+	a.outro += (a.outroTarget - a.outro) * min(1.f, dt * 0.8f);
+	a.liftoff += (a.liftoffTarget - a.liftoff) * min(1.f, dt * 1.2f);
+	target = LerpLook(target, MOOD_OUTRO, a.outro);
 	if (!a.hasLook)
 	{
 		a.look = target;
@@ -345,6 +382,43 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 			a.glints.push_back(g);
 			break;
 		}
+	}
+
+	// Stardust: a golden trail from the friend / the ship, and a few motes floating up anywhere in the ending
+	if (a.dustOn)
+	{
+		a.dustDebt += dt * STARDUST_PER_SECOND;
+		while (a.dustDebt >= 1 && (int)a.dust.size() < STARDUST_MAX)
+		{
+			a.dustDebt -= 1;
+			Stardust d;
+			float angle = AtmoRandom() * 6.2831853f;
+			d.position = a.dustSource + Vector2f(cosf(angle), sinf(angle)) * (AtmoRandom() * 26);
+			d.velocity = { (AtmoRandom() - 0.5f) * 50, 20 + AtmoRandom() * 50 };   // left behind, sinking slowly
+			d.life = 1.0f + AtmoRandom() * 1.0f;
+			d.size = 1.2f + AtmoRandom() * 2.4f;
+			d.twinkle = AtmoRandom() * 6.28f;
+			a.dust.push_back(d);
+		}
+	}
+	else a.dustDebt = 0;
+	if (a.outro > 0.2f && AtmoRandom() < dt * 14 * a.outro && (int)a.dust.size() < STARDUST_MAX)
+	{
+		Stardust d;
+		d.position = { AtmoRandom() * WIDTH, HEIGHT * (0.55f + AtmoRandom() * 0.45f) };
+		d.velocity = { (AtmoRandom() - 0.5f) * 14, -18 - AtmoRandom() * 22 };   // floating up
+		d.life = 2.5f + AtmoRandom() * 2;
+		d.size = 1 + AtmoRandom() * 1.6f;
+		d.twinkle = AtmoRandom() * 6.28f;
+		a.dust.push_back(d);
+	}
+	for (int i = (int)a.dust.size() - 1; i >= 0; i--)
+	{
+		Stardust& d = a.dust[i];
+		d.age += dt;
+		d.position += d.velocity * dt;
+		d.velocity *= 1 - min(1.f, dt * 0.8f);
+		if (d.age > d.life) a.dust.erase(a.dust.begin() + i);
 	}
 
 	// Age everything, drop what is finished
@@ -473,6 +547,7 @@ static const char* ATMOSPHERE_SHADER =
 	"uniform float vignette;"
 	"uniform vec3 vignetteTint;"
 	"uniform float frost;"
+	"uniform float glow;"
 	"uniform vec2 resolution;"
 	"float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }"
 	"float noise(vec2 p)"   // smooth value noise
@@ -490,6 +565,19 @@ static const char* ATMOSPHERE_SHADER =
 	"    c = mix(vec3(l), c, saturation);"
 	"    c = (c - 0.5) * contrast + 0.5;"
 	"    c = c * gain + lift * (1.0 - c);"
+	"    if (glow > 0.001)"   // a soft dreamy glow around the bright parts (the ending)
+	"    {"
+	"        vec2 px = 1.0 / resolution;"
+	"        vec3 b = vec3(0.0);"
+	"        for (int i = 0; i < 8; i++)"
+	"        {"
+	"            float an = float(i) * 0.785398;"
+	"            vec2 o = vec2(cos(an), sin(an));"
+	"            b += max(texture2D(texture, uv + o * px * 7.0).rgb - 0.86, 0.0);"
+	"            b += max(texture2D(texture, uv + o * px * 16.0).rgb - 0.86, 0.0);"
+	"        }"
+	"        c += b / 16.0 * glow * 3.0;"
+	"    }"
 	"    vec2 p = uv - 0.5;"
 	"    p.x *= resolution.x / resolution.y;"
 	"    float v = smoothstep(0.38, 1.0, length(p)) * vignette;"
@@ -531,6 +619,7 @@ static void DrawAtmospherePost(RenderTarget& target, Atmosphere& a)
 		a.shader.setUniform("vignette", min(1.f, l.vignette));
 		a.shader.setUniform("vignetteTint", AtmoVec3(l.vignetteTint));
 		a.shader.setUniform("frost", a.frost);
+		a.shader.setUniform("glow", OUTRO_GLOW * a.outro * (1 + 0.4f * a.liftoff));
 		a.shader.setUniform("resolution", Glsl::Vec2((float)WIDTH, (float)HEIGHT));
 		target.draw(picture, &a.shader);
 		return;
@@ -558,6 +647,69 @@ static void DrawAtmosphereScreen(RenderTarget& target, const Atmosphere& a)
 {
 	const AtmosphereLook& l = a.look;
 	float parallax = a.cameraLeft * HEIGHT / 600.f;   // world -> screen pixels
+
+	// The ending: twilight in the sky, a warm glow on the horizon, stars, and the moon
+	if (a.outro > 0.01f)
+	{
+		float o = a.outro;
+		// Twilight: the top of the sky darkens to a soft violet (multiplied, so the world keeps its colours below)
+		VertexArray dusk(PrimitiveType::TriangleStrip, 4);
+		Color top(255 - (uint8_t)(115 * o), 255 - (uint8_t)(145 * o), 255 - (uint8_t)(70 * o));
+		dusk[0] = Vertex{ { 0, 0 }, top };
+		dusk[1] = Vertex{ { (float)WIDTH, 0 }, top };
+		dusk[2] = Vertex{ { 0, HEIGHT * 0.62f }, Color::White };
+		dusk[3] = Vertex{ { (float)WIDTH, HEIGHT * 0.62f }, Color::White };
+		target.draw(dusk, BlendMultiply);
+
+		// A rose-gold glow along the horizon
+		VertexArray horizon(PrimitiveType::TriangleStrip, 6);
+		Color warm(255, 150, 120, (uint8_t)(45 * o)), clear(255, 150, 120, 0);
+		horizon[0] = Vertex{ { 0, HEIGHT * 0.30f }, clear };
+		horizon[1] = Vertex{ { (float)WIDTH, HEIGHT * 0.30f }, clear };
+		horizon[2] = Vertex{ { 0, HEIGHT * 0.55f }, warm };
+		horizon[3] = Vertex{ { (float)WIDTH, HEIGHT * 0.55f }, warm };
+		horizon[4] = Vertex{ { 0, HEIGHT * 0.80f }, clear };
+		horizon[5] = Vertex{ { (float)WIDTH, HEIGHT * 0.80f }, clear };
+		target.draw(horizon, BlendAdd);
+
+		// Stars come out in the upper sky and twinkle
+		for (int i = 0; i < 90; i++)
+		{
+			float y = AtmoHash(i + 1100) * HEIGHT * 0.48f;
+			float x = fmodf(AtmoHash(i + 1200) * WIDTH - parallax * 0.05f, (float)WIDTH);
+			if (x < 0) x += WIDTH;
+			float twinkle = 0.55f + 0.45f * sinf(a.time * (1.5f + AtmoHash(i + 1300) * 2.5f) + i);
+			float fadeDown = 1 - y / (HEIGHT * 0.48f);
+			float r = 0.8f + AtmoHash(i + 1400) * 1.4f;
+			CircleShape star(r);
+			star.setOrigin({ r, r });
+			star.setPosition({ x, y });
+			star.setFillColor(Color(255, 250, 235, (uint8_t)(230 * o * twinkle * fadeDown)));
+			target.draw(star, BlendAdd);
+		}
+
+		// The moon (his home): rises a little, and glows brighter as the ship lifts off towards it
+		Vector2f moon = { WIDTH * 0.80f, 150 - 40 * a.liftoff - 15 * o };
+		float glowUp = 1 + 1.2f * a.liftoff;
+		DrawSoftLight(target, moon, 300 * glowUp, 300 * glowUp, Color(255, 235, 200, (uint8_t)(55 * o)));
+		DrawSoftLight(target, moon, 140 * glowUp, 140 * glowUp, Color(255, 240, 215, (uint8_t)(80 * o)));
+		float radius = 52 + 8 * a.liftoff;
+		CircleShape disc(radius);
+		disc.setOrigin({ radius, radius });
+		disc.setPosition(moon);
+		disc.setFillColor(Color(255, 247, 226, (uint8_t)(235 * o)));
+		target.draw(disc);
+		const float craters[3][3] = { { -18, -12, 11 }, { 16, 10, 14 }, { -6, 22, 7 } };
+		for (int i = 0; i < 3; i++)
+		{
+			float r = craters[i][2] * radius / 52;
+			CircleShape crater(r);
+			crater.setOrigin({ r, r });
+			crater.setPosition(moon + Vector2f(craters[i][0], craters[i][1]) * (radius / 52));
+			crater.setFillColor(Color(238, 224, 196, (uint8_t)(200 * o)));
+			target.draw(crater);
+		}
+	}
 
 	// Sun shafts: soft slanted beams of light from the top-left, swaying a little
 	if (l.shafts > 0.01f)
@@ -606,6 +758,31 @@ static void DrawAtmosphereScreen(RenderTarget& target, const Atmosphere& a)
 		core.setPosition({ x, y });
 		core.setFillColor(Color(255, 255, 255, 175));
 		target.draw(core);
+	}
+
+	// Stardust: golden sparkles, the bigger ones with a tiny twinkling cross
+	for (const Stardust& d : a.dust)
+	{
+		float k = d.age / d.life;
+		float fade = min(1.f, d.age * 6) * (1 - k);
+		float twinkle = 0.6f + 0.4f * sinf(a.time * 9 + d.twinkle);
+		uint8_t alpha = (uint8_t)(230 * fade * twinkle);
+		DrawSoftLight(target, d.position, d.size * 4, d.size * 4, Color(255, 210, 130, (uint8_t)(alpha * 0.5f)));
+		CircleShape core(d.size * 0.7f);
+		core.setOrigin({ d.size * 0.7f, d.size * 0.7f });
+		core.setPosition(d.position);
+		core.setFillColor(Color(255, 245, 210, alpha));
+		target.draw(core, BlendAdd);
+		if (d.size > 2.6f)
+			for (int arm = 0; arm < 2; arm++)
+			{
+				RectangleShape ray({ d.size * 5 * twinkle, 1.2f });
+				ray.setOrigin({ d.size * 2.5f * twinkle, 0.6f });
+				ray.setPosition(d.position);
+				ray.setRotation(degrees(arm * 90.f));
+				ray.setFillColor(Color(255, 240, 200, alpha));
+				target.draw(ray, BlendAdd);
+			}
 	}
 
 	// Wind streaks across the screen during a gust (outside)
