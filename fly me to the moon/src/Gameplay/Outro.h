@@ -44,7 +44,11 @@ const float TAKEOFF_TIME = 2.2f;
 const float FLIGHT_TIME_BACK = 8.5f;       // the long flight back to the crash site
 const float FLIGHT_TIME_SHORT = 6.0f;      // the loop over Level 3 to the ship at the end
 const float LAND_TIME = 1.8f;
-const float REPAIR_TIME = 4.8f;
+const float REPAIR_FIRST_PART = 0.6f;    // when the 1st part leaves its HUD slot
+const float REPAIR_PART_FLIGHT = 0.95f;  // matches PartsMerging.wav build-up (0.0s -> 0.95s)
+const float REPAIR_PART_GAP = 1.15f;     // spacing between parts so each clip finishes cleanly
+const float REPAIR_COMPLETE_TIME = 4.2f; // when the ship snaps into RepairedShip after part 3 lands
+const float REPAIR_TIME = 5.0f;
 const float GOODBYE_TIME = 3.4f;
 const float LIFTOFF_TIME = 4.6f;
 
@@ -78,6 +82,8 @@ struct Outro
 	int shipIndex = -1;
 	Vector2f shipFeet;
 	bool shipRepaired = false;
+	bool partMergePlayed[PART_COUNT] = {};
+	bool launchPlayed = false;
 
 	// The flight path
 	Vector2f path[MAX_PATH_POINTS];
@@ -286,6 +292,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 			outro.princeFrom = outro.princePos;
 			outro.friendFrom = outro.friendFeet;
 			hud.hintTimeLeft = 0;
+			StartEndSong(game.audio);   // EndSong only starts once the player presses Space
 			StartShot(outro, SHOT_TAKEOFF);
 		}
 	}
@@ -305,7 +312,11 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 		if (t >= 0.85f)
 		{
 			if (outro.shake <= 0 && t < 0.9f) outro.shake = 0.4f;
-			if (t - dt < 0.85f) WordWhoosh(outro.friendFrom, outro.path[0]);   // the leap: WHOOSH along its curve
+			if (t - dt < 0.85f)
+			{
+				WordWhoosh(outro.friendFrom, outro.path[0]);   // the leap: WHOOSH along its curve
+				PlayFriendFlightBeginSound(game.audio);
+			}
 			float rise = Ease((t - 0.85f) / (TAKEOFF_TIME - 0.85f));
 			outro.friendFeet = LerpPoint(outro.friendFrom, outro.path[0], rise);
 		}
@@ -352,15 +363,26 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	}
 	else if (outro.shot == SHOT_REPAIR)
 	{
-		// The 3 parts leave their HUD slots and fly into the ship (drawn in DrawOutroScreen)
+		// Each of the 3 parts leaves its HUD slot, plays PartsMerging.wav, and flies into the ship
 		for (int i = 0; i < PART_COUNT; i++)
-			if (t >= 0.6f + i * 1.1f) game.collectedParts[i] = false;   // the slot empties as the part flies out
-		if (t >= 4.0f && !outro.shipRepaired)
+		{
+			if (t >= REPAIR_FIRST_PART + i * REPAIR_PART_GAP)
+			{
+				game.collectedParts[i] = false;   // the slot empties as the part flies out
+				if (!outro.partMergePlayed[i])
+				{
+					PlayPartsMergingSound(game.audio);
+					outro.partMergePlayed[i] = true;
+				}
+			}
+		}
+		if (t >= REPAIR_COMPLETE_TIME && !outro.shipRepaired)
 		{
 			outro.shipRepaired = true;
 			outro.shake = 0.3f;
 			if (outro.shipIndex >= 0) env.decor[outro.shipIndex].type = DecorType::RepairedShip;
 			WordShipFixed(outro.shipFeet);   // the ship is fixed: KA-CHUNK over the hull
+			PlayShipRepairedSound(game.audio);
 		}
 		if (t >= REPAIR_TIME) StartShot(outro, SHOT_GOODBYE);
 	}
@@ -383,6 +405,11 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	{
 		// The engine rumbles, the ship rises into the sky, the camera tilts up with it, fade out
 		outro.princeAlpha = 0;
+		if (!outro.launchPlayed)
+		{
+			PlayLaunchSound(game.audio);
+			outro.launchPlayed = true;
+		}
 		if (t < 0.8f) outro.shake = 0.1f;
 		if (t >= 0.8f && t - dt < 0.8f) WordLiftoff(outro.shipFeet);   // VROOM hits the ground under the ship
 		float rise = (t < 0.8f) ? 0 : Ease((t - 0.8f) / (LIFTOFF_TIME - 0.8f));
@@ -485,7 +512,7 @@ static void DrawOutroScreen(RenderTarget& target, const Outro& outro)
 		Vector2f shipScreen = WorldToScreen(outro, { outro.shipFeet.x, outro.shipFeet.y - 45 });
 		for (int i = 0; i < PART_COUNT; i++)
 		{
-			float k = (outro.shotTime - (0.6f + i * 1.1f)) / 0.8f;
+			float k = (outro.shotTime - (REPAIR_FIRST_PART + i * REPAIR_PART_GAP)) / REPAIR_PART_FLIGHT;
 			if (k < 0) continue;
 			if (k <= 1)
 			{
