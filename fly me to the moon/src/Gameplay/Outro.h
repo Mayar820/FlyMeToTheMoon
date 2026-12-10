@@ -244,6 +244,11 @@ static void StartOutro(Outro& outro, LevelEnvironment& env, Hud& hud, Vector2f p
 		outro.flightTime = FLIGHT_TIME_SHORT;
 	}
 
+	// The last part was picked up this very moment. GameScreen copies parts into the HUD only while the
+	// ending is NOT playing, so fill all 3 slots here, otherwise the last one would stay empty.
+	for (int i = 0; i < PART_COUNT; i++)
+		game.collectedParts[i] = true;
+
 	StartShot(outro, SHOT_QUIET);
 	if (outroEnding == ENDING_BACK_TO_CRASH_SITE)
 		ShowHint(hud, "ALL 3 PARTS!  BUT THE SHIP IS BACK AT THE CRASH SITE...", QUIET_TIME);
