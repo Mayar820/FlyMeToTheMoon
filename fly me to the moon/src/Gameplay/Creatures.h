@@ -25,7 +25,7 @@ using namespace std;
 // SETTINGS (tune in playtest)
 // ==========================================
 
-const float CHASER_SCREEN_MARGIN = 150;   // how far into the screen the beast's front stays (pixels)
+const float CHASER_SCREEN_MARGIN = 200;   // how far into the screen the beast's front stays (pixels)
 const float CHASER_CATCH_UP_SPEED = 330;  // extra speed while it is behind that line
 const float ROAR_SHAKE_TIME = 0.7f;
 const float ROAR_SHAKE_STRENGTH = 7;

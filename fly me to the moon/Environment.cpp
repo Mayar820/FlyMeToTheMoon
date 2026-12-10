@@ -209,6 +209,7 @@ static void BuildLevel1(LevelEnvironment& env)
     env.caveStartX = o + 2100.0f;
     env.caveEndX = o + 4850.0f;
     AddBlock(env, o + 2100.0f, -100.0f, 2750.0f, 220.0f, BlockType::CaveWall);   // cave ceiling (y up to 120)
+    AddBlock(env, o + 2100.0f, 120.0f, 90.0f, 230.0f, BlockType::CaveWall);      // low cave mouth (opening y 350..500): too small for the beast
     AddCheckpoint(env, o + 2200.0f, 500.0f);                                     // cave entrance lantern
 
     AddGround(env, o + 2160.0f, 500.0f, 660.0f);                                 // floor up to the dip
@@ -218,7 +219,9 @@ static void BuildLevel1(LevelEnvironment& env)
     AddFallingCrystal(env, o + 2470.0f, 120.0f, 500.0f, 1.2f, 1.5f);
 
     // (4) Push the rock into the dip. (5) The ceiling is too low to jump over the dip.
-    AddPushable(env, o + 2580.0f, 500.0f, 90.0f, 50.0f, PushStyle::Rock, false);
+    // The rock waits just inside the cave mouth (room to stand in front of it), so the player stops for a
+    // moment right where the beast arrives and roars at the entrance.
+    AddPushable(env, o + 2300.0f, 500.0f, 90.0f, 50.0f, PushStyle::Rock, false);
     AddBlock(env, o + 2720.0f, 120.0f, 300.0f, 325.0f, BlockType::CaveWall);     // low ceiling: bottom at y 445
     // The dip is only 2 px wider than the rock, so once the rock drops in it fills the hole
     // and its top is level with the floor (50 deep = rock height).
@@ -1111,13 +1114,15 @@ static void DrawYeti(RenderTarget& window, Vector2f base, float height, float ti
     DrawOval(window, m, 11.0f * s, mouthH * s, dark);
 
     // Frost breath: puffs drift out of the mouth, grow and fade (the team's "fireworks particles" idea, in cyan)
+    // (the breath doesn't grow with the beast, so it never looks like it reaches further than the deadly front)
     int puffs = roaring ? 14 : 8;
-    float reach = (roaring ? 100.0f : 55.0f) * s;
+    float reach = roaring ? 130.0f : 70.0f;
+    float ps = min(s, 1.8f);
     for (int i = 0; i < puffs; i++)
     {
         float u = fmod(time * 1.8f + i / (float)puffs, 1.0f);
-        Vector2f p = { m.x + 10.0f * s + u * reach, m.y + sin(time * 4.0f + i * 1.7f) * 8.0f * s * u - u * 10.0f * s };
-        DrawCircle(window, p, (3.0f + u * 8.0f) * s, Color(205, 240, 255, (uint8_t)(160 * (1.0f - u))));
+        Vector2f p = { m.x + 10.0f * s + u * reach, m.y + sin(time * 4.0f + i * 1.7f) * 8.0f * ps * u - u * 10.0f * ps };
+        DrawCircle(window, p, (3.0f + u * 8.0f) * ps, Color(205, 240, 255, (uint8_t)(160 * (1.0f - u))));
     }
 }
 
@@ -1215,9 +1220,12 @@ static void DrawChaseWall(RenderTarget& window, const ChaseWall& c, const LevelE
     // Stopped at the end of its run (cave entrance) or by the friend's fire wall: it roars
     bool stoppedByFire = c.isBeast && env.fireWallOn && c.x >= env.fireWallX - 10.5f;
     bool stopped = (c.x >= c.stopX - 0.5f) || stoppedByFire;
-    float feetX = c.x - 64.0f;
+    // A GIANT next to the tiny prince (about 10x his height): its front edge is the deadly front,
+    // the rest of the huge body trails off to the left, mostly off screen
+    const float BEAST_HEIGHT = 430.0f;
+    float feetX = c.x - 56.0f * BEAST_HEIGHT / 150.0f;   // body half-width, so the front of the body = c.x
     float feetY = GroundYAt(env, feetX);
-    if (stoppedByFire) feetX -= 40.0f;   // drawn backing away from the flames (the hitbox stays where it is)
+    if (stoppedByFire) feetX -= 60.0f;   // drawn backing away from the flames (the hitbox stays where it is)
     Vector2f beastFeet = { feetX, feetY };
 
     if (!c.isBeast)
@@ -1233,12 +1241,12 @@ static void DrawChaseWall(RenderTarget& window, const ChaseWall& c, const LevelE
         DrawCircle(window, { r.position.x + r.size.x, r.position.y + 25.0f }, 28.0f, Color(245, 250, 255, 230));
 
         // Level 1: the ice beast rides at the front of its wave
-        DrawYeti(window, beastFeet, 140.0f, time, stopped);
+        DrawYeti(window, beastFeet, BEAST_HEIGHT, time, stopped);
     }
     else
     {
         // Level 3: the ice beast itself (placeholder art until the artists' sprite arrives)
-        DrawYeti(window, beastFeet, 155.0f, time, stopped);
+        DrawYeti(window, beastFeet, BEAST_HEIGHT, time, stopped);
     }
 }
 
