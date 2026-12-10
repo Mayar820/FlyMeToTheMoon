@@ -289,15 +289,16 @@ static void WordWhoosh(Vector2f takeoffFeet, Vector2f leapTarget)
 }
 
 // 12. Liftoff: VROOM blasts down out of the ship onto the ground under it: each letter drops from the top,
-//     grows as it falls, splashes out (middle first) and fades (world)
+//     starting at a third of its size and bursting up to full size as it falls (fast, then easing off),
+//     splashes out (middle first) and fades (world)
 static void WordLiftoff(Vector2f shipFeet)
 {
 	FxWord w = NewPathWord(LOOK_FIRE, MOTION_TRAIL, true, 0.3f);
 	w.fadeTime = 0.35f;
 	w.drift = Px(0, 90);   // falls 90 pixels
-	w.grow = 1.5f;         // and ends 1.5x bigger
+	w.grow = 3;            // starts at a third of the size below and ends at full size
 	const char* text = "VROOM";
-	const float sizes[5] = { 36, 44, 50, 44, 36 };
+	const float sizes[5] = { 52 / 3.f, 64 / 3.f, 74 / 3.f, 64 / 3.f, 52 / 3.f };   // full sizes 52..74
 	for (int i = 0; i < 5; i++)
 	{
 		float off = (float)(i - 2);
