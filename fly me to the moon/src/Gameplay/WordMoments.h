@@ -288,21 +288,21 @@ static void WordWhoosh(Vector2f takeoffFeet, Vector2f leapTarget)
 	StartPathWord(w);
 }
 
-// 12. Liftoff: VROOM blasts down out of the ship onto the ground under it: each letter drops from the top,
-//     starting at a third of its size and bursting up to full size as it falls (fast, then easing off),
-//     splashes out (middle first) and fades (world)
+// 12. Liftoff: VROOM blasts down out of the ship onto the ground under it. The whole word appears at once at a
+//     sixth of its size just under the ship, then scales up (fast, then easing off) while it drops, and fades (world)
 static void WordLiftoff(Vector2f shipFeet)
 {
 	FxWord w = NewPathWord(LOOK_FIRE, MOTION_TRAIL, true, 0.3f);
 	w.fadeTime = 0.35f;
-	w.drift = Px(0, 90);   // falls 90 pixels
-	w.grow = 3;            // starts at a third of the size below and ends at full size
+	w.drift = Px(0, 25);           // drops onto the ground
+	w.startScale = 1 / 6.f;        // starts at a sixth of its size
+	w.growCenter = shipFeet + Px(0, -30);   // in the gap between the hull and the ground
 	const char* text = "VROOM";
-	const float sizes[5] = { 52 / 3.f, 64 / 3.f, 74 / 3.f, 64 / 3.f, 52 / 3.f };   // full sizes 52..74
+	const float sizes[5] = { 52, 64, 74, 64, 52 };   // full sizes
 	for (int i = 0; i < 5; i++)
 	{
 		float off = (float)(i - 2);
-		AddLetter(w, text[i], shipFeet + Px(off * 64, -102 - fabsf(off) * 14), sizes[i], off * 11, 1.45f, 0.62f, fabsf(off) * 0.06f);
+		AddLetter(w, text[i], w.growCenter + Px(off * 64, -fabsf(off) * 14), sizes[i], off * 11, 1.45f, 0.62f, 0);   // all at once
 	}
 	StartPathWord(w);
 }
