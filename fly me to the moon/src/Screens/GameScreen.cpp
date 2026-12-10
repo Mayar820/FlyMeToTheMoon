@@ -821,7 +821,12 @@ void DrawGameScreen(RenderTarget& target)
 			DrawWorld(target);
 	}
 
-	// Walking into the igloo: the screen fades to black, then opens again inside the cave
+	// HUD and panel in screen pixels
+	target.setView(target.getDefaultView());
+	DrawAtmosphereScreen(target, atmosphere);   // sun shafts, near snow, wind
+	DrawJuiceScreen(target, juice);             // flash
+
+	// Walking into the igloo: the screen fades to black (over the snow too), then opens again inside the cave
 	if (env.doorFade > 0.f)
 	{
 		target.setView(target.getDefaultView());
@@ -829,11 +834,6 @@ void DrawGameScreen(RenderTarget& target)
 		black.setFillColor(Color(0, 0, 0, (uint8_t)(255 * env.doorFade)));
 		target.draw(black);
 	}
-
-	// HUD and panel in screen pixels
-	target.setView(target.getDefaultView());
-	DrawAtmosphereScreen(target, atmosphere);   // sun shafts, near snow, wind
-	DrawJuiceScreen(target, juice);             // flash
 	bool introPlaying = IsIntroPlaying(intro);
 	if (introPlaying)
 	{
