@@ -398,6 +398,11 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 		}
 	}
 
+	// The animated prince rides on the friend's back: keep his box in sync with the rider seat.
+	// (GameScreen draws the player sprite at princePos, so walking and riding use the same code.)
+	if (outro.riding)
+		outro.princePos = RiderPos(outro.friendFeet);
+
 	// Glow trail while flying
 	outro.trailTimer += dt;
 	if (outro.riding && outro.trailTimer > 0.03f)
@@ -424,8 +429,9 @@ static View GetOutroCamera(const Outro& outro)
 // DRAWING
 // ==========================================
 
-// In the world (camera view): glow trail, the friend, the prince on its back, ship exhaust
-static void DrawOutroWorld(RenderTarget& target, const Outro& outro, const RectangleShape& princeShape)
+// In the world (camera view): glow trail, the friend and ship effects.
+// The prince himself is the animated sprite, drawn by GameScreen on top.
+static void DrawOutroWorld(RenderTarget& target, const Outro& outro)
 {
 	// Warm glow trail (added light)
 	for (int i = 0; i < outro.trailCount; i++)
@@ -454,14 +460,8 @@ static void DrawOutroWorld(RenderTarget& target, const Outro& outro, const Recta
 		}
 	}
 
-	// The friend (and the prince riding it)
+	// The friend (the animated prince is drawn on top by GameScreen)
 	DrawFriendSprite(target, outro.friendFeet, FRIEND_RIDE_SCALE * (1 + outro.friendPulse), outro.time);
-	if (outro.riding)
-	{
-		RectangleShape rider = princeShape;
-		rider.setPosition(RiderPos(outro.friendFeet));
-		target.draw(rider);
-	}
 }
 
 // Black cinema bars (screen pixels). Drawn before the HUD, so hints stay readable on top of them.

@@ -172,6 +172,23 @@ struct ShipPart
     FloatRect getBounds() const { return FloatRect({ position.x - 22.0f, position.y - 22.0f }, { 44.0f, 44.0f }); }
 };
 
+// 8b. Interactables ported from the animation branch (press F nearby)
+struct Lever
+{
+    Vector2f position;
+    Vector2f size;
+    int targetId = 0;        // toggles the Gate with this id
+    bool isOn = false;
+
+    FloatRect getBounds() const { return FloatRect(position, size); }
+};
+
+struct DialogueTrigger
+{
+    FloatRect zone;          // stand inside and press F
+    vector<string> lines;
+};
+
 // 9. Something big that moves right at a fixed speed (no AI: x += speed * dt)
 //    Level 1: the slow scripted ice wave.  Level 3: placeholder for the ice beast.
 struct ChaseWall
@@ -237,6 +254,8 @@ struct LevelEnvironment
     vector<Gate> gates;
     vector<Checkpoint> checkpoints;
     vector<ShipPart> parts;
+    vector<Lever> levers;
+    vector<DialogueTrigger> dialogues;
     vector<ChaseWall> chasers;
     vector<Decor> decor;
 };
