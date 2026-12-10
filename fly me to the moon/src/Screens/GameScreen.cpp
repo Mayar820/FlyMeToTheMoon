@@ -12,6 +12,7 @@
 #include "../Gameplay/Creatures.h"   // ice beast + friend polish (roar, catch-up)
 #include "../Gameplay/Outro.h"       // the ending cutscene: ride the friend to the ship
 #include "../Gameplay/Intro.h"       // the opening cutscene: the crash
+#include "../Gameplay/Atmosphere.h"  // mood per zone: colour grade, vignette, frost, near snow, wind, light, breath, footprints
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -197,6 +198,7 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	ResetWorldTextFx();
 	ResetOutro(outro, env);
 	ResetIntro(intro);
+	ResetAtmosphere(atmosphere);
 	accumulator = 0;
 	endingTimer = -1;
 	shownLevel = levelNumber;
@@ -564,6 +566,8 @@ void UpdateGameScreen(float deltaTime)
 		// Player sprite follows the hitbox (or the outro's prince position) and animates.
 		UpdatePlayerAnimation(min(deltaTime, MAX_FRAME));
 		UpdateTextFx(min(deltaTime, MAX_FRAME));
+		UpdateAtmosphere(atmosphere, env, camera, player.shape.getGlobalBounds(), player.isGrounded, player.facing, player.hp,
+			!IsIntroPlaying(intro) && !IsOutroPlaying(outro), min(deltaTime, MAX_FRAME));
 	}
 
 	// Music, wind, footsteps, dragging and landing sounds update once per frame.
@@ -590,6 +594,7 @@ static void DrawWorld(RenderTarget& target)
 	target.clear(env.skyColor);
 	DrawEnvironment(target, camera, env, textures, showHitboxes);
 	target.setView(camera);
+	DrawAtmosphereGround(target, atmosphere);   // footprints, under the prince
 	if (IsIntroPlaying(intro))
 	{
 		DrawIntroWorld(target, intro, camera);   // flying ship, smoke, snow burst, the giant's eyes
@@ -638,6 +643,7 @@ static void DrawWorld(RenderTarget& target)
 		}
 	}
 
+	DrawAtmosphereWorld(target, atmosphere, env, camera);   // lantern light, cave motes, breath, ice glints
 	DrawTextFx(target, true);   // the animated words that live in the world (next to the giant, the prince...)
 }
 
@@ -655,10 +661,24 @@ void DrawGameScreen(RenderTarget& target)
 		DrawGreyScene(target, sceneTexture, intro.gray);
 	}
 	else
-		DrawWorld(target);
+	{
+		// The world is drawn off-screen, then put on the screen with the mood of the place (Atmosphere.h)
+		if (!atmosphere.sceneReady)
+			atmosphere.sceneReady = atmosphere.scene.resize({ WIDTH, HEIGHT });
+		if (atmosphere.sceneReady)
+		{
+			DrawWorld(atmosphere.scene);
+			atmosphere.scene.display();
+			target.setView(target.getDefaultView());
+			DrawAtmospherePost(target, atmosphere);
+		}
+		else
+			DrawWorld(target);
+	}
 
 	// HUD and panel in screen pixels
 	target.setView(target.getDefaultView());
+	DrawAtmosphereScreen(target, atmosphere);   // sun shafts, near snow, wind
 	bool introPlaying = IsIntroPlaying(intro);
 	if (introPlaying)
 	{
