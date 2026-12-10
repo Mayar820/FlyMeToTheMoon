@@ -32,6 +32,10 @@ struct GameData
 	Font titleFont;           // big headings
 	Texture tileAtlas;        // the artists' 64 px tiles (HUD part icons)
 	bool hasTileAtlas = false;
+	Texture partIcons[3];     // the artists' ship-part art (crystal capsule, gear, fin), from Tools.png
+	bool hasPartIcon[3] = { false, false, false };
+	Texture moonArt;          // the artists' moon, drawn on the title screen
+	bool hasMoonArt = false;
 
 	GameAudio audio;          // menu / gameplay / ending music + sound effects (Audio.cpp)
 

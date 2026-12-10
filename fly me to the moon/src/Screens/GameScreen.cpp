@@ -59,7 +59,7 @@ static float cameraX = 0;                // smoothed camera position
 static int shownLevel = 1;               // level whose name the HUD shows
 
 // ---- Player animation (ported from the animation branch) ----
-constexpr float PLAYER_DRAW_HEIGHT = 50.f;   // how tall the sprite is drawn, in game pixels
+constexpr float PLAYER_DRAW_HEIGHT = PRINCE_DRAW_HEIGHT;   // how tall the sprite is drawn (Environment.h: the prince is tiny)
 constexpr bool  ART_FACES_RIGHT = true;      // false if the player PNGs face left
 
 static Texture playerBlankTexture;           // keeps the sprite valid before the real frames load
@@ -287,6 +287,8 @@ static void FollowPlayer(float deltaTime, bool smooth = true)
 		cameraX += (targetX - cameraX) * min(1.f, deltaTime * 6);
 	else
 		cameraX = targetX;
+	float playerX = player.shape.getPosition().x;
+	cameraX = max(cameraX, GetIglooCameraMinLeft(env, playerX) + halfWidth);   // inside the cave: the outside stays hidden
 	cameraX = max(halfWidth, min(cameraX, WORLD_END - halfWidth));
 	camera.setCenter({ cameraX, VIEW_HEIGHT / 2 });
 }
@@ -591,7 +593,20 @@ void UpdateGameScreen(float deltaTime)
 			}
 			else
 			{
-				if (!env.gameCompleted)
+				Vector2f doorTarget;
+				if (UpdateIglooDoor(env, player.shape.getGlobalBounds(), FIXED_STEP, doorTarget))
+				{
+					player.shape.setPosition(doorTarget);   // black screen: he is inside the cave now
+					player.velocity = { 0, 0 };
+					FollowPlayer(0, false);
+				}
+				if (env.doorStage == 1)   // he keeps walking in through the door while the screen goes dark
+				{
+					player.shape.move({ 110.f * FIXED_STEP, 0.f });
+					player.facing = 1;
+					player.isWalking = true;
+				}
+				if (!env.gameCompleted && env.doorStage != 1)
 					UpdatePlayer(player, env, game.audio, FIXED_STEP);
 				UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
 				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
@@ -793,6 +808,7 @@ static void DrawWorld(RenderTarget& target)
 		}
 	}
 
+	DrawEnvironmentForeground(target, camera, env, textures, player.shape.getGlobalBounds());   // the igloo door
 	DrawAtmosphereWorld(target, atmosphere, env, camera);   // lantern light, cave motes, breath, ice glints
 	DrawTextFx(target, true);   // the animated words that live in the world (next to the giant, the prince...)
 }
@@ -829,6 +845,15 @@ void DrawGameScreen(RenderTarget& target)
 	// HUD and panel in screen pixels
 	target.setView(target.getDefaultView());
 	DrawAtmosphereScreen(target, atmosphere);   // sun shafts, near snow, wind
+
+	// Walking into the igloo: the screen fades to black (over the snow too), then opens again inside the cave
+	if (env.doorFade > 0.f)
+	{
+		target.setView(target.getDefaultView());
+		RectangleShape black({ (float)WIDTH, (float)HEIGHT });
+		black.setFillColor(Color(0, 0, 0, (uint8_t)(255 * env.doorFade)));
+		target.draw(black);
+	}
 	bool introPlaying = IsIntroPlaying(intro);
 	if (introPlaying)
 	{
@@ -844,4 +869,17 @@ void DrawGameScreen(RenderTarget& target)
 	if (!IsOutroPlaying(outro) && !outro.finished && !introPlaying)   // no HP / prompts during the cutscenes
 		DrawInteractionUI(target, game.uiFont, player, env, dialogue);
 	DrawControlsPanel(target, howToPlay, game.uiFont, game.titleFont);
+}
+
+// Debug (screenshots): put the prince at world x, on top of the highest floor under him
+void DebugPlacePlayer(float worldX)
+{
+	StartLevel(GetLevelAt(worldX));
+	float top = 600;
+	for (const SolidBlock& b : env.solidBlocks)
+		if (b.type != BlockType::CaveWall && worldX >= b.position.x && worldX <= b.position.x + b.size.x)
+			top = min(top, b.position.y);
+	player.shape.setPosition({ worldX, top - player.shape.getSize().y - 1 });
+	env.spawnPoint = player.shape.getPosition();
+	FollowPlayer(0, false);
 }
