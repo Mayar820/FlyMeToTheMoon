@@ -1886,30 +1886,51 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     float caveX1 = min(viewW, (env.caveEndX - camLeft) * toScreen);
     if (caveX1 > caveX0 && textures.caveBack.loaded)
     {
-        // Far wall: its bright floor line (80% down the picture) sits just behind the real cave floor
-        float backH = (float)textures.caveBack.texture.getSize().y;
-        float backScale = 505.0f / (backH * 0.8f);
-        DrawParallaxLayer(window, textures.caveBack, camLeft, 0.1f, backScale, 505.0f - backH * 0.8f * backScale, caveX0, caveX1);
-        // dark at the top, so it melts into the cave roof
-        VertexArray shade(PrimitiveType::TriangleStrip, 4);
-        shade[0] = Vertex{ { caveX0, 0.0f }, Color(22, 8, 36, 255) };
-        shade[1] = Vertex{ { caveX1, 0.0f }, Color(22, 8, 36, 255) };
-        shade[2] = Vertex{ { caveX0, 300.0f }, Color(22, 8, 36, 0) };
-        shade[3] = Vertex{ { caveX1, 300.0f }, Color(22, 8, 36, 0) };
-        window.draw(shade);
-        if (textures.cavePillars.loaded)
+        // The cave's background (far wall, pillars, mist) for screen columns xa..xb, with see-through amount a.
+        // Near the entrance and exit it is drawn in thin strips that fade out, so the cave blends into the
+        // snowy outside instead of stopping in a straight line.
+        auto drawCave = [&](float xa, float xb, uint8_t a)
         {
-            // Pillars: from above the screen down to just behind the floor
-            float pillarScale = 1.2f;
-            DrawParallaxLayer(window, textures.cavePillars, camLeft, 0.35f, pillarScale, 520.0f - 450.0f * pillarScale, caveX0, caveX1);
+            if (xb <= xa) return;
+            float backH = (float)textures.caveBack.texture.getSize().y;
+            float backScale = 505.0f / (backH * 0.8f);   // its bright floor line sits just behind the real floor
+            DrawParallaxLayer(window, textures.caveBack, camLeft, 0.1f, backScale, 505.0f - backH * 0.8f * backScale, xa, xb,
+                Color(255, 255, 255, a));
+            VertexArray shade(PrimitiveType::TriangleStrip, 4);   // dark at the top: melts into the roof
+            shade[0] = Vertex{ { xa, 0.0f }, Color(22, 8, 36, a) };
+            shade[1] = Vertex{ { xb, 0.0f }, Color(22, 8, 36, a) };
+            shade[2] = Vertex{ { xa, 300.0f }, Color(22, 8, 36, 0) };
+            shade[3] = Vertex{ { xb, 300.0f }, Color(22, 8, 36, 0) };
+            window.draw(shade);
+            if (textures.cavePillars.loaded)
+            {
+                float pillarScale = 1.2f;   // from above the screen down to just behind the floor
+                DrawParallaxLayer(window, textures.cavePillars, camLeft, 0.35f, pillarScale, 520.0f - 450.0f * pillarScale, xa, xb,
+                    Color(255, 255, 255, a));
+            }
+            VertexArray mist(PrimitiveType::TriangleStrip, 4);    // cold mist along the floor
+            uint8_t m = (uint8_t)(230 * a / 255);
+            mist[0] = Vertex{ { xa, 360.0f }, Color(60, 100, 135, 0) };
+            mist[1] = Vertex{ { xb, 360.0f }, Color(60, 100, 135, 0) };
+            mist[2] = Vertex{ { xa, 505.0f }, Color(60, 100, 135, m) };
+            mist[3] = Vertex{ { xb, 505.0f }, Color(60, 100, 135, m) };
+            window.draw(mist);
+        };
+        float caveS = (env.caveStartX - camLeft) * toScreen;   // where the cave starts / ends on screen (may be off-screen)
+        float caveE = (env.caveEndX - camLeft) * toScreen;
+        const float blend = 220.0f * toScreen;                   // fade width
+        const int strips = 22;
+        float solid0 = max(caveX0, caveS + blend), solid1 = min(caveX1, caveE - blend);
+        drawCave(solid0, solid1, 255);
+        for (int i = 0; i < strips; i++)
+        {
+            float w = blend / strips;
+            uint8_t a = (uint8_t)(255.0f * (i + 0.5f) / strips);
+            float l0 = caveS + i * w, l1 = l0 + w + 0.5f;            // entrance: fades in left to right
+            drawCave(max(l0, caveX0), min(l1, caveX1), a);
+            float r1 = caveE - i * w, r0 = r1 - w - 0.5f;            // exit: fades out left to right
+            drawCave(max(r0, caveX0), min(r1, caveX1), a);
         }
-        // cold mist along the floor (hides where the far pillars end)
-        VertexArray mist(PrimitiveType::TriangleStrip, 4);
-        mist[0] = Vertex{ { caveX0, 360.0f }, Color(60, 100, 135, 0) };
-        mist[1] = Vertex{ { caveX1, 360.0f }, Color(60, 100, 135, 0) };
-        mist[2] = Vertex{ { caveX0, 505.0f }, Color(60, 100, 135, 230) };
-        mist[3] = Vertex{ { caveX1, 505.0f }, Color(60, 100, 135, 230) };
-        window.draw(mist);
     }
 
     // ---------- B. WORLD (moves with the camera) ----------
@@ -2028,10 +2049,10 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
             float x = edges[i];
             float dir = (i == 0) ? 1.0f : -1.0f;   // +1 = the cave is to the right
             VertexArray fade(PrimitiveType::TriangleStrip, 4);
-            fade[0] = Vertex{ { x, 0.0f }, Color(22, 8, 36, 235) };
-            fade[1] = Vertex{ { x, 505.0f }, Color(22, 8, 36, 235) };
-            fade[2] = Vertex{ { x + dir * 260.0f, 0.0f }, Color(22, 8, 36, 0) };
-            fade[3] = Vertex{ { x + dir * 260.0f, 505.0f }, Color(22, 8, 36, 0) };
+            fade[0] = Vertex{ { x, 0.0f }, Color(22, 8, 36, 110) };
+            fade[1] = Vertex{ { x, 505.0f }, Color(22, 8, 36, 110) };
+            fade[2] = Vertex{ { x + dir * 160.0f, 0.0f }, Color(22, 8, 36, 0) };
+            fade[3] = Vertex{ { x + dir * 160.0f, 505.0f }, Color(22, 8, 36, 0) };
             window.draw(fade);
             if (textures.caveMouth.loaded)
                 DrawArtFeet(window, textures.caveMouth, { x + dir * 70.0f, 512.0f }, 530.0f, i == 1);
