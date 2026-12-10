@@ -70,15 +70,13 @@ static float interactAnimTimer = 0.f;        // how long the "interact" animatio
 static DialogueState dialogue;               // open dialogue, if any
 
 
-// ---- Words that come from what happens in the level (hits, crystals, the rock, the fire wall) ----
+// ---- Words that come from what happens in the level (hits, crystals, the fire wall) ----
 // The words themselves (where they go, how they sit) are in src/Gameplay/WordMoments.h.
 static vector<float> crystalLastY;
 static vector<float> crystalLastTimer;
-static vector<float> pushableLastX;
 static int lastHp = -1;
 static bool fireWasOn = false;
 static bool krikShown = false;          // KRIK only the first time he meets a falling crystal (StartGameScreen resets it)
-static float scrapeCooldown = 0;
 
 static void ResetWorldTextFx()
 {
@@ -89,11 +87,8 @@ static void ResetWorldTextFx()
 		crystalLastY.push_back(h.position.y);
 		crystalLastTimer.push_back(h.timer);
 	}
-	pushableLastX.clear();
-	for (const PushableObject& o : env.pushables) pushableLastX.push_back(o.position.x);
 	lastHp = player.hp;
 	fireWasOn = env.fireWallOn;
-	scrapeCooldown = 0;
 }
 
 // The prince's centre on the screen (screen words such as GOT IT! start there)
@@ -106,11 +101,10 @@ static Vector2f PrinceOnScreen()
 // Call every fixed step during play (after the player and the level have moved)
 static void WatchWorldForTextFx(float dt)
 {
-	if (crystalLastY.size() != env.hazards.size() || pushableLastX.size() != env.pushables.size())
+	if (crystalLastY.size() != env.hazards.size())
 		ResetWorldTextFx();
 	FloatRect box = player.shape.getGlobalBounds();
 	float princeX = box.position.x + box.size.x / 2;
-	scrapeCooldown -= dt;
 
 	// Hit: BRRR circles him when the ice wave / beast got him, OUCH! for anything else (spikes, crystals)
 	if (lastHp >= 0 && player.hp < lastHp)
@@ -144,19 +138,6 @@ static void WatchWorldForTextFx(float dt)
 		}
 		crystalLastY[i] = h.position.y;
 		crystalLastTimer[i] = h.timer;
-	}
-
-	// The rock being pushed: SKRRRT grinds along the floor in front of it
-	for (int i = 0; i < (int)env.pushables.size(); i++)
-	{
-		const PushableObject& o = env.pushables[i];
-		float moved = o.position.x - pushableLastX[i];
-		if (!o.canPull && fabs(moved) > 0.2f && fabs(moved) < 20 && scrapeCooldown <= 0)
-		{
-			WordScrape(o.getBounds(), moved);
-			scrapeCooldown = 1.6f;
-		}
-		pushableLastX[i] = o.position.x;
 	}
 }
 
@@ -498,7 +479,7 @@ void UpdateGameScreen(float deltaTime)
 				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
 					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
 				UpdateCalmBeforeHunt(intro, env, player.shape.getGlobalBounds(), FIXED_STEP);   // after the intro: a calm moment, then the hunt
-				WatchWorldForTextFx(FIXED_STEP);                     // CLICK / KA-CHUNK / CRACK / KRIK / SKRRRT / FWOOSH...
+				WatchWorldForTextFx(FIXED_STEP);                     // OUCH! / BRRR / KRIK / FWOOSH
 				if (ShouldStartOutro(outro, env))
 				{
 					int lastPart = PART_COUNT - 1;

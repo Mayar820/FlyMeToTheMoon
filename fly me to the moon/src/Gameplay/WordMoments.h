@@ -165,25 +165,7 @@ static void WordYay(Vector2f friendPos)
 	StartPathWord(w);
 }
 
-// 6. The cave. SKRRRT grinds along the floor in front of the pushed rock (world), low and wide.
-//    KRIK hangs off an icicle that is about to fall, letter under letter, shaking (the warning).
-static void WordScrape(const FloatRect& rock, float direction)
-{
-	FxWord w = NewPathWord(LOOK_SOFT, MOTION_POP, true, 0.6f);
-	w.fadeTime = 0.4f;
-	PathShape s;
-	s.sizeStart = 40;  s.sizeEnd = 58;
-	s.scaleXStart = 1.7f;  s.scaleXEnd = 1.7f;
-	s.scaleYStart = 0.55f;  s.scaleYEnd = 0.55f;
-	s.wobble = 3;
-	s.gap = 0.85f;
-	s.stagger = 0.04f;
-	float floor = rock.position.y + rock.size.y - 12 * WORLD_UNITS_PER_PIXEL;
-	float x = direction >= 0 ? rock.position.x + rock.size.x + 8 : rock.position.x - 8 - 280 * WORLD_UNITS_PER_PIXEL;
-	LayoutOnPath(w, "SKRRRT", MakeCurve({ x, floor }, { x + 150 * WORLD_UNITS_PER_PIXEL, floor }, { x + 280 * WORLD_UNITS_PER_PIXEL, floor - 3 }), s);
-	StartPathWord(w);
-}
-
+// 6. The cave: KRIK hangs off an icicle that is about to fall, letter under letter, shaking (the warning)
 static void WordKrik(const FloatRect& icicle, float shakeTime)
 {
 	FxWord w = NewPathWord(LOOK_ICE, MOTION_SHIVER, true, shakeTime);
