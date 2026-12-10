@@ -95,6 +95,17 @@ static void LoadAssets()
 		game.tileAtlas.setSmooth(true);
 	else
 		cout << "Missing tile atlas (HUD will draw simple icons): " << TILE_ATLAS_PATH << endl;
+
+	const char* partPaths[3] = { "assets/environment/part_crystal.png", "assets/environment/part_gear.png", "assets/environment/part_fin.png" };
+	for (int i = 0; i < 3; i++)
+	{
+		game.hasPartIcon[i] = game.partIcons[i].loadFromFile(partPaths[i]);
+		if (game.hasPartIcon[i])
+			game.partIcons[i].setSmooth(true);
+	}
+	game.hasMoonArt = game.moonArt.loadFromFile("assets/environment/moon.png");
+	if (game.hasMoonArt)
+		game.moonArt.setSmooth(true);
 }
 
 
@@ -118,6 +129,12 @@ static bool SaveScreenshot(const string& name, const string& path)
 		game.collectedParts[PART_CRYSTAL] = true;
 		game.collectedParts[PART_GEAR] = true;
 		StartScreen(GAME_SCREEN);
+	}
+	else if (name.rfind("at:", 0) == 0)   // at:<world x>  the game screen with the prince placed at that x
+	{
+		game.controlsSeen = true;
+		StartScreen(GAME_SCREEN);
+		DebugPlacePlayer(stof(name.substr(3)));
 	}
 	else return false;
 

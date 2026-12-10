@@ -142,7 +142,7 @@ static Vector2f PathPoint(const Outro& outro, float t)   // t in 0..1 along the 
 // Where the prince sits when riding (on top of the friend's back)
 static Vector2f RiderPos(Vector2f friendFeet)
 {
-	return { friendFeet.x - 17.5f, friendFeet.y - 51 * FRIEND_RIDE_SCALE - 37 };
+	return { friendFeet.x - PRINCE_W / 2, friendFeet.y - 51 * FRIEND_RIDE_SCALE - (PRINCE_H - 8) };
 }
 
 static float ViewWidth(float viewHeight)
@@ -178,7 +178,7 @@ static float LandingSide()
 // Where the prince stands next to the ship (top-left of his box)
 static Vector2f PrinceByShip(const Outro& outro)
 {
-	return { outro.shipFeet.x + LandingSide() * 125 - 17.5f, outro.shipFeet.y - 45 };
+	return { outro.shipFeet.x + LandingSide() * 125 - PRINCE_W / 2, outro.shipFeet.y - PRINCE_H };
 }
 
 // Ease the camera from where the shot started to a target
@@ -218,13 +218,19 @@ static void StartOutro(Outro& outro, LevelEnvironment& env, Hud& hud, Vector2f p
 	env.outroDrawsFriend = true;
 	outro.friendFeet = { env.fireWallX + 70, OUTRO_GROUND_Y };
 	outro.friendFrom = outro.friendFeet;
-	outro.princePos = { playerPos.x, OUTRO_GROUND_Y - 45 };
+	outro.princePos = { playerPos.x, OUTRO_GROUND_Y - PRINCE_H };
 	outro.cameraCenter = cameraCenter;
 
 	// Which ship do we fly to?
 	DecorType wanted = (outroEnding == ENDING_BACK_TO_CRASH_SITE) ? DecorType::CrashedShip : DecorType::RepairedShip;
 	for (int i = 0; i < (int)env.decor.size(); i++)
 		if (env.decor[i].type == wanted) { outro.shipIndex = i; outro.shipFeet = env.decor[i].position; break; }
+	if (outro.shipIndex < 0)   // no ship at the end of Level 3 any more: fly back to the crash site
+	{
+		outroEnding = ENDING_BACK_TO_CRASH_SITE;
+		for (int i = 0; i < (int)env.decor.size(); i++)
+			if (env.decor[i].type == DecorType::CrashedShip) { outro.shipIndex = i; outro.shipFeet = env.decor[i].position; break; }
+	}
 
 	// The flight path (world points the friend flies through)
 	Vector2f start = { outro.princePos.x, 80 };
@@ -270,7 +276,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	outro.shake = max(0.f, outro.shake - dt);
 	outro.letterbox = min(1.f, outro.letterbox + dt / 0.6f);
 	float t = outro.shotTime;
-	Vector2f princeCenter = outro.princePos + Vector2f(17.5f, 22.5f);
+	Vector2f princeCenter = outro.princePos + Vector2f(PRINCE_W / 2, PRINCE_H / 2);
 
 	if (outro.shot == SHOT_QUIET)
 	{
