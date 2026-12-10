@@ -1593,6 +1593,12 @@ void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float ti
     DrawFriend(window, feet, scale, 255, false, time);
 }
 
+// The ship at any position (used by the opening cutscene, src/Gameplay/Intro.h)
+void DrawShipSprite(RenderTarget& window, Vector2f base, bool crashed, float time)
+{
+    DrawShip(window, base, crashed, false, time);
+}
+
 // Screen-space extras: the three part slots and the level banner
 void DrawEnvironmentOverlay(RenderTarget& window, const LevelEnvironment& env, const EnvironmentTextures& textures)
 {

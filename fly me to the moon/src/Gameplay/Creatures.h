@@ -27,6 +27,8 @@ using namespace std;
 
 const float CHASER_SCREEN_MARGIN = 200;   // how far into the screen the beast's front stays (pixels)
 const float CHASER_CATCH_UP_SPEED = 330;  // extra speed while it is behind that line
+const float CHASER_MIN_GAP = 250;         // catching up never brings it closer than this behind the player
+                                          // (matters at the world's left edge, where the camera can't follow)
 const float ROAR_SHAKE_TIME = 0.7f;
 const float ROAR_SHAKE_STRENGTH = 7;
 const int MAX_CHASERS = 8;
@@ -86,7 +88,8 @@ static void UpdateCreatures(Creatures& creatures, LevelEnvironment& env, Hud& hu
 		}
 
 		// Catch up while it is (almost) off the screen, so it stays right behind the player
-		float keepFrontAt = cameraLeft + CHASER_SCREEN_MARGIN;
+		float playerCenterX = playerBox.position.x + playerBox.size.x / 2;
+		float keepFrontAt = min(cameraLeft + CHASER_SCREEN_MARGIN, playerCenterX - CHASER_MIN_GAP);
 		if (chaser.active && !stopped && chaser.x < keepFrontAt)
 		{
 			chaser.x = min(chaser.x + CHASER_CATCH_UP_SPEED * deltaTime, keepFrontAt);
