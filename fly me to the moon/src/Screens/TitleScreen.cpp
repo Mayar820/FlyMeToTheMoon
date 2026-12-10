@@ -93,14 +93,25 @@ void DrawTitleScreen(RenderTarget& target)
 
 	float bob = sin(titleTime * 1.5f) * 6;   // the title floats gently, like it's flying to the moon
 
-	// Moon behind the title
+	// Moon behind the title (the artists' moon when the PNG is there)
+	if (game.hasMoonArt)
+	{
+		Sprite moonArt(game.moonArt);
+		Vector2u t = game.moonArt.getSize();
+		float k = 150.f / (float)t.y;
+		moonArt.setOrigin({ t.x / 2.f, t.y / 2.f });
+		moonArt.setScale({ k, k });
+		moonArt.setPosition({ WIDTH / 2.f + 360, 100 + bob * 0.5f });
+		target.draw(moonArt);
+	}
 	CircleShape moon(70);
 	moon.setOrigin({ 70, 70 });
 	moon.setPosition({ WIDTH / 2.f + 330, 120 + bob * 0.5f });
 	moon.setFillColor(Color(250, 236, 200));
 	moon.setOutlineThickness(14);
 	moon.setOutlineColor(Color(250, 236, 200, 45));
-	target.draw(moon);
+	if (!game.hasMoonArt)
+		target.draw(moon);
 
 	Text title = MakeCenteredText(game.titleFont, "FLY ME TO THE MOON", TITLE_SIZE - 8, { WIDTH / 2.f, 190 + bob }, SNOW);
 	title.setOutlineThickness(6);

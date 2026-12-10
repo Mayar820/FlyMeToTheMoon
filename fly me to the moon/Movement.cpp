@@ -10,7 +10,7 @@ constexpr float KnockbackY = -300.f;
 
 void InitPlayer(Player& player, sf::Vector2f spawnPos)
 {
-    player.shape.setSize({ 35.f, 45.f });
+    player.shape.setSize({ PRINCE_W, PRINCE_H });   // tiny prince (sizes in Environment.h)
     player.shape.setFillColor(sf::Color(255, 220, 90));
     player.shape.setOutlineThickness(-2.0f);
     player.shape.setOutlineColor(sf::Color::Black);
@@ -124,6 +124,27 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
 
     const bool canAct = !player.inputLocked && player.stunTimer <= 0.f && !player.isDying;
 
+    // 0. Ride moving platforms: if he was standing on one, move him with it (up, down and sideways).
+    //    Without this, a platform going DOWN drops away from under his feet every step, so he
+    //    keeps "falling", can't jump and flickers. Going up it pushed him instead of carrying him.
+    if (player.isGrounded)
+    {
+        sf::FloatRect pBox = player.shape.getGlobalBounds();
+        float feet = pBox.position.y + pBox.size.y;
+        for (const MovingPlatform& mp : env.movingPlatforms)
+        {
+            float oldTop = mp.position.y - mp.lastDelta.y;
+            float oldLeft = mp.position.x - mp.lastDelta.x;
+            bool onTop = fabs(feet - oldTop) < 2.f;
+            bool overlapsX = pBox.position.x + pBox.size.x > oldLeft && pBox.position.x < oldLeft + mp.size.x;
+            if (onTop && overlapsX)
+            {
+                player.shape.move(mp.lastDelta);
+                break;
+            }
+        }
+    }
+
     // 1. Horizontal input (A/D or Left/Right)
     float dir = 0.f;
     if (canAct)
@@ -210,7 +231,7 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
         ResolveHorizontal(player, b.getBounds());
     for (const Gate& g : env.gates)
     {
-        if (!g.isOpen)
+        if (g.isSolid())
             ResolveHorizontal(player, g.getBounds());
     }
     bool movedHorizontally = std::abs(player.shape.getPosition().x - xBeforeMove) > 0.01f;
@@ -236,7 +257,7 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
     }
     for (const MovingPlatform& mp : env.movingPlatforms)
     {
-        if (ResolveVertical(player, mp.getBounds(), mp.lastDelta))
+        if (ResolveVertical(player, mp.getBounds()))
             player.onIce = true; // All moving platforms are ice
     }
     for (const PushableObject& obj : env.pushables)
@@ -246,7 +267,7 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
     }
     for (const Gate& g : env.gates)
     {
-        if (!g.isOpen && ResolveVertical(player, g.getBounds()))
+        if (g.isSolid() && ResolveVertical(player, g.getBounds()))
             player.onIce = true;
     }
 
