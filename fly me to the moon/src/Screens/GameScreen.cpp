@@ -585,7 +585,7 @@ void UpdateGameScreen(float deltaTime)
 			if (outro.shot == SHOT_LAND || outro.shot == SHOT_REPAIR || outro.shot == SHOT_GOODBYE) dream = 0.85f;
 			if (outro.shot == SHOT_TAKEOFF || outro.shot == SHOT_FLIGHT)
 			{
-				dustFrom = WorldToScreen(outro, outro.friendFeet + Vector2f(0, -45));   // behind the friend
+				dustFrom = outro.friendFeet + Vector2f(0, -45);   // the friend (the trail starts behind its back)
 				dust = outro.shot == SHOT_FLIGHT || outro.shotTime > 0.85f;
 			}
 			if (outro.shot == SHOT_LIFTOFF)
@@ -593,7 +593,7 @@ void UpdateGameScreen(float deltaTime)
 				liftoff = 1;
 				if (outro.shipIndex >= 0)
 				{
-					dustFrom = WorldToScreen(outro, env.decor[outro.shipIndex].position);   // under the ship
+					dustFrom = env.decor[outro.shipIndex].position;   // under the ship
 					dust = outro.shotTime > 0.8f;
 				}
 			}
@@ -628,6 +628,7 @@ static void DrawWorld(RenderTarget& target)
 	DrawEnvironment(target, camera, env, textures, showHitboxes);
 	target.setView(camera);
 	DrawAtmosphereGround(target, atmosphere);   // footprints, under the prince
+	DrawAtmosphereBehind(target, atmosphere);   // the ending's stardust, behind the friend and the ship
 	if (IsIntroPlaying(intro))
 	{
 		DrawIntroWorld(target, intro, camera);   // flying ship, smoke, snow burst, the giant's eyes

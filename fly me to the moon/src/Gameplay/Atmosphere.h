@@ -26,6 +26,7 @@ using namespace std;
 //     trailing behind the friend and under the ship (SetAtmosphereOutro, every frame)
 //
 // Use (GameScreen.cpp): UpdateAtmosphere once per frame; DrawAtmosphereGround under the prince,
+// DrawAtmosphereBehind before the cutscene friend / ship,
 // DrawAtmosphereWorld after the world, DrawAtmospherePost to put the world picture on the screen,
 // DrawAtmosphereScreen over it (before the HUD).
 // Included only by GameScreen.cpp (header-only on purpose: no project file changes needed).
@@ -81,7 +82,7 @@ struct LanternFlare { Vector2f position; float age = 0; };
 struct Stardust { Vector2f position; Vector2f velocity; float age = 0; float life = 1.5f; float size = 2; float twinkle = 0; };
 
 const float OUTRO_GLOW = 0.45f;           // the soft dreamy glow in the ending (0 = none)
-const float STARDUST_PER_SECOND = 70;    // golden sparkles behind the friend / under the ship
+const float STARDUST_PER_SECOND = 40;    // golden sparkles behind the friend / under the ship
 const int STARDUST_MAX = 260;
 
 struct Atmosphere
@@ -115,7 +116,9 @@ struct Atmosphere
 	float outroTarget = 0;
 	float liftoff = 0;         // 0..1, the ship is lifting off to the moon (smoothed)
 	float liftoffTarget = 0;
-	Vector2f dustSource;       // screen point the stardust comes from
+	Vector2f dustSource;       // world point the stardust comes from
+	Vector2f lastDustSource;
+	float cameraTop = 0, cameraWidth = 1067, cameraHeight = 600;
 	bool dustOn = false;
 	float dustDebt = 0;
 	vector<Stardust> dust;
@@ -171,6 +174,16 @@ static AtmosphereLook LerpLook(const AtmosphereLook& a, const AtmosphereLook& b,
 static float AtmoClamp01(float v)
 {
 	return max(0.f, min(1.f, v));
+}
+
+// True when the feet stand on the team's snow ground (not on an ice or moving platform, where prints would float)
+static bool OnSnowGround(const LevelEnvironment& env, float feetX, float feetY)
+{
+	for (const SolidBlock& b : env.solidBlocks)
+		if (b.type == BlockType::SnowGround && feetX >= b.position.x && feetX <= b.position.x + b.size.x &&
+			fabs(feetY - b.position.y) < 3)
+			return true;
+	return false;
 }
 
 static bool InCave(const LevelEnvironment& env, float x)
@@ -245,11 +258,12 @@ static void ResetAtmosphere(Atmosphere& a)
 }
 
 // The ending tells the atmosphere how dreamy to be (0..1), whether the ship is lifting off (0..1), and where the
-// stardust comes from (a screen point, only while emit is true). Call every frame (with 0s outside the ending).
+// stardust comes from (a world point, only while emit is true). Call every frame (with 0s outside the ending).
 static void SetAtmosphereOutro(Atmosphere& a, float dream, float liftoff, Vector2f dustSource, bool emit)
 {
 	a.outroTarget = dream;
 	a.liftoffTarget = liftoff;
+	a.lastDustSource = a.dustOn ? a.dustSource : dustSource;
 	a.dustSource = dustSource;
 	a.dustOn = emit;
 }
@@ -260,6 +274,9 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 {
 	a.time += dt;
 	a.cameraLeft = camera.getCenter().x - camera.getSize().x / 2;
+	a.cameraTop = camera.getCenter().y - camera.getSize().y / 2;
+	a.cameraWidth = camera.getSize().x;
+	a.cameraHeight = camera.getSize().y;
 	float cameraRight = a.cameraLeft + camera.getSize().x;
 
 	// The giant is chasing: an active chaser close to the screen
@@ -326,9 +343,9 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 	bool outside = !InCave(env, feetX);
 	if (gameplay)
 	{
-		// Footprints in the snow (not in the cave, only on the ground)
+		// Footprints in the snow (not in the cave, only on the snow ground itself)
 		float moved = fabs(feetX - a.lastPrinceX);
-		if (moved < 40 && princeGrounded && outside)
+		if (moved < 40 && princeGrounded && outside && OnSnowGround(env, feetX, feetY))
 		{
 			a.printDistance += moved;
 			if (a.printDistance >= FOOTPRINT_STEP)
@@ -384,16 +401,20 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 		}
 	}
 
-	// Stardust: a golden trail from the friend / the ship, and a few motes floating up anywhere in the ending
+	// Stardust (in the world, drawn behind the friend and the ship): a golden trail that starts behind the
+	// friend's back (away from where it flies) / under the ship, and a few motes floating up in the ending
 	if (a.dustOn)
 	{
+		Vector2f motion = a.dustSource - a.lastDustSource;
+		float length = sqrtf(motion.x * motion.x + motion.y * motion.y);
+		Vector2f back = length > 0.01f ? motion * (-28 / length) : Vector2f(0, 0);
 		a.dustDebt += dt * STARDUST_PER_SECOND;
 		while (a.dustDebt >= 1 && (int)a.dust.size() < STARDUST_MAX)
 		{
 			a.dustDebt -= 1;
 			Stardust d;
 			float angle = AtmoRandom() * 6.2831853f;
-			d.position = a.dustSource + Vector2f(cosf(angle), sinf(angle)) * (AtmoRandom() * 26);
+			d.position = a.dustSource + back + Vector2f(cosf(angle), sinf(angle)) * (AtmoRandom() * 18);
 			d.velocity = { (AtmoRandom() - 0.5f) * 50, 20 + AtmoRandom() * 50 };   // left behind, sinking slowly
 			d.life = 1.0f + AtmoRandom() * 1.0f;
 			d.size = 1.2f + AtmoRandom() * 2.4f;
@@ -405,7 +426,7 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 	if (a.outro > 0.2f && AtmoRandom() < dt * 14 * a.outro && (int)a.dust.size() < STARDUST_MAX)
 	{
 		Stardust d;
-		d.position = { AtmoRandom() * WIDTH, HEIGHT * (0.55f + AtmoRandom() * 0.45f) };
+		d.position = { a.cameraLeft + AtmoRandom() * a.cameraWidth, a.cameraTop + a.cameraHeight * (0.55f + AtmoRandom() * 0.45f) };
 		d.velocity = { (AtmoRandom() - 0.5f) * 14, -18 - AtmoRandom() * 22 };   // floating up
 		d.life = 2.5f + AtmoRandom() * 2;
 		d.size = 1 + AtmoRandom() * 1.6f;
@@ -453,6 +474,35 @@ static void DrawAtmosphereGround(RenderTarget& target, const Atmosphere& a)
 		print.setPosition(p.position);
 		print.setFillColor(Color(80, 110, 150, (uint8_t)(110 * fade)));
 		target.draw(print);
+	}
+}
+
+// Behind the friend and the ship (camera view, drawn before them): the ending's stardust
+static void DrawAtmosphereBehind(RenderTarget& target, const Atmosphere& a)
+{
+	// Stardust: golden sparkles, the bigger ones with a tiny twinkling cross
+	for (const Stardust& d : a.dust)
+	{
+		float k = d.age / d.life;
+		float fade = min(1.f, d.age * 6) * (1 - k);
+		float twinkle = 0.6f + 0.4f * sinf(a.time * 9 + d.twinkle);
+		uint8_t alpha = (uint8_t)(230 * fade * twinkle);
+		DrawSoftLight(target, d.position, d.size * 4, d.size * 4, Color(255, 210, 130, (uint8_t)(alpha * 0.5f)));
+		CircleShape core(d.size * 0.7f);
+		core.setOrigin({ d.size * 0.7f, d.size * 0.7f });
+		core.setPosition(d.position);
+		core.setFillColor(Color(255, 245, 210, alpha));
+		target.draw(core, BlendAdd);
+		if (d.size > 2.6f)
+			for (int arm = 0; arm < 2; arm++)
+			{
+				RectangleShape ray({ d.size * 5 * twinkle, 1.2f });
+				ray.setOrigin({ d.size * 2.5f * twinkle, 0.6f });
+				ray.setPosition(d.position);
+				ray.setRotation(degrees(arm * 90.f));
+				ray.setFillColor(Color(255, 240, 200, alpha));
+				target.draw(ray, BlendAdd);
+			}
 	}
 }
 
@@ -758,31 +808,6 @@ static void DrawAtmosphereScreen(RenderTarget& target, const Atmosphere& a)
 		core.setPosition({ x, y });
 		core.setFillColor(Color(255, 255, 255, 175));
 		target.draw(core);
-	}
-
-	// Stardust: golden sparkles, the bigger ones with a tiny twinkling cross
-	for (const Stardust& d : a.dust)
-	{
-		float k = d.age / d.life;
-		float fade = min(1.f, d.age * 6) * (1 - k);
-		float twinkle = 0.6f + 0.4f * sinf(a.time * 9 + d.twinkle);
-		uint8_t alpha = (uint8_t)(230 * fade * twinkle);
-		DrawSoftLight(target, d.position, d.size * 4, d.size * 4, Color(255, 210, 130, (uint8_t)(alpha * 0.5f)));
-		CircleShape core(d.size * 0.7f);
-		core.setOrigin({ d.size * 0.7f, d.size * 0.7f });
-		core.setPosition(d.position);
-		core.setFillColor(Color(255, 245, 210, alpha));
-		target.draw(core, BlendAdd);
-		if (d.size > 2.6f)
-			for (int arm = 0; arm < 2; arm++)
-			{
-				RectangleShape ray({ d.size * 5 * twinkle, 1.2f });
-				ray.setOrigin({ d.size * 2.5f * twinkle, 0.6f });
-				ray.setPosition(d.position);
-				ray.setRotation(degrees(arm * 90.f));
-				ray.setFillColor(Color(255, 240, 200, alpha));
-				target.draw(ray, BlendAdd);
-			}
 	}
 
 	// Wind streaks across the screen during a gust (outside)
