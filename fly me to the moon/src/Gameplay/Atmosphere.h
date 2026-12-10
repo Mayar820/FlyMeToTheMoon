@@ -332,7 +332,7 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 		if (c.isLit && !a.lanternWasLit[i])
 		{
 			LanternFlare f;
-			f.position = { c.position.x + 16, c.position.y - 72 };
+			f.position = { c.position.x, c.position.y - 92 };   // the lantern's flame (DrawCheckpoint)
 			a.flares.push_back(f);
 		}
 		a.lanternWasLit[i] = c.isLit;
@@ -517,7 +517,7 @@ static void DrawAtmosphereWorld(RenderTarget& target, const Atmosphere& a, const
 	{
 		if (!c.isLit || c.position.x < left || c.position.x > right) continue;
 		float flicker = 0.88f + 0.12f * sinf(a.time * 9 + c.position.x) * sinf(a.time * 3.7f + c.position.x * 0.3f);
-		Vector2f lamp = { c.position.x + 16, c.position.y - 72 };
+		Vector2f lamp = { c.position.x, c.position.y - 92 };   // the lantern's flame (DrawCheckpoint)
 		DrawSoftLight(target, lamp, LANTERN_LIGHT_RADIUS * flicker, LANTERN_LIGHT_RADIUS * flicker, Color(255, 185, 105, 60));
 		DrawSoftLight(target, { lamp.x, c.position.y }, 130 * flicker, 24, Color(255, 190, 110, 50));
 	}
