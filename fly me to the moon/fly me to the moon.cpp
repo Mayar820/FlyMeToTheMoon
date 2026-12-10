@@ -8,6 +8,7 @@
 
 #include "src/Core/Game.h"
 
+
 int main(int argc, char** argv)
 {
 	return RunGame(argc, argv);
