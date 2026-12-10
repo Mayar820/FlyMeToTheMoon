@@ -54,7 +54,10 @@ const NarratorOption NARRATORS[NARRATOR_COUNT] =
 	{ "moon",         { "ON A LITTLE MOON LIVED A TINY PRINCE...", "...WHO LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT, A STORM CAUGHT HIS SHIP!" } },
 };
 const char* const NARRATOR_NAMES[NARRATOR_COUNT] = { "EPIC TRAILER", "DOCUMENTARY", "FAIRY TALE", "THE PRINCE", "THE MOON" };
-static int narratorChoice = 0;           // <- which narrator plays (see above)
+static int narratorChoice = 0;           // <- which narrator plays (see above). The team chose 0, the epic trailer.
+// The other four voices stay in the game files for later. true = show "NARRATOR: ... PRESS N FOR THE NEXT VOICE"
+// in the intro's bottom bar and let N switch voices (and restart the intro); false = the chosen voice only.
+const bool NARRATOR_SWITCH = false;
 const float NARRATION_MUSIC_VOLUME = 30; // the menu song gets quieter while the narrator speaks
 
 // After the crash the prince gets a calm moment to look around before the giant starts the hunt
@@ -774,8 +777,8 @@ static void DrawIntroBars(RenderTarget& target, const Intro& intro)
 	bottom.setPosition({ 0, HEIGHT - bar });
 	target.draw(bottom);
 
-	// Which narrator is playing, and how to change it (bottom-right, inside the bar)
-	if (bar > 30)
+	// Which narrator is playing, and how to change it (bottom-right, inside the bar; only with NARRATOR_SWITCH)
+	if (NARRATOR_SWITCH && bar > 30)
 	{
 		Text label(game.uiFont, string("NARRATOR: ") + NarratorName() + "     PRESS N FOR THE NEXT VOICE", 18);
 		FloatRect lb = label.getLocalBounds();
