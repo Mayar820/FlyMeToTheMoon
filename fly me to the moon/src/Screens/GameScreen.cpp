@@ -527,11 +527,11 @@ void UpdateGameScreen(float deltaTime)
 				UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
 				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
 					cameraX - camera.getSize().x / 2, FIXED_STEP);                // beast stays close behind, roars
-				UpdateCalmBeforeHunt(intro, env, player.shape.getGlobalBounds(), FIXED_STEP);   // after the intro: a calm moment, then the hunt
-				WatchWorldForTextFx(FIXED_STEP);                     // CLICK / KA-CHUNK / CRACK / KRIK / SKRRRT / FWOOSH...
 				WatchPlayerForJuice(juice, player, env, FIXED_STEP);   // landing / jump / run puffs, hits
 				WatchWorldForJuice(juice, env, player.shape.getGlobalBounds(), cameraX - camera.getSize().x / 2,
 					cameraX + camera.getSize().x / 2, FIXED_STEP);    // pickups, shattering crystals, gates, the rock, fire
+				UpdateCalmBeforeHunt(intro, env, player.shape.getGlobalBounds(), FIXED_STEP);   // after the intro: a calm moment, then the hunt
+				WatchWorldForTextFx(FIXED_STEP);                     // CLICK / KA-CHUNK / CRACK / KRIK / SKRRRT / FWOOSH...
 				if (ShouldStartOutro(outro, env))
 				{
 					int lastPart = PART_COUNT - 1;
