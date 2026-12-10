@@ -88,19 +88,24 @@ struct GameAudio
     std::optional<sf::Sound> landSnowSound;
     std::optional<sf::Sound> landIceSound;
 
-    // --- Optional extra SFX (safely skipped until you add files for them) ---
-    sf::SoundBuffer buttonBuffer;
-    sf::SoundBuffer hitBuffer;
-    sf::SoundBuffer levelClearBuffer;
+    // --- Gameplay event SFX ---
+    sf::SoundBuffer hitSpikeBuffer;     // HitOrSpikeDmg.wav (spikes, enemy hits, falling off)
+    sf::SoundBuffer iceDmgBuffer;       // IceDmg.wav (falling ice crystals / ice damage)
+    sf::SoundBuffer partCollectBuffer;  // PartCollect.wav (collecting ship parts / level clear)
+    sf::SoundBuffer summonButtonBuffer; // SummonButton.wav (final mystical friend-summoning button)
+    sf::SoundBuffer buttonBuffer;       // Optional regular gate button click (button.wav)
+
+    std::optional<sf::Sound> hitSpikeSound;
+    std::optional<sf::Sound> iceDmgSound;
+    std::optional<sf::Sound> partCollectSound;
+    std::optional<sf::Sound> summonButtonSound;
     std::optional<sf::Sound> buttonSound;
-    std::optional<sf::Sound> hitSound;
-    std::optional<sf::Sound> levelClearSound;
 };
 
 void InitAudio(GameAudio& audio);
 void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool onIce, bool isDragging);
 
-// Music phase controls (easy for your UI/story teammates to call)
+// Music phase controls (for UI and story teammates to call)
 void StartMenuMusic(GameAudio& audio);
 void StartGameplayMusic(GameAudio& audio);
 void StartEndSong(GameAudio& audio);
@@ -109,5 +114,7 @@ void StartEndSong(GameAudio& audio);
 void PlayJumpSound(GameAudio& audio);
 void PlayLandSound(GameAudio& audio, bool onIce);
 void PlayButtonSound(GameAudio& audio);
+void PlaySummonButtonSound(GameAudio& audio);
 void PlayHitSound(GameAudio& audio);
-void PlayLevelClearSound(GameAudio& audio);
+void PlayIceDmgSound(GameAudio& audio);
+void PlayPartCollectSound(GameAudio& audio);

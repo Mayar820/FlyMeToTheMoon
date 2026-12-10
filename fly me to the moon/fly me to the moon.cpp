@@ -69,7 +69,7 @@ int main()
         // 4) Continuous level check: did the player reach the gold exit zone?
         if (!env.gameCompleted && IsAtLevelExit(env, player.shape.getGlobalBounds()))
         {
-            PlayLevelClearSound(audio);
+            PlayPartCollectSound(audio);
             if (AdvanceToNextLevel(env))
             {
                 InitPlayer(player, env.spawnPoint);

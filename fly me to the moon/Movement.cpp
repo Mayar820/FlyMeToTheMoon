@@ -114,31 +114,42 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
     player.isWalking = player.isGrounded && movedHorizontally;
     player.isDragging = false; // Your push/pull code can set this to true while moving a pushable
 
-    // 5. Trigger buttons once when stepped on
+    // 5. Trigger buttons once when stepped on (targetId 2 = final mystical summoning button)
     sf::FloatRect pBox = player.shape.getGlobalBounds();
     for (Button& btn : env.buttons)
     {
         if (!btn.isPressed && pBox.findIntersection(btn.getBounds()))
         {
             btn.isPressed = true;
-            PlayButtonSound(audio);
+            if (btn.targetId == 2)
+                PlaySummonButtonSound(audio);
+            else
+                PlayButtonSound(audio);
         }
     }
 
-    // 6. Respawn at level start if touching spikes/crystals or falling off the world
+    // 6. Respawn at level start if touching spikes, falling ice crystals, or falling off the world
     bool hitHazard = (player.shape.getPosition().y > 650.f);
+    bool hitIceHazard = false;
+
     for (const Hazard& h : env.hazards)
     {
         if (pBox.findIntersection(h.getBounds()))
         {
             hitHazard = true;
+            if (h.isFalling)
+                hitIceHazard = true; // Falling ceiling ice crystals play IceDmg.wav
             break;
         }
     }
 
     if (hitHazard)
     {
-        PlayHitSound(audio);
+        if (hitIceHazard)
+            PlayIceDmgSound(audio);
+        else
+            PlayHitSound(audio);
+
         player.shape.setPosition(env.spawnPoint);
         player.velocity = { 0.f, 0.f };
         player.isGrounded = false;

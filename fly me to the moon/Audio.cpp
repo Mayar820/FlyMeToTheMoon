@@ -152,12 +152,14 @@ void InitAudio(GameAudio& audio)
     LoadSingleSfx(audio.landSnowBuffer, audio.landSnowSound, folder + "LandOnSnow.wav");
     LoadSingleSfx(audio.landIceBuffer, audio.landIceSound, folder + "LandOnIce.wav");
 
-    // 10. Optional future sounds
-    LoadSingleSfx(audio.buttonBuffer, audio.buttonSound, folder + "button.wav");
-    LoadSingleSfx(audio.hitBuffer, audio.hitSound, folder + "hit.wav");
-    LoadSingleSfx(audio.levelClearBuffer, audio.levelClearSound, folder + "level_clear.wav");
+    // 10. Gameplay event sounds
+    LoadSingleSfx(audio.hitSpikeBuffer, audio.hitSpikeSound, folder + "HitOrSpikeDmg.wav");
+    LoadSingleSfx(audio.iceDmgBuffer, audio.iceDmgSound, folder + "IceDmg.wav");
+    LoadSingleSfx(audio.partCollectBuffer, audio.partCollectSound, folder + "PartCollect.wav");
+    LoadSingleSfx(audio.summonButtonBuffer, audio.summonButtonSound, folder + "SummonButton.wav");
+    LoadSingleSfx(audio.buttonBuffer, audio.buttonSound, folder + "button.wav"); // Optional regular gate switch
 
-    // Start the game in Main Menu mode so BeginningSong.mp3 begins right away
+    // Start in Main Menu mode by default (UI collaborator takes over from here)
     StartMenuMusic(audio);
 }
 
@@ -339,17 +341,46 @@ void PlayLandSound(GameAudio& audio, bool onIce)
 void PlayButtonSound(GameAudio& audio)
 {
     if (audio.buttonSound.has_value())
+    {
+        audio.buttonSound->setVolume(80.0f);
         audio.buttonSound->play();
+    }
+}
+
+void PlaySummonButtonSound(GameAudio& audio)
+{
+    if (audio.summonButtonSound.has_value())
+    {
+        audio.summonButtonSound->setVolume(85.0f);
+        audio.summonButtonSound->play();
+    }
 }
 
 void PlayHitSound(GameAudio& audio)
 {
-    if (audio.hitSound.has_value())
-        audio.hitSound->play();
+    if (audio.hitSpikeSound.has_value())
+    {
+        audio.hitSpikeSound->setPitch(RandomRange(0.96f, 1.04f));
+        audio.hitSpikeSound->setVolume(82.0f);
+        audio.hitSpikeSound->play();
+    }
 }
 
-void PlayLevelClearSound(GameAudio& audio)
+void PlayIceDmgSound(GameAudio& audio)
 {
-    if (audio.levelClearSound.has_value())
-        audio.levelClearSound->play();
+    if (audio.iceDmgSound.has_value())
+    {
+        audio.iceDmgSound->setPitch(RandomRange(0.96f, 1.04f));
+        audio.iceDmgSound->setVolume(82.0f);
+        audio.iceDmgSound->play();
+    }
+}
+
+void PlayPartCollectSound(GameAudio& audio)
+{
+    if (audio.partCollectSound.has_value())
+    {
+        audio.partCollectSound->setVolume(85.0f);
+        audio.partCollectSound->play();
+    }
 }
