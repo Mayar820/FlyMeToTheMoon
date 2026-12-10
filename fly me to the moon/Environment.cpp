@@ -245,7 +245,6 @@ static void BuildLevel1(LevelEnvironment& env)
     AddBlock(env, o + 1900.0f, -100.0f, 2950.0f, 220.0f, BlockType::CaveWall);   // cave ceiling (y up to 120)
     AddBlock(env, o + 2100.0f, 120.0f, 90.0f, 380.0f, BlockType::CaveWall);      // the cave's outer wall: the only way in is the igloo door
     env.iglooExit = { o + 2205.0f, 500.0f };                                     // where the prince comes out, inside the cave
-    AddCheckpoint(env, o + 2200.0f, 500.0f);                                     // cave entrance lantern
 
     AddGround(env, o + 2160.0f, 500.0f, 660.0f);                                 // floor up to the dip
 
@@ -264,7 +263,7 @@ static void BuildLevel1(LevelEnvironment& env)
     AddSpikesOnFloor(env, o + 2822.0f, 550.0f, 108.0f);                          // crystal spikes inside the dip
     AddGround(env, o + 2932.0f, 500.0f, 1308.0f);                                // floor after the dip (to x 4240)
 
-    AddCheckpoint(env, o + 3090.0f, 500.0f);                                     // after the tunnel
+    AddCheckpoint(env, o + 3090.0f, 500.0f);                                     // after the tunnel (the one lantern in the cave)
 
     // (6) Second rhythm of crystals, then the heavy rock you climb (can't push it)
     AddFallingCrystal(env, o + 3170.0f, 120.0f, 500.0f, 0.0f, 1.7f);
@@ -276,7 +275,6 @@ static void BuildLevel1(LevelEnvironment& env)
     AddDecor(env, o + 3500.0f, 345.0f, DecorType::CrystalCluster, 0.5f);
 
     // ---------------- ZONE C: free the friend (PUSH) + exit (x 3800 .. 5400) ----------------
-    AddCheckpoint(env, o + 3900.0f, 500.0f);
 
     // (8) Friend pinned by a rock on its leg: walk past it and PUSH the rock off (right).
     //     The rock rolls into the little hollow next to it and fills it.
@@ -368,7 +366,6 @@ static void BuildLevel3(LevelEnvironment& env)
 
     // ---------------- B: button -> ice bridge over a spike pit, then a PULL step ----------------
     AddGround(env, o + 1600.0f, 500.0f, 280.0f);
-    AddCheckpoint(env, o + 1640.0f, 500.0f);
     AddButton(env, o + 1700.0f, 500.0f, 50.0f, 1);    // stand on the BUTTON: the ice bridge grows across
     AddSpikeValley(env, o + 1880.0f, 300.0f);         // too wide to jump
     AddGate(env, o + 1880.0f, 500.0f, 22.0f, 1, GateStyle::Bridge, 300.0f);
@@ -390,7 +387,6 @@ static void BuildLevel3(LevelEnvironment& env)
 
     // ---------------- D: trapped - the friend returns ----------------
     AddGround(env, o + 3450.0f, 460.0f, 1350.0f);
-    AddCheckpoint(env, o + 3610.0f, 460.0f);           // (right of the fire wall, so the beast never waits there)
     AddButton(env, o + 3720.0f, 460.0f, 80.0f, 2);     // (5) big BUTTON calls the friend
     env.fireButtonId = 2;
     env.fireWallX = o + 3540.0f;                       // FIRE wall stops the beast here
