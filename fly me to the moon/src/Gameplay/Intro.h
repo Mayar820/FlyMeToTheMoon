@@ -7,6 +7,8 @@
 #include "../../Environment.h"   // the team's levels: the crashed ship, the Level 1 ice wave
 #include "../Core/Game.h"
 #include "../UI/Hud.h"
+#include "../UI/SpaceScene.h"   // the moon, the stars, the prince at home
+#include "../UI/SpeechBox.h"    // what the prince says
 #include "WordMoments.h"   // VROOM / HUH? / FROZEN! words
 
 using namespace sf;
@@ -53,11 +55,7 @@ const NarratorOption NARRATORS[NARRATOR_COUNT] =
 	{ "prince",       { "I LIVED ON A LITTLE MOON... A TINY PRINCE. THAT'S ME!", "AND I LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT... A STORM CAUGHT MY SHIP!" } },
 	{ "moon",         { "ON A LITTLE MOON LIVED A TINY PRINCE...", "...WHO LOVED TO EXPLORE THE STARS.", "BUT ONE NIGHT, A STORM CAUGHT HIS SHIP!" } },
 };
-const char* const NARRATOR_NAMES[NARRATOR_COUNT] = { "EPIC TRAILER", "DOCUMENTARY", "FAIRY TALE", "THE PRINCE", "THE MOON" };
 static int narratorChoice = 0;           // <- which narrator plays (see above). The team chose 0, the epic trailer.
-// The other four voices stay in the game files for later. true = show "NARRATOR: ... PRESS N FOR THE NEXT VOICE"
-// in the intro's bottom bar and let N switch voices (and restart the intro); false = the chosen voice only.
-const bool NARRATOR_SWITCH = false;
 const float NARRATION_MUSIC_VOLUME = 30; // the menu song gets quieter while the narrator speaks
 
 // After the crash the prince gets a calm moment to look around before the giant starts the hunt
@@ -67,16 +65,20 @@ const float JUMP_WINDOW = 3.0f;          // real seconds to press Space before t
 const float SLOW_MOTION = 0.15f;         // world speed while waiting for the jump (1 = normal)
 const float INTRO_BAR_HEIGHT = 70;       // black cinema bars, screen pixels
 
-// How long each shot lasts (seconds). The 3 narrated shots get longer if their voice line is longer.
-const float HOME_TIME = 3.8f;
-const float EXPLORE_TIME = 2.8f;
-const float STORM_TIME = 3.2f;
-const float FALL_TIME = 1.8f;
-const float IMPACT_TIME = 1.4f;
-const float PARTS_TIME = 3.0f;
-const float ZOOM_TIME = 3.0f;
-const float EYES_TIME = 2.6f;
-const float FROZEN_TIME = 1.6f;
+// Pacing (seconds). Every narrated shot: a breath (LINE_LEAD), the voice line, a breath (LINE_TAIL).
+const float LINE_LEAD[INTRO_LINE_COUNT] = { 1.0f, 0.4f, 0.5f };
+const float LINE_TAIL = 0.6f;
+const float FADE_TIME = 0.45f;           // from black at the start, and through black from space to the storm
+const float HOME_TIME = 4.6f;            // shortest length of the 3 narrated shots (they grow with the voice)
+const float EXPLORE_TIME = 3.6f;
+const float STORM_TIME = 4.2f;
+const float FALL_TIME = 1.5f;
+const float IMPACT_TIME = 1.2f;
+const float PARTS_TIME = 3.2f;
+const float ZOOM_TIME = 3.2f;
+const float EYES_TIME = 3.4f;
+const float EYES_OPEN_AT = 1.9f;         // the prince asks first, then the eyes answer
+const float FROZEN_TIME = 1.4f;
 const float JUMP_OUT_TIME = 0.7f;
 
 // ==========================================
@@ -86,7 +88,7 @@ const float JUMP_OUT_TIME = 0.7f;
 enum IntroShot { INTRO_NONE, INTRO_HOME, INTRO_EXPLORE, INTRO_STORM, INTRO_FALL, INTRO_IMPACT, INTRO_PARTS,
 	INTRO_ZOOM, INTRO_EYES, INTRO_JUMP, INTRO_FROZEN, INTRO_JUMP_OUT };
 
-const int SMOKE_LENGTH = 30;
+const int SMOKE_LENGTH = 60;
 
 struct Intro
 {
@@ -130,6 +132,7 @@ struct Intro
 	int tries = 0;
 	string levelName;
 	float lineShotTime[INTRO_LINE_COUNT] = { HOME_TIME, EXPLORE_TIME, STORM_TIME };   // the narrated shots' lengths
+	bool linePlayed = false;     // the voice line of this shot has started
 	float savedMusicVolume = -1;
 
 	// The calm moment after the intro, before the hunt
@@ -202,19 +205,6 @@ static const char* IntroLine(int line)
 	return INTRO_LINES[line];
 }
 
-// The N key in the intro: the next narrator (after the last one: no voice, then back to the first)
-static void NextNarrator()
-{
-	narratorChoice++;
-	if (narratorChoice >= NARRATOR_COUNT) narratorChoice = -1;
-}
-
-static const char* NarratorName()
-{
-	if (narratorChoice >= 0 && narratorChoice < NARRATOR_COUNT) return NARRATOR_NAMES[narratorChoice];
-	return "NO VOICE";
-}
-
 static void StopNarration()
 {
 	for (int i = 0; i < INTRO_LINE_COUNT; i++)
@@ -234,12 +224,7 @@ static void StartIntroShot(Intro& intro, IntroShot shot)
 	intro.cameraFrom = intro.cameraCenter;
 	intro.viewHeightFrom = intro.viewHeight;
 
-	// The narrated shots play their voice line; after the crash the music comes back up
-	int line = (shot == INTRO_HOME) ? 0 : (shot == INTRO_EXPLORE) ? 1 : (shot == INTRO_STORM) ? 2 : -1;
-	if (line >= 0 && narrationSounds[line].has_value())
-		narrationSounds[line]->play();
-	if (shot == INTRO_HOME)
-		PlayShipSound2(game.audio);
+	intro.linePlayed = false;   // (the voice starts after a breath, see UpdateIntro)
 	if (shot == INTRO_STORM)
 		StartAlarmSound(game.audio);
 	if (shot == INTRO_FALL)
@@ -323,7 +308,7 @@ static void StartIntro(Intro& intro, LevelEnvironment& env, const string& levelN
 	LoadNarration();
 	for (int i = 0; i < INTRO_LINE_COUNT; i++)
 		if (narrationSounds[i].has_value())
-			intro.lineShotTime[i] = max(intro.lineShotTime[i], narrationBuffers[i].getDuration().asSeconds() + 0.5f);
+			intro.lineShotTime[i] = max(intro.lineShotTime[i], LINE_LEAD[i] + narrationBuffers[i].getDuration().asSeconds() + LINE_TAIL);
 	if (narrationSounds[0].has_value())
 	{
 		intro.savedMusicVolume = game.audio.targetBeginSongVol;
@@ -391,22 +376,36 @@ static void UpdateCalmBeforeHunt(Intro& intro, LevelEnvironment& env, const Floa
 // UPDATE (one call per fixed step while the intro plays; dt is real time)
 // ==========================================
 
-// The tiny ship in the two space shots (screen pixels): lifts off the moon, then flies left across the stars
+// Space shots (screen pixels): the prince stands on his moon next to the ship, hops in, lifts off and flies away
+const Vector2f HOME_MOON = { 880, 500 };
+const float HOME_MOON_RADIUS = 215;
+const float BOARD_AT = 2.7f;             // the prince hops into the ship
+const float LIFT_AT = 3.4f;              // the ship leaves the ground
+
+static Vector2f ParkedShip()
+{
+	return { HOME_MOON.x - 112, HOME_MOON.y - 226 };
+}
+
+// The centre of the ship
 static Vector2f IntroSpaceShip(const Intro& intro, float& angle)
 {
+	const Vector2f CRUISE = { 540, 215 };
 	float t = intro.shotTime;
 	if (intro.shot == INTRO_HOME)
 	{
-		float k = IntroEase((t - 0.6f) / (intro.lineShotTime[0] - 0.6f));
-		Vector2f moon = { 900, 360 };
-		Vector2f ship = IntroLerp({ moon.x - 20, moon.y - 170 }, { 520, 170 }, k);
-		ship.y -= sin(k * 3.14159f) * 60;
-		angle = -12 * k;
+		float k = IntroEase((t - LIFT_AT) / (intro.lineShotTime[0] - LIFT_AT));
+		Vector2f ship = IntroLerp(ParkedShip(), CRUISE, k);
+		ship.y -= sin(k * 3.14159f) * 70;
+		angle = -11 * sin(min(1.f, k * 1.2f) * 3.14159f * 0.5f);
+		if (t < LIFT_AT && t > BOARD_AT + 0.4f) ship.x += sin(t * 60) * 1.5f;   // the engine shakes it
 		return ship;
 	}
+	// The stars rush by while the ship stays in the picture, then it darts off to the left
 	float k = t / intro.lineShotTime[1];
-	angle = -8;
-	return { 1150 - k * 1300, 240 + k * 140 + sin(t * 4) * 10 };
+	float away = clamp((k - 0.74f) / 0.26f, 0.f, 1.f);
+	angle = -11 + sin(t * 2.2f) * 4 - away * 6;
+	return { CRUISE.x + IntroEase(k / 0.6f) * 110 - away * away * 960, CRUISE.y + sin(t * 1.9f) * 34 + IntroEase(k) * 60 };
 }
 
 static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
@@ -418,6 +417,17 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 	intro.flash = max(0.f, intro.flash - dt * 2.0f);
 	intro.letterbox = min(1.f, intro.letterbox + dt / 0.6f);
 	float t = intro.shotTime;
+
+	// The narrator speaks after a short breath
+	int line = (intro.shot == INTRO_HOME) ? 0 : (intro.shot == INTRO_EXPLORE) ? 1 : (intro.shot == INTRO_STORM) ? 2 : -1;
+	if (line >= 0 && !intro.linePlayed && t >= LINE_LEAD[line])
+	{
+		if (narrationSounds[line].has_value()) narrationSounds[line]->play();
+		intro.linePlayed = true;
+	}
+	if (intro.shot == INTRO_HOME && t >= BOARD_AT + 0.4f && t - dt < BOARD_AT + 0.4f)
+		PlayShipSound2(game.audio);
+
 	Vector2f wreckTop = { intro.wreckFeet.x, intro.wreckFeet.y - 30 };
 
 	// Out among the stars, once the moon has slid away: VROOM pours out of the exhaust onto empty space
@@ -511,7 +521,7 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 	{
 		// Drift to the dark left edge: two huge eyes open. A low rumble.
 		MoveIntroCamera(intro, { intro.wreckFeet.x + 250, 330 }, 560, t / 1.4f);
-		if (t > 0.8f)
+		if (t > EYES_OPEN_AT)
 		{
 			intro.shake = 0.1f;
 			intro.shakeStrength = 3;
@@ -599,7 +609,7 @@ static void UpdateIntro(Intro& intro, LevelEnvironment& env, Hud& hud, float dt)
 	// Smoke behind the storm-hit, falling ship
 	intro.smokeTimer += dt;
 	bool smoking = intro.shipVisible && (intro.shot == INTRO_STORM || intro.shot == INTRO_FALL);
-	if (smoking && intro.smokeTimer > 0.04f)
+	if (smoking && intro.smokeTimer > 0.02f)
 	{
 		intro.smokeTimer = 0;
 		for (int i = SMOKE_LENGTH - 1; i > 0; i--) intro.smoke[i] = intro.smoke[i - 1];
@@ -683,7 +693,7 @@ static void DrawIntroWorld(RenderTarget& target, const Intro& intro, const View&
 	if (intro.shot == INTRO_EYES)
 	{
 		float left = camera.getCenter().x - camera.getSize().x / 2;
-		float dark = IntroEase(intro.shotTime / 0.8f);
+		float dark = IntroEase(intro.shotTime / 1.6f);
 		VertexArray storm(PrimitiveType::TriangleStrip, 4);
 		Color edge(14, 18, 34, (uint8_t)(235 * dark)), fade(14, 18, 34, 0);
 		storm[0] = Vertex{ { left, -400 }, edge };
@@ -692,19 +702,20 @@ static void DrawIntroWorld(RenderTarget& target, const Intro& intro, const View&
 		storm[3] = Vertex{ { left + 380, 900 }, fade };
 		target.draw(storm);
 
-		float open = IntroEase((intro.shotTime - 0.8f) / 0.35f);
+		float open = IntroEase((intro.shotTime - EYES_OPEN_AT) / 0.35f);
+		if (intro.shotTime > EYES_OPEN_AT + 0.75f && intro.shotTime < EYES_OPEN_AT + 0.9f) open = 0.1f;   // a blink
 		if (open > 0)
 		{
 			Vector2f eye = { left + 70, 250 };
 			for (int i = 0; i < 2; i++)
 			{
 				Vector2f e = { eye.x + i * 58, eye.y + i * 4 };
-				for (int g = 0; g < 4; g++)   // soft glow (added light)
+				for (int g = 0; g < 12; g++)   // soft glow (added light)
 				{
-					CircleShape glow(46.f - g * 9);
+					CircleShape glow(50.f - g * 3.6f);
 					glow.setOrigin({ glow.getRadius(), glow.getRadius() });
 					glow.setPosition(e);
-					glow.setFillColor(Color(10, 40, 70));
+					glow.setFillColor(Color((uint8_t)(3 * open), (uint8_t)(11 * open), (uint8_t)(19 * open)));
 					target.draw(glow, BlendAdd);
 				}
 				CircleShape iris(14);
@@ -731,66 +742,24 @@ static void DrawIntroSpace(RenderTarget& target, const Intro& intro)
 	bool explore = intro.shot == INTRO_EXPLORE;
 	float t = intro.shotTime;
 
-	// Night sky gradient
-	VertexArray sky(PrimitiveType::TriangleStrip, 4);
-	sky[0] = Vertex{ { 0, 0 }, Color(8, 10, 24) };
-	sky[1] = Vertex{ { (float)WIDTH, 0 }, Color(8, 10, 24) };
-	sky[2] = Vertex{ { 0, (float)HEIGHT }, Color(30, 37, 60) };
-	sky[3] = Vertex{ { (float)WIDTH, (float)HEIGHT }, Color(30, 37, 60) };
-	target.draw(sky);
-
-	// Stars (they rush by while exploring)
-	float scroll = explore ? t * 380 : 0;
-	for (int i = 0; i < 140; i++)
-	{
-		float speed = 0.4f + IntroHash(i * 7) * 0.8f;
-		float x = fmod(IntroHash(i) * WIDTH + scroll * speed, (float)WIDTH);
-		float y = IntroHash(i * 3) * HEIGHT;
-		float twinkle = 0.6f + 0.4f * sin(intro.time * 3 + i);
-		CircleShape star(0.8f + IntroHash(i * 5) * 1.6f);
-		star.setPosition({ WIDTH - x, y });
-		star.setFillColor(Color(255, 255, 255, (uint8_t)(220 * twinkle)));
-		target.draw(star);
-	}
+	DrawSpaceSky(target, intro.time, explore ? t * t * 60 + t * 200 : 0);
 
 	// The moon: home (slides away while exploring)
-	Vector2f moon = { 900.f + (explore ? t * 260 : 0), 360 };
-	for (int i = 0; i < 3; i++)
-	{
-		CircleShape halo(190.f + i * 40);
-		halo.setOrigin({ halo.getRadius(), halo.getRadius() });
-		halo.setPosition(moon);
-		halo.setFillColor(Color(250, 235, 200, 18));
-		target.draw(halo);
-	}
-	CircleShape body(170);
-	body.setOrigin({ 170, 170 });
-	body.setPosition(moon);
-	body.setFillColor(Color(250, 236, 205));
-	target.draw(body);
-	const float craters[4][3] = { { -60, -50, 30 }, { 50, -80, 18 }, { 40, 30, 42 }, { -70, 70, 22 } };
-	for (int i = 0; i < 4; i++)
-	{
-		CircleShape crater(craters[i][2]);
-		crater.setOrigin({ craters[i][2], craters[i][2] });
-		crater.setPosition(moon + Vector2f(craters[i][0], craters[i][1]));
-		crater.setFillColor(Color(232, 214, 180));
-		target.draw(crater);
-	}
+	Vector2f moon = HOME_MOON + Vector2f(explore ? t * t * 90 + t * 60 : 0, explore ? t * 40 : 0);
+	DrawHomeMoon(target, moon, HOME_MOON_RADIUS, intro.time);
 
-	// The tiny ship: lifts off the moon, then flies left across the stars
+	// The prince at home: looks at the stars, then hops into the ship
 	float angle = 0;
 	Vector2f ship = IntroSpaceShip(intro, angle);
-	for (int i = 0; i < 8; i++)   // exhaust puffs
+	if (!explore && t < BOARD_AT + 0.4f)
 	{
-		float u = fmod(intro.time * 3 + i / 8.f, 1.f);
-		CircleShape puff(3 + u * 8);
-		puff.setOrigin({ puff.getRadius(), puff.getRadius() });
-		puff.setPosition({ ship.x + 30 + u * 60, ship.y - 20 + u * 10 });
-		puff.setFillColor(Color(255, 200, 120, (uint8_t)(180 * (1 - u))));
-		target.draw(puff);
+		float hop = clamp((t - BOARD_AT) / 0.4f, 0.f, 1.f);
+		Vector2f feet = IntroLerp({ HOME_MOON.x + 34, HOME_MOON.y - HOME_MOON_RADIUS + 9 }, ParkedShip() + Vector2f(0, -12), hop);
+		feet.y -= sin(hop * 3.14159f) * 70;
+		DrawPrincePicture(target, feet, 112 * (1 - 0.45f * hop), intro.time, hop > 0, true, 1 - max(0.f, hop - 0.7f) / 0.3f);
 	}
-	DrawFlyingShip(target, ship, angle, 0.45f, intro.time);
+	float thrust = (explore || t > BOARD_AT + 0.4f) ? 1.f : 0.f;
+	DrawShipPicture(target, ship, explore ? 150.f : 156.f, angle, intro.time, thrust);
 }
 
 // Storm: snow streaks blowing sideways and a dark tint (screen pixels)
@@ -826,15 +795,11 @@ static void DrawIntroBars(RenderTarget& target, const Intro& intro)
 	bottom.setPosition({ 0, HEIGHT - bar });
 	target.draw(bottom);
 
-	// Which narrator is playing, and how to change it (bottom-right, inside the bar; only with NARRATOR_SWITCH)
-	if (NARRATOR_SWITCH && bar > 30)
+	// How to skip (bottom-right, inside the bar)
+	if (bar > 30 && intro.time > 1.5f)
 	{
-		Text label(game.uiFont, string("NARRATOR: ") + NarratorName() + "     PRESS N FOR THE NEXT VOICE", 18);
-		FloatRect lb = label.getLocalBounds();
-		label.setOrigin({ lb.position.x + lb.size.x, lb.position.y + lb.size.y / 2 });
-		label.setPosition({ WIDTH - 24.f, HEIGHT - bar / 2 });
-		label.setFillColor(Color(200, 205, 220, 170));
-		target.draw(label);
+		Text skip = MakeCenteredText(game.uiFont, "ESC  SKIP", 16, { WIDTH - 70.f, HEIGHT - bar / 2 }, Color(200, 205, 220, 150));
+		target.draw(skip);
 	}
 
 	// Which storybook line is showing (fades in and out with its shot)
@@ -845,7 +810,7 @@ static void DrawIntroBars(RenderTarget& target, const Intro& intro)
 	if (intro.shot == INTRO_STORM) line = 2;
 	if (line >= 0) shotLength = intro.lineShotTime[line];
 	if (line < 0) return;
-	float a = min(1.f, intro.shotTime / 0.5f) * min(1.f, (shotLength - intro.shotTime) / 0.4f);
+	float a = clamp((intro.shotTime - LINE_LEAD[line] + 0.15f) / 0.5f, 0.f, 1.f) * min(1.f, (shotLength - intro.shotTime) / 0.4f);
 	Text text(game.uiFont, IntroLine(line), 30);
 	FloatRect b = text.getLocalBounds();
 	text.setOrigin(b.position + b.size / 2.f);
@@ -863,13 +828,20 @@ static void AddEdgeBand(VertexArray& edges, Vector2f a, Vector2f b, Vector2f c, 
 	edges.append(Vertex{ a, edgeColor }); edges.append(Vertex{ c, innerColor }); edges.append(Vertex{ d, innerColor });
 }
 
+// A speech box above the lower cinema bar, from "from" to "to" (seconds of the shot)
+static void DrawIntroSpeech(RenderTarget& target, const Intro& intro, const string& line, float from, float to)
+{
+	float t = intro.shotTime - from;
+	if (t < 0 || intro.shotTime > to) return;
+	DrawSpeechBox(target, line, t, min(1.f, (to - intro.shotTime) / 0.25f), HEIGHT - INTRO_BAR_HEIGHT - 16);
+}
+
 // After the HUD: the parts flying away, the jump prompt + timer, heartbeat edges, flashes (screen pixels)
 static void DrawIntroScreen(RenderTarget& target, const Intro& intro)
 {
 	// The 3 parts pop out of the wreck and fly away over the horizon, to the right
-	if (intro.shot == INTRO_PARTS && game.hasTileAtlas)
+	if (intro.shot == INTRO_PARTS)
 	{
-		const int PART_TILES[3] = { 25, 24, 26 };   // power crystal, gear, tail fin (atlas cells)
 		for (int i = 0; i < PART_COUNT; i++)
 		{
 			float k = (intro.shotTime - 0.2f - i * 0.45f) / 1.6f;
@@ -878,10 +850,13 @@ static void DrawIntroScreen(RenderTarget& target, const Intro& intro)
 			Vector2f to = { intro.wreckFeet.x + 1400 + i * 350, 120.f - i * 60 };
 			Vector2f world = IntroLerp(from, to, k);
 			world.y -= sin(k * 3.14159f) * 260;
-			Sprite icon(game.tileAtlas, IntRect({ (PART_TILES[i] % 8) * 64, (PART_TILES[i] / 8) * 64 }, { 64, 64 }));
-			icon.setOrigin({ 32, 32 });
+			if (!game.hasPartIcon[i]) continue;
+			Sprite icon(game.partIcons[i]);
+			Vector2u pt = game.partIcons[i].getSize();
+			icon.setOrigin({ pt.x / 2.f, pt.y / 2.f });
 			float size = 1.0f - 0.5f * k;
-			icon.setScale({ size, size });
+			float fit = 74 * size / max(pt.x, pt.y);
+			icon.setScale({ fit, fit });
 			icon.setPosition(IntroWorldToScreen(intro, world));
 			icon.setRotation(degrees(k * 540));
 			target.draw(icon);
@@ -940,6 +915,23 @@ static void DrawIntroScreen(RenderTarget& target, const Intro& intro)
 		target.draw(ice);
 	}
 
+	// What the prince says (from inside the wreck)
+	if (intro.shot == INTRO_PARTS) DrawIntroSpeech(target, intro, "PRINCE|My ship! The parts are flying away!", 0.7f, PARTS_TIME);
+	if (intro.shot == INTRO_ZOOM) DrawIntroSpeech(target, intro, "PRINCE|Where am I? Everything here is... GIANT.", 0.3f, ZOOM_TIME);
+	if (intro.shot == INTRO_EYES) DrawIntroSpeech(target, intro, "PRINCE|Hello...? Is somebody there?", 0.2f, EYES_OPEN_AT + 0.5f);
+
+	// Fade from black at the start, and through black between space and the storm
+	float black = 0;
+	if (intro.shot == INTRO_HOME) black = 1 - intro.shotTime / (FADE_TIME * 1.6f);
+	if (intro.shot == INTRO_EXPLORE) black = 1 - (intro.lineShotTime[1] - intro.shotTime) / FADE_TIME;
+	if (intro.shot == INTRO_STORM) black = 1 - intro.shotTime / FADE_TIME;
+	if (black > 0)
+	{
+		RectangleShape dark({ (float)WIDTH, (float)HEIGHT });
+		dark.setFillColor(Color(0, 0, 0, (uint8_t)(255 * min(1.f, black))));
+		target.draw(dark);
+	}
+
 	// White flash at the impact
 	if (intro.flash > 0)
 	{
@@ -973,6 +965,7 @@ static void DrawGreyScene(RenderTarget& target, const RenderTexture& scene, floa
 		state = (Shader::isAvailable() && shader.loadFromMemory(GRAY_SHADER, Shader::Type::Fragment)) ? 1 : 2;
 
 	Sprite picture(scene.getTexture());
+	picture.setScale({ (float)WIDTH / scene.getSize().x, (float)HEIGHT / scene.getSize().y });   // (drawn at window size)
 	if (state == 1)
 	{
 		shader.setUniform("texture", Shader::CurrentTexture);

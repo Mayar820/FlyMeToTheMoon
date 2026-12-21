@@ -127,7 +127,6 @@ struct GameAudio
     sf::SoundBuffer iceDmgBuffer;            // IceDmg.wav (falling ice crystals / ice damage)
     sf::SoundBuffer partCollectBuffer;       // PartCollect.wav (collecting ship parts / level clear)
     sf::SoundBuffer summonButtonBuffer;      // SummonButton.wav (final mystical friend-summoning button)
-    sf::SoundBuffer buttonBuffer;            // Optional regular gate button click (button.wav)
     sf::SoundBuffer checkpointBuffer;        // Checkpoint.wav (lighting a new lantern checkpoint)
     sf::SoundBuffer crashBuffer;             // Crash.wav (ship crash impact in the opening intro)
     sf::SoundBuffer friendFreedBuffer;       // FriendWhenFreed.wav (pulling the crystal off the friend)
@@ -148,7 +147,6 @@ struct GameAudio
     std::optional<sf::Sound> iceDmgSound;
     std::optional<sf::Sound> partCollectSound;
     std::optional<sf::Sound> summonButtonSound;
-    std::optional<sf::Sound> buttonSound;
     std::optional<sf::Sound> checkpointSound;
     std::optional<sf::Sound> crashSound;
     std::optional<sf::Sound> friendFreedSound;
@@ -180,7 +178,6 @@ void StartEndSong(GameAudio& audio);
 // Sound effect triggers
 void PlayJumpSound(GameAudio& audio);
 void PlayLandSound(GameAudio& audio, bool onIce);
-void PlayButtonSound(GameAudio& audio);
 void PlaySummonButtonSound(GameAudio& audio);
 void PlayHitSound(GameAudio& audio);
 void PlayIceDmgSound(GameAudio& audio);

@@ -61,35 +61,73 @@ static void DrawAurora(RenderTarget& target, float time)
 	}
 }
 
+// The game's own art, by night
+struct BackdropArt
+{
+	Texture mountains, ground, tree;
+	bool ok = false, tried = false;
+};
+static BackdropArt art;
+
+static void LoadBackdropArt()
+{
+	if (art.tried) return;
+	art.tried = true;
+	art.ok = art.mountains.loadFromFile("assets/environment/bg_near.png")
+		&& art.ground.loadFromFile("assets/environment/ground_strip.png")
+		&& art.tree.loadFromFile("assets/environment/tree_tall.png");
+	for (Texture* t : { &art.mountains, &art.ground, &art.tree })
+	{
+		t->setSmooth(true);
+		(void)t->generateMipmap();
+	}
+	art.mountains.setRepeated(true);
+}
+
 static void DrawMountains(RenderTarget& target)
 {
-	// Far range (lighter) then near range (darker). Fixed peaks, so screenshots always match.
-	float farPeaks[9] = { 430, 300, 380, 250, 360, 290, 400, 320, 430 };
-	float nearPeaks[9] = { 560, 470, 520, 440, 500, 460, 540, 480, 560 };
-	Color colors[2] = { Color(96, 118, 160), Color(52, 68, 100) };
-
-	for (int layer = 0; layer < 2; layer++)
+	if (!art.ok)
 	{
-		VertexArray range(PrimitiveType::TriangleStrip);
-		for (int i = 0; i < 9; i++)
-		{
-			float x = WIDTH * i / 8.f;
-			float peak = (layer == 0) ? farPeaks[i] : nearPeaks[i];
-			range.append(Vertex{ { x, peak }, colors[layer] });
-			range.append(Vertex{ { x, (float)HEIGHT }, colors[layer] });
-		}
+		RectangleShape snow({ (float)WIDTH, 90 });
+		snow.setPosition({ 0, HEIGHT - 90.f });
+		snow.setFillColor(FROST);
+		target.draw(snow);
+		return;
+	}
+	// Two ranges: far and pale, near and dark
+	Color tints[2] = { Color(112, 132, 186), Color(74, 94, 150) };
+	float scales[2] = { 0.7f, 1.0f }, tops[2] = { 300, 330 };
+	int shifts[2] = { 300, 1100 };
+	for (int i = 0; i < 2; i++)
+	{
+		Sprite range(art.mountains, IntRect({ shifts[i], 0 }, { (int)(WIDTH / scales[i]) + 1, 530 }));
+		range.setScale({ scales[i], scales[i] });
+		range.setPosition({ 0, tops[i] });
+		range.setColor(tints[i]);
 		target.draw(range);
 	}
-
-	// Snowy ground strip
-	RectangleShape ground({ (float)WIDTH, 90 });
-	ground.setPosition({ 0, HEIGHT - 90.f });
-	ground.setFillColor(FROST);
+	const float trees[3][3] = { { 120, 330, 1 }, { 1165, 390, -1 }, { 965, 210, 1 } };   // x, height, side
+	for (const auto& t : trees)
+	{
+		Sprite tree(art.tree);
+		float k = t[1] / art.tree.getSize().y;
+		tree.setOrigin({ art.tree.getSize().x / 2.f, (float)art.tree.getSize().y });
+		tree.setScale({ k * t[2], k });
+		tree.setPosition({ t[0], HEIGHT - 72.f });
+		tree.setColor(Color(150, 165, 215));
+		target.draw(tree);
+	}
+	Sprite ground(art.ground);
+	ground.setScale({ 0.85f, 0.85f });
+	ground.setPosition({ 0, HEIGHT - 110.f });
+	ground.setColor(Color(170, 186, 232));
 	target.draw(ground);
+
 }
 
 void DrawBackdrop(RenderTarget& target, const Backdrop& backdrop)
 {
+	LoadBackdropArt();
 	target.draw(MakeVerticalGradient({ (float)WIDTH, (float)HEIGHT }, Color(14, 18, 40), SLATE));
 	DrawAurora(target, backdrop.time);
 	DrawMountains(target);

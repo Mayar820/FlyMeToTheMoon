@@ -26,8 +26,12 @@ static float Hash01(int n)
     return s - floor(s);
 }
 
+const float PI = 3.14159265f;
+
 static void ClearEnvironment(LevelEnvironment& env)
 {
+    env.doorStage = 0;       // never start a level in the igloo's dark
+    env.doorFade = 0.0f;
     env.solidBlocks.clear();
     env.movingPlatforms.clear();
     env.hazards.clear();
@@ -51,7 +55,7 @@ static void ClearEnvironment(LevelEnvironment& env)
 
 // ============================================================
 //  LEVEL BUILDING HELPERS (all positions are world pixels)
-//  Player: PRINCE_W x PRINCE_H (tiny), jumps ~100 px high and ~220 px far.
+//  Player: PRINCE_W x PRINCE_H (tiny), jumps ~100 px high and ~220 px far (his feet; his size does not change that).
 // ============================================================
 
 // Ground from height y down to the bottom of the screen
@@ -214,7 +218,8 @@ static void BuildLevel1(LevelEnvironment& env)
 
     // Interactables preserved from the animation branch: press F near the crashed ship.
     env.dialogues.push_back({ FloatRect({ o + 120.0f, 400.0f }, { 240.0f, 100.0f }),
-        { "My ship... it broke into three pieces.", "I have to find them all to get home." } });
+        { "PRINCE|My poor ship... Three parts are missing: the crystal, the gear and the compass.",
+          "PRINCE|They fell somewhere on this giant planet. No parts, no way home. Let's go!" } });
 
     // The slow scripted ice wave: starts behind you once you begin running
     ChaseWall wave;
@@ -239,7 +244,7 @@ static void BuildLevel1(LevelEnvironment& env)
     // The way in is the igloo: its door is at x ~1880, and the cave starts right behind it.
     env.hasIgloo = true;
     env.iglooFeet = { o + 1840.0f, 500.0f };
-    env.iglooHeight = 230.0f;
+    env.iglooHeight = 345.0f;    // big: its door is twice as tall as the prince
     env.caveStartX = o + 1900.0f;
     env.caveEndX = o + 4850.0f;
     AddBlock(env, o + 1900.0f, -100.0f, 2950.0f, 220.0f, BlockType::CaveWall);   // cave ceiling (y up to 120)
@@ -248,9 +253,8 @@ static void BuildLevel1(LevelEnvironment& env)
 
     AddGround(env, o + 2160.0f, 500.0f, 660.0f);                                 // floor up to the dip
 
-    // (3) Crystals fall on a fixed rhythm: watch, then go
-    AddFallingCrystal(env, o + 2380.0f, 120.0f, 500.0f, 0.4f, 1.5f);
-    AddFallingCrystal(env, o + 2470.0f, 120.0f, 500.0f, 1.2f, 1.5f);
+    // (3) A crystal falls on a fixed rhythm: watch, then go (one here, two after the lantern)
+    AddFallingCrystal(env, o + 2440.0f, 120.0f, 500.0f, 0.4f, 1.5f);
 
     // (4) Push the rock into the dip. (5) The ceiling is too low to jump over the dip.
     // The rock waits just inside the cave mouth (room to stand in front of it), so the player stops for a
@@ -261,7 +265,7 @@ static void BuildLevel1(LevelEnvironment& env)
     AddBlock(env, o + 2720.0f, 120.0f, 320.0f, 328.0f, BlockType::CaveWall);     // low ceiling: bottom at y 448 (the rock just fits under)
     AddPit(env, o + 2820.0f, 500.0f, 112.0f, 50.0f);                             // the dip
     AddSpikesOnFloor(env, o + 2822.0f, 550.0f, 108.0f);                          // crystal spikes inside the dip
-    AddGround(env, o + 2932.0f, 500.0f, 1308.0f);                                // floor after the dip (to x 4240)
+    AddGround(env, o + 2932.0f, 500.0f, 1868.0f);                                // floor after the dip (to x 4800)
 
     AddCheckpoint(env, o + 3090.0f, 500.0f);                                     // after the tunnel (the one lantern in the cave)
 
@@ -274,17 +278,15 @@ static void BuildLevel1(LevelEnvironment& env)
     env.parts.push_back({ { o + 3600.0f, 315.0f }, PartType::Crystal });
     AddDecor(env, o + 3500.0f, 345.0f, DecorType::CrystalCluster, 0.5f);
 
-    // ---------------- ZONE C: free the friend (PUSH) + exit (x 3800 .. 5400) ----------------
+    // ---------------- ZONE C: free the friend (PULL) + exit (x 3800 .. 5400) ----------------
 
-    // (8) Friend pinned by a rock on its leg: walk past it and PUSH the rock off (right).
-    //     The rock rolls into the little hollow next to it and fills it.
-    env.friendPos = { o + 4100.0f, 500.0f };
-    env.friendCrystalIndex = AddPushable(env, o + 4128.0f, 500.0f, 72.0f, 48.0f, PushStyle::Rock, false);
-    env.friendCrystalStartX = o + 4128.0f;
-    AddPit(env, o + 4240.0f, 500.0f, 74.0f, 48.0f);                              // the hollow
-    AddGround(env, o + 4314.0f, 500.0f, 486.0f);                                 // to x 4800
-    env.dialogues.push_back({ FloatRect({ o + 4000.0f, 400.0f }, { 260.0f, 100.0f }),
-        { "A small creature is stuck under a rock!", "Walk into the rock to push it off its leg." } });
+    // (8) The friend is pinned by a chunk of ice on its wing: hold E and walk LEFT to pull it off.
+    env.friendPos = { o + 4110.0f, 500.0f };
+    env.friendCrystalStartX = o + 4022.0f;
+    env.friendCrystalIndex = AddPushable(env, env.friendCrystalStartX, 500.0f, 52.0f, 54.0f, PushStyle::Crystal, true);
+    env.dialogues.push_back({ FloatRect({ o + 3930.0f, 400.0f }, { 280.0f, 100.0f }),
+        { "LITTLE CREATURE|Please... help me! This ice has my wing, and it is so cold...",
+          "PRINCE|Hold on, little one. I will pull it off!" } });
 
     // (10) The friend's ice shard is stuck in a recess under the exit ledge: PULL it out, use it as a step.
     //      Ledge top is 130 px above the floor (too high), shard top to ledge is only 72.
@@ -328,13 +330,13 @@ static void BuildLevel2(LevelEnvironment& env)
     AddTree(env, o + 2520.0f, 230.0f, DecorType::TreeBranchy, 1.3f);
     AddTree(env, o + 2900.0f, 230.0f, DecorType::TreeTall, 1.4f, true);
 
-    // Background beat: the friend glimpsed far away
-    AddDecor(env, o + 3020.0f, 230.0f, DecorType::Friend, 0.45f);
+    // The friend waits at the end of the cliff (always bigger than the prince)
+    AddDecor(env, o + 3020.0f, 230.0f, DecorType::Friend, 2.1f);
 }
 
 // ============================================================
 // LEVEL 3: The Chase   (x = 8500 .. 13300)
-// uses everything: jump, PUSH, PULL, BUTTON. One lantern between each two puzzles.
+// uses everything: jump, PUSH, PULL, BUTTON. No lantern!
 // ============================================================
 static void BuildLevel3(LevelEnvironment& env)
 {
@@ -342,7 +344,7 @@ static void BuildLevel3(LevelEnvironment& env)
 
     // Drop down from the mountain cliff onto the run-up ground
     AddGround(env, o + 0.0f, 460.0f, 700.0f);
-    AddCheckpoint(env, o + 120.0f, 460.0f);           // touching the beast = back to the last lantern
+    AddCheckpoint(env, o + 120.0f, 460.0f);           // the only lantern of this level: whoever is caught starts the chase again
     AddTrees(env, o + 260.0f, o + 640.0f, 460.0f);
 
     // The ice beast: spawns on the left and moves right at a fixed speed (no AI)
@@ -375,7 +377,6 @@ static void BuildLevel3(LevelEnvironment& env)
     AddBlock(env, o + 2280.0f, 370.0f, 120.0f, 50.0f, BlockType::CaveWall);   // overhang (bottom at y 420)
     AddGround(env, o + 2400.0f, 370.0f, 300.0f);                               // tall wall, top 130 above the floor
     AddPushable(env, o + 2335.0f, 500.0f, 55.0f, 55.0f, PushStyle::Crate, true);
-    AddCheckpoint(env, o + 2560.0f, 370.0f);
 
     // ---------------- C: last jumps (small hops, beast close behind) ----------------
     AddSpikeValley(env, o + 2700.0f, 750.0f);
@@ -441,6 +442,7 @@ void LoadLevel(LevelEnvironment& env, int levelNumber)
 
     env.levelNumber = levelNumber;
     env.bannerTimer = 3.0f;
+    env.caveHidden = (levelNumber == 1);
 }
 
 bool IsAtLevelExit(const LevelEnvironment& env, const FloatRect& playerBounds)
@@ -489,8 +491,8 @@ float MovePushable(LevelEnvironment& env, int index, float dx)
     while (remaining > 0.0f)
     {
         float s = min(1.0f, remaining) * step;
-        // The rock on the friend's leg can only go right (off the leg), never back onto the friend
-        if (index == env.friendCrystalIndex && s < 0.0f) break;
+        // The ice on the friend's wing only comes off to the left: it can be pulled, not pushed into the friend
+        if (index == env.friendCrystalIndex && !env.friendFreed && s > 0.0f) break;
         FloatRect next({ obj.position.x + s, obj.position.y }, obj.size);
         if (HitsSolid(env, next, index)) break;
         obj.position.x += s;
@@ -588,6 +590,7 @@ void UpdateEnvironment(LevelEnvironment& env, float dt)
         for (const PushableObject& obj : env.pushables)
             if (btn.getBounds().findIntersection(obj.getBounds())) btn.isPressed = true;
 
+        if (btn.isPressed) btn.pressTime += dt;
         if (btn.isPressed)
             for (Gate& g : env.gates)
                 if (g.id == btn.targetId) g.isOpen = true;
@@ -614,6 +617,9 @@ void UpdateEnvironment(LevelEnvironment& env, float dt)
 void UpdateEnvironmentForPlayer(LevelEnvironment& env, const FloatRect& playerBounds)
 {
     float px = playerBounds.position.x + playerBounds.size.x * 0.5f;
+
+    // Outside, in front of the igloo, the cave is hidden behind a snowy mountain
+    env.caveHidden = env.hasIgloo && px < env.iglooExit.x - 20.0f;
 
     // Which level are we in? Show the banner when we cross into a new one.
     int level = GetLevelAt(px);
@@ -649,10 +655,10 @@ void UpdateEnvironmentForPlayer(LevelEnvironment& env, const FloatRect& playerBo
         }
     }
 
-    // Friend is free once the rock has been pushed off its leg (to the right)
+    // The friend is free once the ice has been pulled off its wing (to the left)
     if (!env.friendFreed && env.friendCrystalIndex >= 0)
     {
-        if (env.pushables[env.friendCrystalIndex].position.x > env.friendCrystalStartX + 30.0f)
+        if (env.pushables[env.friendCrystalIndex].position.x < env.friendCrystalStartX - 40.0f)
             env.friendFreed = true;
     }
 
@@ -712,12 +718,21 @@ static void LoadArt(ArtImage& art, const string& file, bool repeated = false)
         return;
     }
     art.texture.setSmooth(true);
+    (void)art.texture.generateMipmap();  // clean edges when a big picture is drawn small
     art.texture.setRepeated(repeated);   // repeated = it can tile (ground, parallax layers)
+}
+
+static void LoadCreature(CreatureArt& art, const string& name)
+{
+    LoadArt(art.body, name + "_body.png");
+    LoadArt(art.wing, name + "_wing.png");
 }
 
 bool LoadEnvironmentTextures(EnvironmentTextures& textures)
 {
-    LoadArt(textures.sky, SKY_FILE);
+    LoadArt(textures.sky, SKY_FILE, true);
+    LoadArt(textures.farPeaks, FAR_PEAKS_FILE, true);
+    LoadArt(textures.caveMounds, CAVE_MOUNDS_FILE, true);
     LoadArt(textures.moon, MOON_FILE);
     for (int i = 0; i < 3; i++) LoadArt(textures.parts[i], PART_FILES[i]);
     LoadArt(textures.cloud, CLOUD_FILE);
@@ -727,25 +742,33 @@ bool LoadEnvironmentTextures(EnvironmentTextures& textures)
     LoadArt(textures.caveFloor, CAVE_FLOOR_FILE);
     LoadArt(textures.caveIcicles, CAVE_ICICLES_FILE);
     LoadArt(textures.spikes, SPIKES_FILE);
-    LoadArt(textures.button, BUTTON_FILE);
+    for (int i = 0; i < 3; i++) LoadArt(textures.platforms[i], PLATFORM_FILES[i]);
+    LoadArt(textures.bridge, BRIDGE_FILE);
+    LoadArt(textures.iceWall, ICE_WALL_FILE);
+    LoadArt(textures.iceChunk, ICE_CHUNK_FILE);
+    LoadArt(textures.iceShard, ICE_SHARD_FILE);
+    LoadArt(textures.flame, FLAME_FILE);
+    LoadArt(textures.crate, CRATE_FILE);
+    LoadArt(textures.signpost, SIGNPOST_FILE);
+    LoadArt(textures.crystals, CRYSTALS_FILE);
+    LoadArt(textures.glow, GLOW_FILE);
+    LoadArt(textures.buttonStar, BUTTON_STAR_FILE);
+    LoadArt(textures.buttonDust, BUTTON_DUST_FILE);
+    LoadArt(textures.buttonOrb, BUTTON_ORB_FILE);
     LoadArt(textures.caveRock, CAVE_ROCK_FILE, true);
-    LoadArt(textures.caveMouth, CAVE_MOUTH_FILE);
+    LoadArt(textures.caveExit, CAVE_EXIT_FILE);
+    LoadArt(textures.snowMountain, SNOW_MOUNTAIN_FILE);
     LoadArt(textures.shipCrashed, SHIP_CRASHED_FILE);
     LoadArt(textures.shipRepaired, SHIP_REPAIRED_FILE);
-    LoadArt(textures.friendSick, FRIEND_SICK_FILE);
-    for (int i = 0; i < 4; i++)
-    {
-        LoadArt(textures.friendFrames[i], FRIEND_FILE + to_string(i + 1) + ".png");
-        LoadArt(textures.beastFrames[i], BEAST_FILE + to_string(i) + ".png");
-    }
+    LoadCreature(textures.friendArt, FRIEND_FILE);
+    LoadCreature(textures.friendSick, FRIEND_SICK_FILE);
+    LoadCreature(textures.beast, BEAST_FILE);
     LoadArt(textures.lampOff, LAMP_OFF_FILE);
     LoadArt(textures.lampOn, LAMP_ON_FILE);
     LoadArt(textures.rockBig, ROCK_BIG_FILE);
     LoadArt(textures.rockSmall, ROCK_SMALL_FILE);
     LoadArt(textures.icicle1, ICICLE1_FILE);
     LoadArt(textures.icicle2, ICICLE2_FILE);
-    LoadArt(textures.ledgeSmall, LEDGE_SMALL_FILE);
-    LoadArt(textures.ledgeBig, LEDGE_BIG_FILE);
     LoadArt(textures.treeTall, TREE_TALL_FILE);
     LoadArt(textures.treeBranchy, TREE_BRANCHY_FILE);
     LoadArt(textures.igloo, IGLOO_FILE);
@@ -796,6 +819,30 @@ static void DrawCircle(RenderTarget& window, Vector2f center, float r, Color fil
     c.setPosition(center);
     c.setFillColor(fill);
     window.draw(c);
+}
+
+// A soft round light (added light), radius in world pixels
+static void DrawGlow(RenderTarget& window, Vector2f center, float rx, float ry, Color color, bool added = true)
+{
+    if (!loadedArt || !loadedArt->glow.loaded) return;
+    Sprite s(loadedArt->glow.texture);
+    float t = loadedArt->glow.texture.getSize().x * 0.5f;
+    s.setOrigin({ t, t });
+    s.setScale({ rx / t, ry / t });
+    s.setPosition(center);
+    s.setColor(color);
+    window.draw(s, added ? BlendAdd : BlendAlpha);
+}
+
+// A see-through gradient box from one colour to another (left to right, or top to bottom)
+static void DrawFade(RenderTarget& window, float x0, float y0, float x1, float y1, Color a, Color b, bool sideways)
+{
+    VertexArray q(PrimitiveType::TriangleStrip, 4);
+    q[0] = Vertex{ { x0, y0 }, a };
+    q[1] = Vertex{ { x1, y0 }, sideways ? b : a };
+    q[2] = Vertex{ { x0, y1 }, sideways ? a : b };
+    q[3] = Vertex{ { x1, y1 }, b };
+    window.draw(q);
 }
 
 // Little icicles hanging under a block
@@ -872,13 +919,14 @@ static void DrawPine(RenderTarget& window, Vector2f base, float scale, Color bod
 // The snowy ground: artist texture if we have it, otherwise coloured layers
 // One stretch of painted ground (snow on top, ice below), copies side by side, every second one mirrored
 // so the edges always match. Counted from world x = 0 so neighbouring blocks line up.
-static void DrawGroundStrip(RenderTarget& window, const ArtImage& art, float x0, float x1, float top, float bottom)
+static void DrawGroundStrip(RenderTarget& window, const ArtImage& art, float x0, float x1, float top, float bottom,
+    uint8_t alpha = 255)
 {
     Vector2u t = art.texture.getSize();
-    const float scale = 1.0f;                       // world pixels per picture pixel
+    const float scale = 0.8f;                       // world pixels per picture pixel
     float tileW = t.x * scale;
     float stripH = t.y * scale;
-    float yTop = top - 4.0f;                        // the snow edge sits 4 px down in the picture
+    float yTop = top - 22.0f * scale;               // the snow line is 22 px down in the picture
     int first = (int)floor(x0 / tileW);
     int last = (int)floor((x1 - 0.01f) / tileW);
     for (int k = first; k <= last; k++)
@@ -902,23 +950,24 @@ static void DrawGroundStrip(RenderTarget& window, const ArtImage& art, float x0,
             part.setScale({ -scale, scale });
             part.setPosition({ e, yTop });
         }
+        part.setColor(Color(255, 255, 255, alpha));
         window.draw(part);
         // Deeper than the picture (tall cliffs): repeat the ice body below it (every second copy upside
-        // down so there is no seam), a little darker the deeper it goes
-        const int bodyTop = 110, bodyRows = (int)t.y - bodyTop;
+        // down so there is no seam)
+        const int bodyTop = 184, bodyRows = (int)t.y - bodyTop;
         int texX = (k % 2 == 0) ? (int)((a - tileLeft) / scale) : max(0, (int)t.x - (int)ceil((e - tileLeft) / scale));
         float y = yTop + stripH - 1.0f;
         for (int n = 0; y < bottom && n < 12; n++)
         {
             Sprite deep(art.texture);
-            int rows = (int)min((float)bodyRows, bottom - y + 1.0f);
+            int rows = (int)min((float)bodyRows, (bottom - y) / scale + 1.0f);
             bool upside = (n % 2 == 0);
             deep.setTextureRect(IntRect({ texX, upside ? (int)t.y - rows : bodyTop }, { w, rows }));
             deep.setScale({ (k % 2 == 0) ? scale : -scale, upside ? -scale : scale });
-            deep.setPosition({ (k % 2 == 0) ? a : e, upside ? y + rows : y });
-            deep.setColor(Color(225, 228, 240));   // a touch darker than the top: deeper ice
+            deep.setPosition({ (k % 2 == 0) ? a : e, upside ? y + rows * scale : y });
+            deep.setColor(Color(255, 255, 255, alpha));
             window.draw(deep);
-            y += rows - 1.0f;
+            y += (rows - 1.0f) * scale;
         }
     }
 }
@@ -929,17 +978,35 @@ static void DrawSnowGround(RenderTarget& window, const SolidBlock& b, const Envi
     if (textures.ground.loaded)
     {
         // Inside the cave the ground uses the cave's painted floor, outside the snowy ground
-        float x0 = b.position.x, x1 = b.position.x + b.size.x, bottom = b.position.y + b.size.y;
+        float x0 = b.position.x, x1 = b.position.x + b.size.x, top = b.position.y, bottom = b.position.y + b.size.y;
         float c0 = max(x0, env.caveStartX), c1 = min(x1, env.caveEndX);
-        const ArtImage& cave = textures.caveFloor.loaded ? textures.caveFloor : textures.ground;
-        if (c1 > c0)
+        if (c1 > c0 && !env.caveHidden && textures.caveFloor.loaded)
         {
-            if (c0 > x0) DrawGroundStrip(window, textures.ground, x0, c0, b.position.y, bottom);
-            DrawGroundStrip(window, cave, c0, c1, b.position.y, bottom);
-            if (x1 > c1) DrawGroundStrip(window, textures.ground, c1, x1, b.position.y, bottom);
+            const float BLEND = 160.0f;   // at the exit the cave floor turns into snow little by little
+            float c2 = (x1 > c1) ? min(x1, c1 + 40.0f) : c1;
+            if (c0 > x0) DrawGroundStrip(window, textures.ground, x0, c0, top, bottom);
+            DrawGroundStrip(window, textures.caveFloor, c0, c2, top, bottom);
+            if (x1 > c2) DrawGroundStrip(window, textures.ground, c2, x1, top, bottom);
+            for (float s = 0; s < BLEND && x1 > c1; s += 8.0f)
+                DrawGroundStrip(window, textures.ground, max(c0, c2 - BLEND + s), max(c0, c2 - BLEND + s) + 8.0f, top, bottom,
+                    (uint8_t)(255.0f * (s + 4.0f) / BLEND));
         }
         else
-            DrawGroundStrip(window, textures.ground, x0, x1, b.position.y, bottom);
+            DrawGroundStrip(window, textures.ground, x0, x1, top, bottom);
+
+        // Deeper ice is darker, and a cliff's sides are rounded by a shadow and a thin lit edge
+        if (bottom - top > 60.0f) DrawFade(window, x0, top + 60.0f, x1, bottom, Color(14, 44, 86, 0), Color(10, 18, 50, 120), false);
+        for (int side = 0; side < 2; side++)
+        {
+            float x = side == 0 ? x0 : x1, in = side == 0 ? 1.0f : -1.0f;
+            bool cliff = true;   // does the ground go on at (almost) this height or higher?
+            for (const SolidBlock& n : env.solidBlocks)
+                if (n.type == BlockType::SnowGround && x - in >= n.position.x && x - in <= n.position.x + n.size.x
+                    && n.position.y <= top + 20.0f) cliff = false;
+            if (!cliff) continue;
+            DrawFade(window, x, top + 10.0f, x + in * 26.0f, bottom, Color(12, 40, 80, 120), Color(12, 40, 80, 0), true);
+            DrawFade(window, x, top + 4.0f, x + in * 3.0f, bottom, Color(210, 240, 255, 190), Color(160, 215, 245, 60), true);
+        }
         return;
     }
 
@@ -958,66 +1025,43 @@ static void DrawSnowGround(RenderTarget& window, const SolidBlock& b, const Envi
 
 
 
-static void DrawIcePlatform(RenderTarget& window, Vector2f pos, Vector2f size, bool moving, float time,
-    const EnvironmentTextures& textures)
+static void DrawIcePlatform(RenderTarget& window, Vector2f pos, Vector2f size, const EnvironmentTextures& textures)
 {
-    const ArtImage& ledge = textures.ledgeSmall;
-    if (ledge.loaded)
+    // Snow on top, blue ice below, the artists' icicles under it (3 pictures: narrow, normal, wide)
+    const ArtImage& art = textures.platforms[size.x < 72.0f ? 0 : size.x < 160.0f ? 1 : 2];
+    if (art.loaded)
     {
-        // The artists' small ice ledge (with icicles under it), several side by side for a wide platform
-        Vector2u t = ledge.texture.getSize();
-        int count = max(1, (int)round((size.x + 12.0f) / 80.0f));
-        float pieceW = (size.x + 12.0f) / count;
-        float k = pieceW / (float)t.x;
-        for (int i = 0; i < count; i++)
-            DrawArtBox(window, ledge, { pos.x - 6.0f + i * pieceW, pos.y - 4.0f }, { pieceW, t.y * min(k, 1.0f) },
-                i % 2 == 1);   // (fixed per piece: moving platforms no longer flicker)
+        Vector2u t = art.texture.getSize();
+        float k = (size.x + 8.0f) / (float)t.x;
+        DrawArtBox(window, art, { pos.x - 4.0f, pos.y - 13.0f * k }, { size.x + 8.0f, t.y * k });
+        return;
     }
-    else
-    {
-        DrawIcicles(window, pos.x, pos.y + size.y - 2.0f, size.x, 14.0f, 14.0f, PAL_SKYICE);
-        DrawBox(window, pos, size, PAL_SKYICE, 2.0f, PAL_ICE);
-        DrawBox(window, { pos.x, pos.y - 3.0f }, { size.x, 8.0f }, PAL_SNOW);
-        DrawBox(window, { pos.x + 8.0f, pos.y + 9.0f }, { size.x * 0.35f, 3.0f }, Color(255, 255, 255, 120));
-    }
-
-    if (moving)   // glowing rune dots so players learn "this one moves"
-    {
-        uint8_t a = (uint8_t)(150 + 100 * sin(time * 4.0f));
-        for (float x = pos.x + 12.0f; x < pos.x + size.x - 8.0f; x += 24.0f)
-            DrawCircle(window, { x, pos.y + 6.0f }, 3.0f, Color(255, 240, 160, a));
-    }
+    DrawIcicles(window, pos.x, pos.y + size.y - 2.0f, size.x, 14.0f, 14.0f, PAL_SKYICE);
+    DrawBox(window, pos, size, PAL_SKYICE, 2.0f, PAL_ICE);
+    DrawBox(window, { pos.x, pos.y - 3.0f }, { size.x, 8.0f }, PAL_SNOW);
+    DrawBox(window, { pos.x + 8.0f, pos.y + 9.0f }, { size.x * 0.35f, 3.0f }, Color(255, 255, 255, 120));
 }
 
 static void DrawCaveWall(RenderTarget& window, const SolidBlock& b, const EnvironmentTextures& textures)
 {
     if (textures.caveRock.loaded && textures.caveCeiling.loaded)
     {
-        // Dark purple cave rock (the artists' colours, darker at the top), with their stalactites hanging under it
-        VertexArray rock(PrimitiveType::TriangleStrip, 4);
-        rock[0] = Vertex{ b.position, Color(24, 10, 38) };
-        rock[1] = Vertex{ { b.position.x + b.size.x, b.position.y }, Color(24, 10, 38) };
-        rock[2] = Vertex{ { b.position.x, b.position.y + b.size.y }, Color(52, 26, 78) };
-        rock[3] = Vertex{ b.position + b.size, Color(52, 26, 78) };
-        window.draw(rock);
-        // the artists' purple rock texture on top (rows of it, every second one flipped), so the roof and the
-        // hanging rocks are one painted mass instead of flat boxes
+        // One painted mass of purple rock: the texture is lined up with the world, darker towards the top,
+        // and the sides are a little uneven instead of ruler-straight
+        const float texScale = 1.5f;   // picture pixels per world pixel
+        const int rows = max(2, (int)(b.size.y / 14.0f));
+        VertexArray rock(PrimitiveType::TriangleStrip);
+        for (int i = 0; i <= rows; i++)
         {
-            Vector2u rt = textures.caveRock.texture.getSize();
-            float y = b.position.y;
-            for (int n = 0; y < b.position.y + b.size.y; n++)
-            {
-                float rows = min((float)rt.y, b.position.y + b.size.y - y);
-                Sprite r(textures.caveRock.texture);
-                int left = (int)fmod(b.position.x + n * 137.0f, (float)rt.x);
-                r.setTextureRect(IntRect({ left, n % 2 == 0 ? 0 : (int)rt.y - (int)rows }, { (int)ceil(b.size.x), (int)rows }));
-                if (n % 2 == 1) { r.setScale({ 1.0f, -1.0f }); r.setPosition({ b.position.x, y + rows }); }
-                else r.setPosition({ b.position.x, y });
-                r.setColor(Color(255, 255, 255, 85));
-                window.draw(r);
-                y += rows;
-            }
+            float t = i / (float)rows, y = b.position.y + b.size.y * t;
+            float left = b.position.x - 9.0f * Hash01((int)b.position.x + i * 7);
+            float right = b.position.x + b.size.x + 9.0f * Hash01((int)b.position.x + i * 11 + 3);
+            float shade = 0.42f + 0.40f * max(0.0f, min(1.0f, (y + 40.0f) / 480.0f));
+            Color c((uint8_t)(255 * shade), (uint8_t)(255 * shade), (uint8_t)(255 * shade));
+            rock.append(Vertex{ { left, y }, c, { left * texScale, y * texScale } });
+            rock.append(Vertex{ { right, y }, c, { right * texScale, y * texScale } });
         }
+        window.draw(rock, RenderStates(&textures.caveRock.texture));
         const float scale = 0.5f;
         float bandH = textures.caveCeiling.texture.getSize().y * scale;
         // Under the high cave roof the stalactites hang down freely; under low blocks (tunnels) only a
@@ -1053,7 +1097,7 @@ static void DrawSpikes(RenderTarget& window, const Hazard& h, const EnvironmentT
     {
         // The artists' ice crystals, side by side (drawn a little taller than the hitbox: near misses feel fair)
         Vector2u t = textures.spikes.texture.getSize();
-        float w = 56.0f;
+        float w = 62.0f;
         float hgt = w * t.y / (float)t.x;
         int count = max(1, (int)round(h.size.x / w));
         float step = h.size.x / count;
@@ -1069,7 +1113,7 @@ static void DrawSpikes(RenderTarget& window, const Hazard& h, const EnvironmentT
         }
         for (int i = 0; i < count; i++)
             DrawArtFeet(window, textures.spikes, { h.position.x + step * (i + 0.5f), baseY + 6.0f }, onSnow ? hgt * 1.3f : hgt,
-                i % 2 == 1, onSnow ? Color(110, 170, 255) : Color::White);
+                i % 2 == 1, Color::White);
         return;
     }
     float spikeH = h.size.y + 8.0f;
@@ -1141,6 +1185,16 @@ static void DrawPushable(RenderTarget& window, const PushableObject& obj, const 
         DrawBox(window, { p.x + s.x * 0.6f, p.y + s.y * 0.5f }, { 3.0f, s.y * 0.4f }, Color(0x5E, 0x52, 0x5C));
         DrawBox(window, { p.x + 4.0f, p.y - 3.0f }, { s.x - 8.0f, 6.0f }, PAL_SNOW);
     }
+    else if (obj.style == PushStyle::Crate && textures.crate.loaded)
+    {
+        DrawArtBox(window, textures.crate, { p.x - 1.0f, p.y - 2.0f }, { s.x + 2.0f, s.y + 4.0f });
+    }
+    else if (obj.style == PushStyle::Crystal && textures.iceChunk.loaded)
+    {
+        // A cold light behind it, so the player sees it can be used
+        DrawGlow(window, { p.x + s.x * 0.5f, p.y + s.y * 0.5f }, s.x * 1.3f, s.y * 1.2f, Color(90, 170, 255, 70));
+        DrawArtBox(window, textures.iceChunk, { p.x - 6.0f, p.y - 10.0f }, { s.x + 12.0f, s.y + 13.0f });
+    }
     else if (obj.style == PushStyle::Crate)
     {
         Color wood(170, 115, 65), dark(110, 70, 40);
@@ -1172,28 +1226,62 @@ static void DrawPushable(RenderTarget& window, const PushableObject& obj, const 
 
 static void DrawButton(RenderTarget& window, const Button& btn, const EnvironmentTextures& textures, float time)
 {
-    if (textures.button.loaded)
+    if (textures.buttonStar.loaded && textures.buttonOrb.loaded)
     {
-        // The ice star: dim and still until stepped on, then it glows and pulses
-        float size = btn.size.x + 34.0f;
-        Vector2f c = { btn.position.x + btn.size.x * 0.5f, btn.position.y + btn.size.y - size * 0.32f };
-        if (btn.isPressed)
+        // The ice star lies on the ground: its crystals turn slowly, the sparkles drift the other way and the
+        // ball bobs, waiting. Stepped on: the ball drops in, the star spins up, rings of light run outwards.
+        float t = btn.pressTime;
+        bool on = btn.isPressed;
+        float squeeze = on ? exp(-t * 5.0f) : 0.0f;                   // the push: flat first, then back up
+        float size = btn.size.x + 40.0f;
+        float k = size / 340.0f * (1.0f - 0.25f * squeeze * cos(t * 22.0f));
+        Vector2f c = { btn.position.x + btn.size.x * 0.5f, btn.position.y + btn.size.y - size * 0.13f };
+        float wait = 0.5f + 0.5f * sin(time * 2.6f);                  // slow breathing while it waits
+        float spin = time * 14.0f + (on ? 540.0f * (1.0f - exp(-t * 1.6f)) + t * 30.0f : 0.0f);
+        uint8_t glow = (uint8_t)(on ? 150 + 60 * sin(time * 5.0f) : 50 + 55 * wait);
+
+        DrawGlow(window, c, size * 0.8f, size * 0.36f, on ? Color(110, 200, 255, glow) : Color(120, 150, 255, glow));
+        if (on)   // a pillar of light rises out of it
         {
-            float pulse = 1.0f + 0.08f * sin(time * 6.0f);
-            CircleShape glow(size * 0.55f * pulse);
-            glow.setOrigin({ glow.getRadius(), glow.getRadius() });
-            glow.setPosition(c);
-            glow.setFillColor(Color(40, 70, 110));
-            window.draw(glow, BlendAdd);
+            float h = 260.0f * (1.0f - exp(-t * 4.0f)), a = 70.0f + 110.0f * exp(-t * 1.5f);
+            VertexArray beam(PrimitiveType::TriangleStrip, 6);
+            Color mid(150, 215, 255, (uint8_t)a), edge(150, 215, 255, 0);
+            for (int i = 0; i < 3; i++)
+            {
+                float x = c.x + (i - 1) * size * 0.34f;
+                beam[i * 2] = Vertex{ { x, c.y - h }, edge };
+                beam[i * 2 + 1] = Vertex{ { x, c.y }, i == 1 ? mid : edge };
+            }
+            window.draw(beam, BlendAdd);
+            for (int i = 0; i < 3; i++)   // three rings when it is pressed
+            {
+                float u = (t - i * 0.16f) / 0.7f;
+                if (u <= 0.0f || u >= 1.0f) continue;
+                CircleShape ring(size * (0.2f + 0.9f * u), 48);
+                ring.setOrigin({ ring.getRadius(), ring.getRadius() });
+                ring.setPosition(c);
+                ring.setScale({ 1.0f, 0.36f });
+                ring.setFillColor(Color::Transparent);
+                ring.setOutlineThickness(4.0f * (1.0f - u) + 1.0f);
+                ring.setOutlineColor(Color(200, 235, 255, (uint8_t)(220 * (1.0f - u))));
+                window.draw(ring, BlendAdd);
+            }
         }
-        Sprite star(textures.button.texture);
-        Vector2u t = textures.button.texture.getSize();
-        star.setOrigin({ t.x * 0.5f, t.y * 0.5f });
-        float sc = size / (float)t.x;
-        star.setScale({ sc, sc * (btn.isPressed ? 0.62f : 0.7f) });   // lying on the ground
-        star.setPosition(c);
-        star.setColor(btn.isPressed ? Color::White : Color(190, 200, 225));
-        window.draw(star);
+        auto layer = [&](const ArtImage& art, float angle, float scale, float flat, Vector2f at, Color tint)
+        {
+            Transform m;
+            m.translate(at).scale({ scale, scale * flat }).rotate(degrees(angle));   // turned first, then laid on the ground
+            Sprite s(art.texture);
+            s.setOrigin({ art.texture.getSize().x * 0.5f, art.texture.getSize().y * 0.5f });
+            s.setColor(tint);
+            window.draw(s, RenderStates(m));
+        };
+        Color tint = on ? Color::White : Color((uint8_t)(185 + 45 * wait), (uint8_t)(195 + 40 * wait), 255);
+        layer(textures.buttonDust, -spin * 1.7f, k * 1.7f, 0.42f, c, tint);
+        layer(textures.buttonStar, spin, k * 1.7f * (on ? 1.0f : 0.94f + 0.04f * wait), 0.42f, c, tint);
+        float bob = on ? 3.0f - 9.0f * (1.0f - exp(-t * 3.0f)) + 2.0f * sin(time * 4.0f) : -5.0f - 3.0f * wait;
+        layer(textures.buttonOrb, 0.0f, k * 1.9f, 1.0f, { c.x, c.y + bob }, Color::White);
+        DrawGlow(window, { c.x, c.y + bob }, size * 0.24f, size * 0.24f, Color(170, 200, 255, glow));
         return;
     }
     float capH = btn.isPressed ? 4.0f : btn.size.y;
@@ -1211,6 +1299,17 @@ static void DrawGate(RenderTarget& window, const Gate& g, const EnvironmentTextu
         float w = g.size.x * g.openAmount;
         if (w < 1.0f) return;
         Vector2f p = g.position;
+        if (textures.bridge.loaded)
+        {
+            Vector2u t = textures.bridge.texture.getSize();
+            float k = (g.size.x + 8.0f) / (float)t.x;
+            Sprite s(textures.bridge.texture, IntRect({ 0, 0 }, { (int)(t.x * g.openAmount), (int)t.y }));
+            s.setScale({ k, k });
+            s.setPosition({ p.x - 4.0f, p.y - 13.0f * k });
+            window.draw(s);
+            if (g.openAmount < 1.0f) DrawGlow(window, { p.x + w, p.y + 10.0f }, 50.0f, 50.0f, Color(170, 225, 255, 200));   // the freezing tip
+            return;
+        }
         DrawIcicles(window, p.x, p.y + g.size.y - 2.0f, w, 18.0f, 16.0f, PAL_SKYICE);
         DrawBox(window, p, { w, g.size.y }, Color(150, 215, 240, 240), 2.0f, PAL_ICE);
         DrawBox(window, { p.x, p.y - 3.0f }, { w, 8.0f }, PAL_SNOW);
@@ -1223,6 +1322,23 @@ static void DrawGate(RenderTarget& window, const Gate& g, const EnvironmentTextu
         float h = g.size.y * (1.0f - g.openAmount);
         if (h < 1.0f) return;
         float bottom = g.position.y + g.size.y;
+        if (textures.iceWall.loaded)
+        {
+            float melt = g.openAmount;
+            float shake = (g.isOpen && melt < 1.0f) ? sin(time * 60.0f) * 1.5f : 0.0f;
+            DrawGlow(window, { g.position.x + g.size.x * 0.5f, bottom - h * 0.4f }, g.size.x * 0.9f, h * 0.9f, Color(80, 150, 230, 60));
+            DrawArtBox(window, textures.iceWall, { g.position.x - 14.0f + shake, bottom - h - 22.0f * (1.0f - melt) + 6.0f },
+                { g.size.x + 28.0f, h + 22.0f * (1.0f - melt) }, false, Color(255, 255, 255, (uint8_t)(255 * min(1.0f, 2.0f - 2.0f * melt))));
+            if (g.isOpen)
+                for (int k = 0; k < 14; k++)   // melting drops and steam
+                {
+                    float t = fmod(time * 1.3f + Hash01(k * 5), 1.0f);
+                    float x = g.position.x + Hash01(k) * g.size.x;
+                    DrawCircle(window, { x, bottom - h * (1.0f - t) }, 2.5f, Color(200, 240, 255, (uint8_t)(230 * (1 - t))));
+                    DrawGlow(window, { x, bottom - h - t * 60.0f }, 16.0f + 22.0f * t, 14.0f + 18.0f * t, Color(235, 245, 255, (uint8_t)(110 * (1 - t))), false);
+                }
+            return;
+        }
         float cx = g.position.x + g.size.x * 0.5f;
         float rx = g.size.x * 0.5f + 10.0f;
         ConvexShape mound(24);
@@ -1274,16 +1390,17 @@ static void DrawCheckpoint(RenderTarget& window, const Checkpoint& c, float time
     const ArtImage& lamp = c.isLit ? textures.lampOn : textures.lampOff;
     if (lamp.loaded)
     {
-        if (c.isLit)   // warm light around the lamp (added light)
+        // Lit = strong electric blue, deeper than the sky. (Painted glow, not added light: added light
+        // disappears on the bright sky and snow.)
+        float flicker = 0.9f + 0.1f * sin(time * 9.0f + b.x);
+        if (c.isLit)
         {
-            float flicker = 0.85f + 0.15f * sin(time * 9.0f + b.x);
-            CircleShape glow(46.0f * flicker);
-            glow.setOrigin({ glow.getRadius(), glow.getRadius() });
-            glow.setPosition({ b.x, b.y - 92.0f });
-            glow.setFillColor(Color(40, 50, 60));
-            window.draw(glow, BlendAdd);
+            DrawGlow(window, { b.x, b.y - 92.0f }, 115.0f * flicker, 115.0f * flicker, Color(0, 110, 255, 215), false);
+            DrawGlow(window, { b.x, b.y - 2.0f }, 100.0f * flicker, 14.0f, Color(20, 130, 255, 190), false);   // on the snow
         }
-        DrawArtFeet(window, lamp, { b.x, b.y + 3.0f }, c.isLit ? 112.0f : 108.0f);
+        DrawArtFeet(window, lamp, { b.x, b.y + 3.0f }, 112.0f);
+        if (c.isLit)
+            DrawGlow(window, { b.x, b.y - 92.0f }, 36.0f * flicker, 36.0f * flicker, Color(120, 220, 255, 170));
         return;
     }
     DrawBox(window, { b.x - 3.0f, b.y - 90.0f }, { 6.0f, 90.0f }, Color(70, 55, 55));
@@ -1302,7 +1419,13 @@ static void DrawShipPart(RenderTarget& window, const ShipPart& part, float time)
 {
     if (part.collected) return;
     Vector2f p = { part.position.x, part.position.y + sin(time * 3.0f + part.position.x) * 5.0f };
-    DrawCircle(window, p, 26.0f, Color(255, 240, 180, 50));
+    float pulse = 1.0f + 0.12f * sin(time * 4.0f);
+    DrawGlow(window, p, 62.0f * pulse, 62.0f * pulse, Color(255, 215, 130, 150));
+    for (int i = 0; i < 5; i++)   // small sparkles circle it
+    {
+        float a = time * 1.2f + i * 1.2566f;
+        DrawGlow(window, { p.x + cos(a) * 34.0f, p.y + sin(a) * 12.0f }, 7.0f, 7.0f, Color(255, 245, 200, (uint8_t)(150 + 100 * sin(time * 5.0f + i))));
+    }
 
     // The artists' part art (from Tools.png), standing on the bottom of the glow
     int index = (part.type == PartType::Crystal) ? 0 : (part.type == PartType::Gear) ? 1 : 2;
@@ -1368,155 +1491,127 @@ static Color WithAlpha(Color c, uint8_t alpha)
     return c;
 }
 
-// The small friend (same kind as the ice beast, but tiny and warm). Simple placeholder until the art team's sprite.
-// pinned = stuck under the rock: cold pale colour, sad eyes, shivers now and then, one leg stretched under the rock.
-// Otherwise warm: cream with an orange glow, happy eyes.
-static void DrawFriend(RenderTarget& window, Vector2f base, float scale, uint8_t alpha = 255,
-    bool pinned = false, float time = 0.0f)
+// A creature made of a body and a wing (pictures of 660 x 660, feet at 300,608, shoulder at 250,430).
+// k = world pixels per picture pixel, flap = wing angle, lean = tips the whole body forward, squash = 0 normal,
+// above 0 lower and wider. flip = looks left.
+static void DrawCreature(RenderTarget& window, const CreatureArt& art, Vector2f feet, float k, float flap, float lean,
+    float squash, bool flip, Color tint)
 {
-    if (loadedArt && loadedArt->friendFrames[0].loaded && loadedArt->friendSick.loaded)
-    {
-        // The artists' friend: grey and sad while pinned (shivers now and then), warm and glowing once free.
-        // Its body is about 52 x scale world pixels tall, like the old placeholder.
-        float shake = (pinned && fmod(time, 1.8f) < 0.6f) ? sin(time * 45.0f) * 2.0f * scale : 0.0f;
-        if (!pinned)
-        {
-            for (int i = 0; i < 6; i++)   // soft warm light (added light, also glows in the dark cave)
-            {
-                CircleShape glow((54.0f - i * 7.0f) * scale);
-                glow.setOrigin({ glow.getRadius(), glow.getRadius() });
-                glow.setPosition({ base.x, base.y - 26.0f * scale });
-                glow.setFillColor(WithAlpha(Color(26, 15, 4), alpha));
-                window.draw(glow, BlendAdd);
-            }
-        }
-        const ArtImage& art = pinned ? loadedArt->friendSick : loadedArt->friendFrames[0];
-        // friend1.png: body 287 px tall inside a 360 px picture with its feet 316 px down, centre 151 px from the left
-        float bodyH = 52.0f * scale;
-        float k = bodyH / (pinned ? 302.0f : 302.0f);
-        Sprite sprite(art.texture);
-        if (pinned) sprite.setOrigin({ 157.0f, 310.0f });
-        else sprite.setOrigin({ 151.0f, 316.0f });
-        sprite.setScale({ k, k });
-        sprite.setPosition({ base.x + shake, base.y + 2.0f });
-        sprite.setColor(Color(255, 255, 255, alpha));
-        window.draw(sprite);
-        return;
-    }
-    float s = scale;
-    Color fur = pinned ? Color(205, 220, 238) : Color(255, 236, 214);
-    Color furShade = pinned ? Color(165, 185, 210) : Color(240, 190, 140);
-    Color dark = Color(60, 45, 55);
-
-    // Struggle in short bursts: a quick shiver, then rest
-    float shiver = 0.0f;
-    if (pinned && fmod(time, 1.8f) < 0.6f) shiver = sin(time * 45.0f) * 2.0f * s;
-    Vector2f c = { base.x + shiver, base.y - 26.0f * s };   // body centre
-
-    // Warm glow around it (the friend's "fire skin"). Added light, so it also glows in the dark cave.
-    if (!pinned)
-    {
-        for (int i = 0; i < 7; i++)   // many faint rings = soft light that fades out at the edge
-        {
-            CircleShape glow((52.0f - i * 6.0f) * s);
-            glow.setOrigin({ glow.getRadius(), glow.getRadius() });
-            glow.setPosition(c);
-            glow.setFillColor(WithAlpha(Color(28, 17, 5), alpha));
-            window.draw(glow, BlendAdd);
-        }
-    }
-
-    // Feet (the right one stretched out under the rock while pinned), then the round body
-    if (pinned)
-        DrawOval(window, { base.x + 30.0f * s, base.y - 6.0f * s }, 15.0f * s, 6.0f * s, WithAlpha(furShade, alpha));
-    DrawOval(window, c, 25.0f * s, 25.0f * s, WithAlpha(fur, alpha), 0.0f, 2.0f * s, WithAlpha(furShade, alpha));
-
-    // Eyes: sad dots while pinned, happy (^ ^) once free
-    float eyeY = c.y - 5.0f * s;
-    for (int side = -1; side <= 1; side += 2)
-    {
-        float ex = c.x + side * 9.0f * s;
-        if (pinned)
-            DrawCircle(window, { ex, eyeY }, 3.5f * s, WithAlpha(dark, alpha));
-        else
-        {
-            DrawTriangle(window, { ex - 5.0f * s, eyeY + 2.0f * s }, { ex + 5.0f * s, eyeY + 2.0f * s },
-                { ex, eyeY - 4.0f * s }, WithAlpha(dark, alpha));
-            DrawTriangle(window, { ex - 3.0f * s, eyeY + 2.5f * s }, { ex + 3.0f * s, eyeY + 2.5f * s },
-                { ex, eyeY - 1.0f * s }, WithAlpha(fur, alpha));
-        }
-    }
-    if (!pinned)
-        DrawOval(window, { c.x, c.y + 8.0f * s }, 4.0f * s, 3.0f * s, WithAlpha(Color(220, 110, 60), alpha));
-    else
-        DrawBox(window, { c.x - 4.0f * s, c.y + 7.0f * s }, { 8.0f * s, 2.0f * s }, WithAlpha(dark, alpha));
+    const Vector2f FEET = { 300.0f, 608.0f }, SHOULDER = { 250.0f, 430.0f };
+    Transform m;
+    m.translate(feet).scale({ (flip ? -k : k) * (1.0f + squash), k * (1.0f - squash) }).rotate(degrees(lean)).translate(-FEET);
+    Sprite wing(art.wing.texture);
+    wing.setOrigin(SHOULDER);
+    wing.setPosition(SHOULDER);
+    wing.setRotation(degrees(flap));
+    wing.setScale({ 1.0f, 1.0f - 0.12f * sin(flap * PI / 40.0f) });   // the wing foreshortens a little at the top of a beat
+    wing.setColor(tint);
+    window.draw(wing, RenderStates(m));
+    Sprite body(art.body.texture);
+    body.setColor(tint);
+    window.draw(body, RenderStates(m));
 }
 
-// The ice beast: a big white yeti with glowing blue eyes, running right and breathing frost.
-// Simple placeholder shapes until the art team's sprite.
-// roaring = it has been stopped (cave entrance, fire wall): arms up, mouth open.
-static void DrawYeti(RenderTarget& window, Vector2f base, float height, float time, bool roaring)
+// The small friend. pinned = the ice is on its wing: grey, sad, shivers now and then, the wing hangs still.
+// Otherwise warm, breathing and flapping (flapSpeed 1 = resting, 3 = flying).
+static void DrawFriend(RenderTarget& window, Vector2f base, float scale, uint8_t alpha = 255,
+    bool pinned = false, float time = 0.0f, float flapSpeed = 1.0f, bool flip = false)
 {
-    if (loadedArt && loadedArt->beastFrames[0].loaded)
+    if (loadedArt && loadedArt->friendArt.loaded() && loadedArt->friendSick.loaded())
     {
-        // The artists' ice beast, drawn GIANT. It breathes frost (frames 1..3) while it roars.
-        int frame = roaring ? 1 + (int)(time * 8.0f) % 3 : ((int)(time * 2.0f) % 4 == 0 ? 1 : 0);
-        const ArtImage& art = loadedArt->beastFrames[frame].loaded ? loadedArt->beastFrames[frame] : loadedArt->beastFrames[0];
-        // beast0.png: body 302 px tall, feet 310 px down, body centre 151 px from the left
-        float k = height / 302.0f;
-        float bob = roaring ? sin(time * 30.0f) * 2.0f : -fabs(sin(time * 9.0f)) * 6.0f;
-        Sprite sprite(art.texture);
-        sprite.setOrigin({ 151.0f, 310.0f });
-        sprite.setScale({ k, k });
-        sprite.setPosition({ base.x, base.y + bob + 4.0f });
-        window.draw(sprite);
+        float k = 52.0f * scale / 604.0f;   // its body is about 52 x scale world pixels tall
+        if (pinned)
+        {
+            bool shiver = fmod(time, 1.8f) < 0.6f;
+            float shake = shiver ? sin(time * 45.0f) * 0.8f * scale : 0.0f;
+            DrawCreature(window, loadedArt->friendSick, { base.x + shake, base.y + 2.0f }, k, shiver ? sin(time * 30.0f) * 3.0f : 0.0f,
+                2.0f, 0.03f + 0.015f * sin(time * 2.0f), flip, Color(255, 255, 255, alpha));
+            return;
+        }
+        float warm = 1.0f + 0.06f * sin(time * 5.0f);
+        DrawGlow(window, { base.x, base.y - 26.0f * scale }, 62.0f * scale * warm, 62.0f * scale * warm, Color(255, 150, 60, (uint8_t)(alpha * 0.6f)));
+        float beat = time * 4.2f * flapSpeed;
+        DrawCreature(window, loadedArt->friendArt, { base.x, base.y + 2.0f }, k, sin(beat) * (7.0f + 6.0f * flapSpeed),
+            flapSpeed > 2.0f ? 6.0f : 0.0f, 0.02f * sin(beat + 1.2f), flip, Color(255, 255, 255, alpha));
         return;
     }
+    // No art: a round warm (or cold) ball with two eyes
+    float s = scale;
+    Color fur = pinned ? Color(205, 220, 238) : Color(255, 236, 214);
+    Vector2f p = { base.x, base.y - 26.0f * s };
+    DrawOval(window, p, 25.0f * s, 25.0f * s, WithAlpha(fur, alpha));
+    for (int side = -1; side <= 1; side += 2)
+        DrawCircle(window, { p.x + side * 9.0f * s, p.y - 5.0f * s }, 3.5f * s, WithAlpha(Color(60, 45, 55), alpha));
+}
+
+// The beast's breath: ice shards shoot out of its mouth, one after the other, inside a cold mist.
+// They start small, grow, then thin out and vanish (only a warning: the beast itself is what hurts).
+static void DrawIceBreath(RenderTarget& window, Vector2f mouth, float time, bool roaring)
+{
+    const int SHARDS = roaring ? 5 : 3;
+    const float CYCLE = roaring ? 0.75f : 1.5f;
+    const float REACH = roaring ? 230.0f : 165.0f;
+    for (int i = 0; i < SHARDS * 3; i++)
+    {
+        float u = fmod(time / CYCLE * 0.8f + i / (float)(SHARDS * 3), 1.0f);
+        float r = (14.0f + 44.0f * u) * (roaring ? 1.25f : 1.0f);
+        DrawGlow(window, { mouth.x + u * REACH * 0.95f, mouth.y + u * 46.0f + sin(time * 3.0f + i * 1.9f) * 9.0f * u }, r * 1.3f, r,
+            Color(228, 243, 255, (uint8_t)(150 * sin(u * PI))), false);
+    }
+    if (!loadedArt || !loadedArt->iceShard.loaded) return;
+    Vector2u t = loadedArt->iceShard.texture.getSize();
+    for (int i = 0; i < SHARDS; i++)
+    {
+        float turn = time / CYCLE + i / (float)SHARDS;
+        float u = turn - floor(turn);
+        int shot = (int)floor(turn) * 7 + i;                 // every shot flies a slightly different way
+        float up = (Hash01(shot) - 0.35f) * 50.0f;
+        float grow = min(1.0f, u / 0.22f) * (1.0f - max(0.0f, (u - 0.7f) / 0.3f));
+        float k = (0.16f + 0.10f * Hash01(shot + 3)) * (roaring ? 1.5f : 1.15f) * grow;
+        if (k <= 0.004f) continue;
+        Vector2f p = { mouth.x + 8.0f + u * REACH, mouth.y - up * u + 52.0f * u * u };
+        for (int g = 2; g >= 0; g--)                         // two pale copies trail behind
+        {
+            Sprite s(loadedArt->iceShard.texture);
+            s.setOrigin({ t.x * 0.5f, t.y * 0.5f });
+            s.setPosition({ p.x - g * 15.0f, p.y + up * g * 0.05f });
+            s.setRotation(degrees(-14.0f - up * 0.2f + u * 26.0f));
+            s.setScale({ k * (1.0f - g * 0.18f), k * (1.0f - g * 0.18f) });
+            s.setColor(Color(255, 255, 255, (uint8_t)((g == 0 ? 255 : 90 / g) * min(1.0f, (1.0f - u) * 4.0f))));
+            window.draw(s);
+        }
+    }
+}
+
+// The ice beast, GIANT, beating its wings as it chases. roaring = it has been stopped (cave entrance, fire
+// wall): it leans in, trembles and breathes a storm of ice.
+static void DrawBeast(RenderTarget& window, Vector2f base, float height, float time, bool roaring, bool breath)
+{
+    const Color SHADOW(30, 50, 95, 120);
+    DrawGlow(window, { base.x, base.y + 4.0f }, height * (0.27f - 0.03f * sin(time * 1.7f)), 13.0f, SHADOW, false);   // its shadow stays on the ground
+    if (loadedArt && loadedArt->beast.loaded())
+    {
+        float k = height / 604.0f;
+        float beat = time * (roaring ? 15.0f : 10.0f);
+        float flap = sin(beat) * (roaring ? 15.0f : 23.0f) - 4.0f;
+        // Each beat pushes the heavy body up, then it sinks again; it stretches going up and squashes at the bottom
+        float bob = -62.0f - 20.0f * sin(time * 1.7f) - 7.0f * sin(beat - 1.1f);   // floats high above the ground, drifting slowly
+        float squash = 0.028f * sin(beat + 0.5f);
+        float lean = roaring ? 9.0f + 3.0f * sin(time * 6.0f) : 5.0f + 2.5f * sin(time * 2.3f);
+        float shake = roaring ? sin(time * 47.0f) * 2.2f : 0.0f;
+        Vector2f feet = { base.x + shake, base.y + bob };
+        DrawCreature(window, loadedArt->beast, feet, k, flap, lean, squash, false, Color::White);
+        float a = lean * PI / 180.0f;   // the mouth turns with the body
+        Vector2f m = { 188.0f * k, -236.0f * k };
+        if (breath) DrawIceBreath(window, feet + Vector2f(m.x * cos(a) - m.y * sin(a), m.x * sin(a) + m.y * cos(a)), time, roaring);
+        return;
+    }
+    // No art: a big white ball with angry eyes
     float s = height / 150.0f;
-    Color fur(236, 242, 248), furShade(196, 212, 230), outline(160, 182, 205);
-    Color face(160, 188, 215), dark(40, 50, 80);
-
-    float stride = roaring ? 0.0f : sin(time * 9.0f);
-    float bob = roaring ? sin(time * 30.0f) * 1.5f * s : -fabs(stride) * 5.0f * s;
-    Vector2f c = { base.x, base.y - 70.0f * s + bob };   // body centre
-
-    // Legs and arms (arms go up while roaring)
-    float swing = roaring ? -150.0f : stride * 30.0f;
-    DrawOval(window, { base.x - 20.0f * s - stride * 10.0f * s, base.y - 12.0f * s }, 17.0f * s, 12.0f * s, furShade);
-    DrawOval(window, { base.x + 20.0f * s + stride * 10.0f * s, base.y - 12.0f * s }, 17.0f * s, 12.0f * s, furShade);
-    DrawOval(window, { c.x - 44.0f * s, c.y + 4.0f * s }, 13.0f * s, 30.0f * s, furShade, -swing * 0.6f);
-    DrawOval(window, c, 56.0f * s, 62.0f * s, fur, 0.0f, 3.0f * s, outline);
-    DrawOval(window, { c.x + 42.0f * s, c.y + 10.0f * s }, 13.0f * s, 30.0f * s, furShade, swing);
-
-    // Face (looking right, where it runs): glowing eyes, angry brows, mouth
-    Vector2f f = { c.x + 18.0f * s, c.y - 22.0f * s };
-    DrawOval(window, f, 28.0f * s, 22.0f * s, face);
+    Vector2f p = { base.x, base.y - 70.0f * s };
+    DrawOval(window, p, 56.0f * s, 62.0f * s, Color(236, 242, 248), 0.0f, 3.0f * s, Color(160, 182, 205));
     for (int i = 0; i < 2; i++)
-    {
-        Vector2f e = { f.x - 10.0f * s + i * 20.0f * s, f.y - 5.0f * s };
-        DrawCircle(window, e, 9.0f * s, Color(90, 200, 255, 70));   // glow
-        DrawCircle(window, e, 5.0f * s, Color(60, 170, 230));
-        RectangleShape brow({ 14.0f * s, 4.0f * s });
-        brow.setFillColor(dark);
-        brow.setPosition({ e.x - 7.0f * s, e.y - (i == 0 ? 11.0f : 6.0f) * s });
-        brow.setRotation(degrees(i == 0 ? 20.0f : -20.0f));
-        window.draw(brow);
-    }
-    float mouthH = roaring ? 12.0f + 3.0f * sin(time * 20.0f) : 5.0f;
-    Vector2f m = { f.x + 5.0f * s, f.y + 11.0f * s };
-    DrawOval(window, m, 11.0f * s, mouthH * s, dark);
-
-    // Frost breath: puffs drift out of the mouth, grow and fade (the team's "fireworks particles" idea, in cyan)
-    // (the breath doesn't grow with the beast, so it never looks like it reaches further than the deadly front)
-    int puffs = roaring ? 14 : 8;
-    float reach = roaring ? 130.0f : 70.0f;
-    float ps = min(s, 1.8f);
-    for (int i = 0; i < puffs; i++)
-    {
-        float u = fmod(time * 1.8f + i / (float)puffs, 1.0f);
-        Vector2f p = { m.x + 10.0f * s + u * reach, m.y + sin(time * 4.0f + i * 1.7f) * 8.0f * ps * u - u * 10.0f * ps };
-        DrawCircle(window, p, (3.0f + u * 8.0f) * ps, Color(205, 240, 255, (uint8_t)(160 * (1.0f - u))));
-    }
+        DrawCircle(window, { p.x + (8.0f + i * 20.0f) * s, p.y - 27.0f * s }, 5.0f * s, Color(60, 170, 230));
 }
 
 static void DrawShip(RenderTarget& window, Vector2f base, bool crashed, bool glowing, float time)
@@ -1529,11 +1624,11 @@ static void DrawShip(RenderTarget& window, Vector2f base, bool crashed, bool glo
         if (crashed)
         {
             DrawArtFeet(window, *art, { base.x, base.y + 14.0f }, 150.0f);
-            for (int i = 0; i < 4; i++)   // smoke puffs drift up
+            for (int i = 0; i < 6; i++)   // smoke drifts up
             {
-                float t = fmod(time * 0.6f + i * 0.25f, 1.0f);
-                DrawCircle(window, { base.x + 40.0f + t * 20.0f, base.y - 110.0f - t * 90.0f }, 8.0f + t * 14.0f,
-                    Color(90, 95, 110, (uint8_t)(150 * (1.0f - t))));
+                float t = fmod(time * 0.4f + i / 6.0f, 1.0f);
+                DrawGlow(window, { base.x + 40.0f + t * 30.0f, base.y - 110.0f - t * 110.0f }, 24.0f + t * 34.0f, 24.0f + t * 30.0f,
+                    Color(70, 76, 96, (uint8_t)(230 * (1.0f - t))), false);
             }
         }
         else
@@ -1583,34 +1678,29 @@ static void DrawShip(RenderTarget& window, Vector2f base, bool crashed, bool glo
     }
 }
 
-static void DrawSignpost(RenderTarget& window, Vector2f base)
+static void DrawSignpost(RenderTarget& window, Vector2f base, const EnvironmentTextures& textures)
 {
+    if (textures.signpost.loaded)
+    {
+        DrawArtFeet(window, textures.signpost, { base.x, base.y + 5.0f }, 92.0f);
+        return;
+    }
     DrawBox(window, { base.x - 3.0f, base.y - 70.0f }, { 6.0f, 70.0f }, Color(110, 75, 50));
-    ConvexShape arrow(5);
-    arrow.setPoint(0, { base.x - 26.0f, base.y - 70.0f });
-    arrow.setPoint(1, { base.x + 22.0f, base.y - 70.0f });
-    arrow.setPoint(2, { base.x + 36.0f, base.y - 58.0f });
-    arrow.setPoint(3, { base.x + 22.0f, base.y - 46.0f });
-    arrow.setPoint(4, { base.x - 26.0f, base.y - 46.0f });
-    arrow.setFillColor(Color(170, 115, 65));
-    arrow.setOutlineThickness(2.0f);
-    arrow.setOutlineColor(Color(110, 70, 40));
-    window.draw(arrow);
-    DrawBox(window, { base.x - 26.0f, base.y - 74.0f }, { 48.0f, 5.0f }, PAL_SNOW);
+    DrawBox(window, { base.x - 26.0f, base.y - 70.0f }, { 56.0f, 24.0f }, Color(170, 115, 65), 2.0f, Color(110, 70, 40));
 }
 
-static void DrawCrystalCluster(RenderTarget& window, Vector2f base, float scale, float time)
+static void DrawCrystalCluster(RenderTarget& window, Vector2f base, float scale, float time, const EnvironmentTextures& textures)
 {
-    uint8_t glow = (uint8_t)(50 + 30 * sin(time * 2.0f + base.x));
-    DrawCircle(window, { base.x, base.y - 20.0f * scale }, 50.0f * scale, Color(120, 220, 255, glow));
-    float offsets[] = { -18.0f, 0.0f, 16.0f };
-    float heights[] = { 40.0f, 65.0f, 45.0f };
-    for (int i = 0; i < 3; i++)
+    float pulse = 0.7f + 0.3f * sin(time * 2.0f + base.x);
+    DrawGlow(window, { base.x, base.y - 24.0f * scale }, 95.0f * scale, 80.0f * scale, Color(70, 190, 255, (uint8_t)(150 * pulse)));
+    if (textures.crystals.loaded)
     {
-        float x = base.x + offsets[i] * scale;
-        DrawTriangle(window, { x - 9.0f * scale, base.y }, { x + 9.0f * scale, base.y }, { x, base.y - heights[i] * scale },
-            Color(130, 225, 255, 220));
+        DrawArtFeet(window, textures.crystals, { base.x, base.y + 3.0f }, 80.0f * scale);
+        return;
     }
+    for (int i = -1; i <= 1; i++)
+        DrawTriangle(window, { base.x + (i * 17.0f - 9.0f) * scale, base.y }, { base.x + (i * 17.0f + 9.0f) * scale, base.y },
+            { base.x + i * 17.0f * scale, base.y - (i == 0 ? 65.0f : 42.0f) * scale }, Color(130, 225, 255, 220));
 }
 
 // Top of the snowy ground under world x (so the beast walks on the ground, also through spike valleys)
@@ -1630,50 +1720,86 @@ static void DrawChaseWall(RenderTarget& window, const ChaseWall& c, const LevelE
     // Stopped at the end of its run (cave entrance) or by the friend's fire wall: it roars
     bool stoppedByFire = c.isBeast && env.fireWallOn && c.x >= env.fireWallX - 10.5f;
     bool stopped = (c.x >= c.stopX - 0.5f) || stoppedByFire;
-    // A GIANT next to the tiny prince (about 10x his height): its front edge is the deadly front,
+    // A GIANT next to the tiny prince (about 7x his height): its front edge is the deadly front,
     // the rest of the huge body trails off to the left, mostly off screen
-    const float BEAST_HEIGHT = 430.0f;
+    const float BEAST_HEIGHT = 400.0f;
     float feetX = c.x - 56.0f * BEAST_HEIGHT / 150.0f;   // body half-width, so the front of the body = c.x
-    float feetY = GroundYAt(env, feetX);
+    // It flies over the ground ahead of it: the average of a stretch, so cliffs and valleys never make it jump
+    float feetY = 0.0f;
+    for (int i = 0; i < 10; i++) feetY += min(500.0f, GroundYAt(env, c.x - 30.0f + i * 22.0f)) / 10.0f;
     if (stoppedByFire) feetX -= 60.0f;   // drawn backing away from the flames (the hitbox stays where it is)
-    Vector2f beastFeet = { feetX, feetY };
 
-    if (!c.isBeast)
+    // Cold mist rolling along the ground (behind everything else)
+    float left = r.position.x - 60.0f, front = r.position.x + r.size.x;
+    for (int i = 0; i < 16; i++)
     {
-        // Ice wave: a rolling cloud of snow and frost (soft puffs, densest at the front)
-        for (int i = 0; i < 14; i++)
-        {
-            float u = i / 13.0f;
-            float x = r.position.x + r.size.x - 25.0f - u * r.size.x;
-            float y = r.position.y + r.size.y * (0.35f + 0.5f * Hash01(i * 3)) + sin(time * 4.0f + i) * 6.0f;
-            float rad = 30.0f + 20.0f * Hash01(i * 7);
-            DrawCircle(window, { x, y }, rad, Color(235, 245, 252, (uint8_t)(200 - 110 * u)));
-        }
-
-        // Level 1: the ice beast rides at the front of its wave
-        DrawYeti(window, beastFeet, BEAST_HEIGHT, time, stopped);
+        float u = fmod(i / 16.0f + time * 0.12f, 1.0f);
+        float x = front - 10.0f - u * (front - left);
+        float rad = 46.0f + 34.0f * Hash01(i * 7);
+        DrawGlow(window, { x, GroundYAt(env, x) - 14.0f - 26.0f * Hash01(i * 3) + sin(time * 2.0f + i) * 6.0f }, rad * 1.5f, rad,
+            Color(232, 244, 255, (uint8_t)(170 * sin(u * PI))), false);
     }
-    else
+
+    DrawBeast(window, { feetX, feetY }, BEAST_HEIGHT, time, stopped, !stoppedByFire);   // (the fire melts its breath)
+
+    // The ground freezes under it: ice spikes burst out right behind the deadly front, stand for a moment and
+    // sink back. Every spike belongs to one place in the world, so the ice runs over the ground with the beast.
+    const EnvironmentTextures* art = loadedArt;
+    if (art && art->spikes.loaded)
     {
-        // Level 3: the ice beast itself (placeholder art until the artists' sprite arrives)
-        DrawYeti(window, beastFeet, BEAST_HEIGHT, time, stopped);
+        const float STEP = 34.0f, LENGTH = 330.0f;
+        for (int n = (int)floor((front - LENGTH) / STEP); n * STEP < front - 14.0f; n++)
+        {
+            float x = n * STEP;
+            float behind = (front - 14.0f - x) / LENGTH;                       // 0 = just born, 1 = gone
+            float up = min(1.0f, behind * 7.0f) * (1.0f - max(0.0f, (behind - 0.55f) / 0.45f));
+            up *= 1.0f + 0.25f * max(0.0f, 1.0f - behind * 5.0f);              // shoots up a little too far at first
+            float ground = GroundYAt(env, x);
+            if (up < 0.03f || ground > 560.0f) continue;                       // (the spike valleys have their own)
+            float h = (34.0f + 30.0f * Hash01(n * 5)) * up;
+            DrawArtBox(window, art->spikes, { x - 32.0f, ground + 5.0f - h }, { 64.0f, h }, Hash01(n * 3) < 0.5f);
+            if (behind < 0.12f)                                                // snow thrown up where it breaks through
+                DrawGlow(window, { x, ground - 6.0f - h * 0.6f }, 22.0f, 16.0f, Color(255, 255, 255, 190), false);
+        }
     }
 }
 
 static void DrawFireWall(RenderTarget& window, float x, float groundY, float time)
 {
-    // A wall of fire from the ground up to the sky (the flames flicker at the top)
-    for (int i = 0; i < 6; i++)
+    // A wall of fire from the ground up to the sky: the artists' flames rise, shrink and are replaced from below
+    DrawGlow(window, { x, groundY - 150.0f }, 330.0f, 420.0f, Color(255, 120, 30, (uint8_t)(110 + 20 * sin(time * 9.0f))));
+    DrawGlow(window, { x, groundY }, 260.0f, 46.0f, Color(255, 170, 70, 170));
+    if (loadedArt && loadedArt->flame.loaded)
     {
-        float h = groundY + 40.0f * sin(time * 8.0f + i * 1.7f);   // reaches the top of the screen
-        float w = 22.0f;
-        Color c = (i % 2 == 0) ? Color(255, 140, 50, 220) : Color(255, 200, 80, 200);
-        DrawBox(window, { x - 66.0f + i * w, groundY - h }, { w, h }, c);
+        const int FLAMES = 46;
+        for (int i = 0; i < FLAMES; i++)
+        {
+            float turn = time * (0.75f + 0.35f * Hash01(i * 9)) + Hash01(i);
+            float u = turn - floor(turn);
+            float y = groundY + 6.0f - u * (groundY + 30.0f);
+            float sway = sin(time * 5.0f + i * 1.3f) * (6.0f + 14.0f * u);
+            float k = (0.62f - 0.30f * u) * (0.8f + 0.4f * Hash01(i * 4)) * min(1.0f, u * 9.0f + 0.35f);
+            Sprite s(loadedArt->flame.texture);
+            s.setOrigin({ 110.0f, 88.0f });
+            s.setPosition({ x + (Hash01(i * 5) - 0.5f) * 86.0f * (1.0f - 0.35f * u) + sway, y });
+            s.setRotation(degrees(-114.0f + sin(time * 7.0f + i) * 9.0f));   // the picture's tip points up
+            s.setScale({ k, k * (i % 2 == 0 ? 1.0f : -1.0f) });
+            if (i % 2 == 1) s.setRotation(degrees(-66.0f + sin(time * 7.0f + i) * 9.0f));
+            s.setColor(Color(255, 255, 255, (uint8_t)(255 * min(1.0f, (1.0f - u) * 3.0f))));
+            window.draw(s);
+        }
     }
-    RectangleShape light({ 220.0f, groundY });   // warm light around it (added light, not a grey veil)
-    light.setPosition({ x - 110.0f, 0.0f });
-    light.setFillColor(Color(30, 14, 0));
-    window.draw(light, BlendAdd);
+    else
+        for (int i = 0; i < 6; i++)
+        {
+            float h = groundY + 40.0f * sin(time * 8.0f + i * 1.7f);
+            DrawBox(window, { x - 66.0f + i * 22.0f, groundY - h }, { 22.0f, h }, (i % 2 == 0) ? Color(255, 140, 50, 220) : Color(255, 200, 80, 200));
+        }
+    for (int i = 0; i < 18; i++)   // embers
+    {
+        float u = fmod(time * 0.6f + Hash01(i * 13), 1.0f);
+        DrawGlow(window, { x + (Hash01(i * 2) - 0.5f) * 170.0f + sin(time * 2.0f + i) * 14.0f, groundY - u * 420.0f }, 6.0f, 6.0f, Color(255, 190, 90, (uint8_t)(255 * (1.0f - u))));
+    }
 }
 
 // ============================================================
@@ -1682,32 +1808,6 @@ static void DrawFireWall(RenderTarget& window, float x, float groundY, float tim
 
 // Width of the visible area, set at the start of DrawEnvironment from the camera
 static float viewW = SCREEN_W;
-
-static void DrawSky(RenderTarget& window, const EnvironmentTextures& textures)
-{
-    // Gradient first (also fills the bottom of the sky picture, which is see-through)
-    for (int i = 0; i < 30; i++)
-    {
-        float t = i / 29.0f;
-        DrawBox(window, { 0.0f, i * SCREEN_H / 30.0f }, { viewW, SCREEN_H / 30.0f + 1.0f },
-            MixColor(Color(93, 160, 199), Color(170, 226, 254), t));
-    }
-    if (textures.sky.loaded)
-    {
-        Sprite sky(textures.sky.texture);
-        Vector2u s = textures.sky.texture.getSize();
-        sky.setScale({ viewW / (float)s.x, SCREEN_H * 0.9f / (float)s.y });
-        window.draw(sky);
-    }
-}
-
-// The moon (the prince's home), high in the sky. It barely moves: very far away.
-static void DrawMoon(RenderTarget& window, const EnvironmentTextures& textures, float camLeft)
-{
-    if (!textures.moon.loaded) return;
-    float x = viewW * 0.78f - fmod(camLeft * 0.01f, viewW * 0.3f);
-    DrawArtFeet(window, textures.moon, { x, 150.0f }, 110.0f, false, Color(255, 255, 255, 235));
-}
 
 // One parallax layer in screen space: a repeating picture that scrolls at "parallax" x the camera speed.
 // scale = screen pixels per picture pixel, top = its top edge on the screen. x0..x1 = which part of the
@@ -1719,21 +1819,36 @@ static void DrawParallaxLayer(RenderTarget& window, const ArtImage& art, float c
     Vector2u size = art.texture.getSize();
     float texX = fmod((x0 + camLeft * parallax) / scale, (float)size.x);
     if (texX < 0.0f) texX += size.x;
-    Sprite layer(art.texture);
-    layer.setTextureRect(IntRect({ (int)texX, 0 }, { (int)ceil((x1 - x0) / scale) + 1, (int)size.y }));
-    layer.setScale({ scale, scale });
-    layer.setPosition({ x0, top });
-    layer.setColor(tint);
-    window.draw(layer);
+    // Two triangles with exact picture positions (a Sprite only takes whole pixels: slow layers would jitter)
+    float texW = (x1 - x0) / scale, texH = (float)size.y, bottom = top + texH * scale;
+    VertexArray layer(PrimitiveType::TriangleStrip, 4);
+    layer[0] = Vertex{ { x0, top }, tint, { texX, 0.5f } };
+    layer[1] = Vertex{ { x1, top }, tint, { texX + texW, 0.5f } };
+    layer[2] = Vertex{ { x0, bottom }, tint, { texX, texH - 0.5f } };
+    layer[3] = Vertex{ { x1, bottom }, tint, { texX + texW, texH - 0.5f } };
+    window.draw(layer, RenderStates(&art.texture));
+}
+
+// The painted sky: the farthest layer. It hardly moves with the camera, and the clouds drift by themselves.
+static void DrawSky(RenderTarget& window, const EnvironmentTextures& textures, float camLeft, float time)
+{
+    for (int i = 0; i < 30; i++)   // a gradient behind it (all there is without the picture)
+    {
+        float t = i / 29.0f;
+        DrawBox(window, { 0.0f, i * SCREEN_H / 30.0f }, { viewW, SCREEN_H / 30.0f + 1.0f },
+            MixColor(Color(93, 160, 199), Color(170, 226, 254), t));
+    }
+    if (textures.sky.loaded)
+        DrawParallaxLayer(window, textures.sky, camLeft + time * 110.0f, 0.06f, SCREEN_H / textures.sky.texture.getSize().y, 0.0f, 0.0f, viewW);
 }
 
 static void DrawClouds(RenderTarget& window, const EnvironmentTextures& textures, float camLeft, float time)
 {
     const float span = viewW + 900.0f;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 3; i++)
     {
         // distance = speed x time, plus a tiny bit of camera parallax; fmod wraps it around
-        float x = fmod(i * 480.0f - camLeft * (0.03f + i * 0.01f) + time * (8.0f + i * 4.0f), span);
+        float x = fmod(i * 480.0f - camLeft * (0.09f + i * 0.03f) + time * (8.0f + i * 4.0f), span);
         if (x < 0.0f) x += span;
         x -= 450.0f;
         float y = 20.0f + (i % 3) * 50.0f;
@@ -1745,7 +1860,7 @@ static void DrawClouds(RenderTarget& window, const EnvironmentTextures& textures
             Sprite cloud(art.texture);
             cloud.setScale({ scale, scale });
             cloud.setPosition({ x, y });
-            cloud.setColor(Color(255, 255, 255, 230));
+            cloud.setColor(Color(255, 255, 255, 105));   // (soft: the sky picture has its own clouds)
             window.draw(cloud);
         }
         else
@@ -1761,27 +1876,17 @@ static void DrawClouds(RenderTarget& window, const EnvironmentTextures& textures
 
 static void DrawMountains(RenderTarget& window, const EnvironmentTextures& textures, float camLeft, float giantness)
 {
-    // The mountain picture never changes size while you walk (that made it slide), so it just scrolls.
-    // In Level 2 a second, much bigger and closer range of mountains fades in: "you are tiny".
-    if (textures.mountains.loaded)
+    // Two ranges at two distances: the dark peaks far away, and in front of them the big snowy mountains.
+    // In Level 2 a third, much bigger and closer range fades in: "you are tiny".
+    if (textures.mountains.loaded && textures.farPeaks.loaded)
     {
-        float h = (float)textures.mountains.texture.getSize().y;
-        // the bottom of the picture is below the ground line, so the mountains never float
-        float scale = 360.0f / h;
-        DrawParallaxLayer(window, textures.mountains, camLeft, 0.08f, scale, SCREEN_H + 10.0f - h * scale, 0.0f, viewW);
+        DrawParallaxLayer(window, textures.farPeaks, camLeft + 260.0f, 0.15f, 0.80f, 138.0f, 0.0f, viewW);
+        DrawFade(window, 0.0f, 250.0f, viewW, 560.0f, Color(196, 214, 246, 0), Color(196, 214, 246, 190), false);   // air between the ranges
+        DrawParallaxLayer(window, textures.mountains, camLeft, 0.34f, 0.85f, 150.0f, 0.0f, viewW);
         if (giantness > 0.01f)
-        {
-            float big = 600.0f / h;
-            DrawParallaxLayer(window, textures.mountains, camLeft + 1500.0f, 0.16f, big, SCREEN_H + 40.0f - h * big, 0.0f, viewW,
-                Color(225, 232, 250, (uint8_t)(255 * giantness)));
-        }
-        // soft snowy haze at the foot of the mountains (far away = paler)
-        VertexArray haze(PrimitiveType::TriangleStrip, 4);
-        haze[0] = Vertex{ { 0.0f, 330.0f }, Color(215, 228, 242, 0) };
-        haze[1] = Vertex{ { viewW, 330.0f }, Color(215, 228, 242, 0) };
-        haze[2] = Vertex{ { 0.0f, SCREEN_H }, Color(215, 228, 242, 200) };
-        haze[3] = Vertex{ { viewW, SCREEN_H }, Color(215, 228, 242, 200) };
-        window.draw(haze);
+            DrawParallaxLayer(window, textures.mountains, camLeft + 700.0f, 0.55f, 1.30f, -40.0f, 0.0f, viewW,
+                Color(232, 236, 255, (uint8_t)(255 * giantness)));
+        DrawFade(window, 0.0f, 380.0f, viewW, SCREEN_H, Color(214, 224, 248, 0), Color(214, 224, 248, 205), false);   // snowy haze at their feet
         return;
     }
 
@@ -1800,26 +1905,28 @@ static void DrawMountains(RenderTarget& window, const EnvironmentTextures& textu
     }
 }
 
-// Mid-distance pine forest silhouettes (parallax 0.45). Taller in Level 2.
-static void DrawForestLayer(RenderTarget& window, const EnvironmentTextures& textures, float camLeft, float giantness)
+// Slanted beams of daylight in the cave (screen space, added light), each one breathing slowly
+static void DrawCaveBeams(RenderTarget& window, float camLeft, float parallax, float x0, float x1, float time, float strength)
 {
-    // Far-away trees between the mountains and the play area (small and pale = far)
-    float shelfTop = 495.0f;
-    const float parallax = 0.3f;
-    const float spacing = 230.0f;
-    float shifted = camLeft * parallax;
-    int first = (int)floor(shifted / spacing) - 2;
-    for (int i = first; i < first + (int)(viewW / spacing) + 5; i++)
+    const float SPACING = 760.0f;
+    float shift = camLeft * parallax;
+    for (int n = (int)floor((shift + x0 - 700.0f) / SPACING); n * SPACING - shift < x1; n++)
     {
-        if (Hash01(i * 13) < 0.35f) continue;   // gaps between the trees
-        float x = i * spacing - shifted + Hash01(i) * 60.0f;
-        float h = (190.0f + Hash01(i * 5) * 90.0f) * (1.0f + giantness * 0.4f);   // even far trees dwarf the prince
-        const ArtImage& tree = (Hash01(i * 3) < 0.5f) ? textures.treeTall : textures.treeBranchy;
-        if (tree.loaded)
-            DrawArtFeet(window, tree, { x, shelfTop + 30.0f }, h, Hash01(i * 17) < 0.5f, Color(175, 195, 225, 230));
-        else
-            DrawTriangle(window, { x - h * 0.3f, shelfTop + 30.0f }, { x + h * 0.3f, shelfTop + 30.0f }, { x, shelfTop + 30.0f - h },
-                Color(150, 170, 200));
+        float x = n * SPACING - shift + Hash01(n * 7) * 260.0f;
+        float width = 90.0f + 70.0f * Hash01(n * 3);
+        float light = strength * (0.75f + 0.25f * sin(time * 0.7f + n * 2.1f));
+        Color top(120, 160, 205, (uint8_t)(120 * light)), foot(120, 160, 205, (uint8_t)(50 * light)), none(120, 160, 205, 0);
+        const float across[4] = { 0.0f, 0.18f, 0.82f, 1.0f };   // soft edges
+        VertexArray beam(PrimitiveType::TriangleStrip);
+        for (int i = 0; i < 4; i++)
+        {
+            bool edge = (i == 0 || i == 3);
+            // cut the beam at the cave's end, so it never shows over the snow outside
+            float xTop = min(x1, max(x0, x + across[i] * width)), xFoot = min(x1, max(x0, x + 215.0f + across[i] * width * 1.9f));
+            beam.append(Vertex{ { xTop, 60.0f }, edge ? none : top });
+            beam.append(Vertex{ { xFoot, 510.0f }, edge ? none : foot });
+        }
+        window.draw(beam, BlendAdd);
     }
 }
 
@@ -1843,7 +1950,7 @@ static void DrawSnowfall(RenderTarget& window, const LevelEnvironment& env, floa
 // DRAWING - the whole environment
 // ============================================================
 void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnvironment& env,
-    const EnvironmentTextures& textures, bool showHitboxes)
+    const EnvironmentTextures& textures)
 {
     // The camera can be any width (800 in the test main, ~1067 in the UI's 16:9 game screen).
     // Backgrounds are drawn in "screen" coordinates that are always SCREEN_H tall, so they still fill
@@ -1863,7 +1970,7 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
 
     // ---------- A. PARALLAX BACKGROUND (fixed screen coordinates) ----------
     window.setView(screenView);
-    DrawSky(window, textures);
+    DrawSky(window, textures, camLeft, env.time);
 
     // Level 3 is tense: the sky darkens a little
     float dusk = max(0.0f, min(1.0f, (camMid - (LEVEL3_START - 300.0f)) / 800.0f));
@@ -1873,67 +1980,35 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     // (no moon in the game sky: the moon is only on the title screen)
     DrawClouds(window, textures, camLeft, env.time);
     DrawMountains(window, textures, camLeft, giant);
-    (void)DrawForestLayer;   // (the far tree row looked like trees floating in the air: not drawn any more)
 
     // Inside the cave the sky is hidden by the artists' cave parallax: the far wall, then rock pillars
     // (only on the part of the screen where the cave is)
     float toScreen = viewW / worldW;
     float caveX0 = max(0.0f, (env.caveStartX - camLeft) * toScreen);
     float caveX1 = min(viewW, (env.caveEndX - camLeft) * toScreen);
-    if (caveX1 > caveX0 && textures.caveBack.loaded)
+    if (caveX1 > caveX0 && textures.caveBack.loaded && !env.caveHidden)
     {
-        // The cave's background (far wall, pillars, mist) for screen columns xa..xb, with see-through amount a.
-        // Near the entrance and exit it is drawn in thin strips that fade out, so the cave blends into the
-        // snowy outside instead of stopping in a straight line.
-        auto drawCave = [&](float xa, float xb, uint8_t a)
-        {
-            if (xb <= xa) return;
-            float backH = (float)textures.caveBack.texture.getSize().y;
-            float backScale = 505.0f / (backH * 0.8f);   // its bright floor line sits just behind the real floor
-            DrawParallaxLayer(window, textures.caveBack, camLeft, 0.1f, backScale, 505.0f - backH * 0.8f * backScale, xa, xb,
-                Color(255, 255, 255, a));
-            VertexArray shade(PrimitiveType::TriangleStrip, 4);   // dark at the top: melts into the roof
-            shade[0] = Vertex{ { xa, 0.0f }, Color(22, 8, 36, a) };
-            shade[1] = Vertex{ { xb, 0.0f }, Color(22, 8, 36, a) };
-            shade[2] = Vertex{ { xa, 300.0f }, Color(22, 8, 36, 0) };
-            shade[3] = Vertex{ { xb, 300.0f }, Color(22, 8, 36, 0) };
-            window.draw(shade);
-            if (textures.cavePillars.loaded)
-            {
-                float pillarScale = 1.2f;   // from above the screen down to just behind the floor
-                DrawParallaxLayer(window, textures.cavePillars, camLeft, 0.35f, pillarScale, 520.0f - 450.0f * pillarScale, xa, xb,
-                    Color(255, 255, 255, a));
-            }
-            VertexArray mist(PrimitiveType::TriangleStrip, 4);    // cold mist along the floor
-            uint8_t m = (uint8_t)(230 * a / 255);
-            mist[0] = Vertex{ { xa, 360.0f }, Color(60, 100, 135, 0) };
-            mist[1] = Vertex{ { xb, 360.0f }, Color(60, 100, 135, 0) };
-            mist[2] = Vertex{ { xa, 505.0f }, Color(60, 100, 135, m) };
-            mist[3] = Vertex{ { xb, 505.0f }, Color(60, 100, 135, m) };
-            window.draw(mist);
-        };
-        float caveS = (env.caveStartX - camLeft) * toScreen;   // where the cave starts / ends on screen (may be off-screen)
-        float caveE = (env.caveEndX - camLeft) * toScreen;
-        const float blend = 220.0f * toScreen;                   // fade width
-        const int strips = 22;
-        float solid0 = max(caveX0, caveS + blend), solid1 = min(caveX1, caveE - blend);
-        drawCave(solid0, solid1, 255);
-        for (int i = 0; i < strips; i++)
-        {
-            float w = blend / strips;
-            uint8_t a = (uint8_t)(255.0f * (i + 0.5f) / strips);
-            float l0 = caveS + i * w, l1 = l0 + w + 0.5f;            // entrance: fades in left to right
-            drawCave(max(l0, caveX0), min(l1, caveX1), a);
-            float r1 = caveE - i * w, r0 = r1 - w - 0.5f;            // exit: fades out left to right
-            drawCave(max(r0, caveX0), min(r1, caveX1), a);
-        }
+        // Four layers at four distances: the sky (drawn above) shows through the holes of the far wall, then
+        // the rock pillars, then the rocks close to the player. Beams of light fall between them.
+        const float s = 0.777f;   // the painted floor line sits at the real floor (y 505)
+        DrawParallaxLayer(window, textures.caveBack, camLeft, 0.18f, s, 0.0f, caveX0, caveX1);
+        DrawCaveBeams(window, camLeft, 0.30f, caveX0, caveX1, env.time, 1.0f);
+        DrawParallaxLayer(window, textures.cavePillars, camLeft, 0.45f, s, 0.0f, caveX0, caveX1);
+        DrawCaveBeams(window, camLeft + 500.0f, 0.55f, caveX0, caveX1, env.time + 9.0f, 0.55f);
+        DrawFade(window, caveX0, 330.0f, caveX1, 505.0f, Color(70, 110, 170, 0), Color(70, 110, 170, 120), false);   // cold mist
+        DrawParallaxLayer(window, textures.caveMounds, camLeft, 0.70f, s, 430.0f * s, caveX0, caveX1);
+        DrawFade(window, caveX0, 0.0f, caveX1, 240.0f, Color(20, 8, 40, 190), Color(20, 8, 40, 0), false);
+
+        // Daylight reaches in from the exit: the closer to the snow, the brighter the cave
+        float exitX = (env.caveEndX - camLeft) * toScreen, reach = 520.0f * toScreen;
+        DrawFade(window, exitX - reach, 0.0f, exitX, SCREEN_H, Color(170, 200, 245, 0), Color(170, 200, 245, 120), true);
     }
 
     // ---------- B. WORLD (moves with the camera) ----------
     window.setView(camera);
 
     // Cave interior: dark air + soft fade at the entrance and exit
-    if (camRight > env.caveStartX && camLeft < env.caveEndX)
+    if (camRight > env.caveStartX && camLeft < env.caveEndX && !textures.caveBack.loaded && !env.caveHidden)
     {
         if (!textures.caveBack.loaded)
             DrawBox(window, { env.caveStartX, 0.0f }, { env.caveEndX - env.caveStartX, SCREEN_H }, Color(0x1C, 0x24, 0x3A));
@@ -1946,7 +2021,7 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
         // faint glowing crystals in the back wall (only without the artists' cave art)
         for (float x = env.caveStartX + 150.0f; x < env.caveEndX - 100.0f && !textures.caveBack.loaded; x += 330.0f)
             if (x > camLeft - 100.0f && x < camRight + 100.0f)
-                DrawCrystalCluster(window, { x, 260.0f + Hash01((int)x) * 120.0f }, 0.45f, env.time);
+                DrawCrystalCluster(window, { x, 260.0f + Hash01((int)x) * 120.0f }, 0.45f, env.time, textures);
     }
 
     // Decoration behind everything solid
@@ -1964,9 +2039,11 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
             DrawShip(window, d.position, false, allParts, env.time);
             break;
         }
-        case DecorType::Signpost:       DrawSignpost(window, d.position); break;
-        case DecorType::Friend:         DrawFriend(window, d.position, d.scale, 200); break;
-        case DecorType::CrystalCluster: DrawCrystalCluster(window, d.position, d.scale, env.time); break;
+        case DecorType::Signpost:       DrawSignpost(window, d.position, textures); break;
+        case DecorType::Friend:
+            if (!env.outroDrawsFriend) DrawFriend(window, d.position, d.scale, 220, false, env.time);   // (in the ending it is flying)
+            break;
+        case DecorType::CrystalCluster: DrawCrystalCluster(window, d.position, d.scale, env.time, textures); break;
         case DecorType::TreeTall:
             if (textures.treeTall.loaded) DrawArtFeet(window, textures.treeTall, { d.position.x, d.position.y + 14.0f }, 300.0f * d.scale * TREE_SCALE, d.flip);
             else DrawPine(window, d.position, 2.5f * d.scale, Color(70, 110, 150), PAL_SNOW);
@@ -1981,7 +2058,7 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
         }
     }
 
-    // Level 1 friend: pinned under the crystal. Once freed it warms up, hops for joy twice,
+    // Level 1 friend: pinned by the ice. Once freed it warms up, hops for joy twice,
     // then runs off to the right and fades away (it comes back in Level 3).
     const float FRIEND_HOP_TIME = 0.8f;
     const float FRIEND_RUN_TIME = 2.8f;
@@ -2016,51 +2093,60 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
                 window.draw(spark, BlendAdd);
             }
         }
-        DrawFriend(window, pos, FRIEND_SCALE, a, !env.friendFreed, env.time);
+        DrawFriend(window, pos, FRIEND_SCALE, a, !env.friendFreed, env.time, env.friendFreed ? 2.4f : 1.0f);
     }
 
     // Gates first (they slide down behind the ground)
     for (const Gate& g : env.gates)
         if (g.style == GateStyle::Pillar && g.openAmount < 1.0f) DrawGate(window, g, textures, env.time);
 
-    // Static blocks
+    // The cave's rock first, then the arch where it opens to the snow
+    for (const SolidBlock& b : env.solidBlocks)
+    {
+        if (b.type != BlockType::CaveWall || b.position.x > camRight + 10.0f || b.position.x + b.size.x < camLeft - 10.0f) continue;
+        bool inCave = b.position.x < env.caveEndX && b.position.x + b.size.x > env.caveStartX;
+        if (inCave && !env.caveHidden) DrawCaveWall(window, b, textures);
+        if (!inCave && textures.platforms[1].loaded)   // a rock ledge out in the snow is snow and ice
+        {
+            Vector2u t = textures.platforms[1].texture.getSize();
+            DrawArtBox(window, textures.platforms[1], { b.position.x - 5.0f, b.position.y - 7.0f }, { b.size.x + 14.0f, b.size.y * t.y / 92.0f });
+        }
+        else if (!inCave) DrawCaveWall(window, b, textures);
+    }
+    if (textures.caveExit.loaded && !env.caveHidden && camRight > env.caveEndX - 160.0f && camLeft < env.caveEndX + 240.0f)
+        DrawArtBox(window, textures.caveExit, { env.caveEndX - 150.0f, -20.0f }, { 380.0f, 420.0f });
+
+    // Small holes in the cave floor are dark inside (not sky)
+    for (const FloatRect& p : env.pits)
+        if (!env.caveHidden) DrawFade(window, p.position.x, p.position.y, p.position.x + p.size.x, p.position.y + p.size.y,
+            Color(40, 52, 92), Color(18, 16, 40), false);
+
+    // The rest of the static blocks
     for (const SolidBlock& b : env.solidBlocks)
     {
         if (b.position.x > camRight || b.position.x + b.size.x < camLeft) continue;   // off screen
         switch (b.type)
         {
         case BlockType::SnowGround:  DrawSnowGround(window, b, textures, env); break;
-        case BlockType::IcePlatform: DrawIcePlatform(window, b.position, b.size, false, env.time, textures); break;
-        case BlockType::CaveWall:    DrawCaveWall(window, b, textures); break;
+        case BlockType::IcePlatform: DrawIcePlatform(window, b.position, b.size, textures); break;
         case BlockType::HeavyRock:   DrawHeavyRock(window, b, textures); break;
+        case BlockType::CaveWall:    break;
         }
     }
 
-    // The cave's entrance and exit: a big rock pillar and a dark fade, so the cave does not just stop
-    if (env.caveEndX > env.caveStartX && camRight > env.caveStartX - 400.0f && camLeft < env.caveEndX + 400.0f)
+    // Sunlight falls in on the ledge under the arch
+    if (!env.caveHidden && camRight > env.caveEndX - 420.0f && camLeft < env.caveEndX + 100.0f)
     {
-        float edges[2] = { env.caveStartX, env.caveEndX };
-        for (int i = 0; i < 2; i++)
-        {
-            float x = edges[i];
-            float dir = (i == 0) ? 1.0f : -1.0f;   // +1 = the cave is to the right
-            VertexArray fade(PrimitiveType::TriangleStrip, 4);
-            fade[0] = Vertex{ { x, 0.0f }, Color(22, 8, 36, 110) };
-            fade[1] = Vertex{ { x, 505.0f }, Color(22, 8, 36, 110) };
-            fade[2] = Vertex{ { x + dir * 160.0f, 0.0f }, Color(22, 8, 36, 0) };
-            fade[3] = Vertex{ { x + dir * 160.0f, 505.0f }, Color(22, 8, 36, 0) };
-            window.draw(fade);
-            if (textures.caveMouth.loaded)
-                DrawArtFeet(window, textures.caveMouth, { x + dir * 70.0f, 512.0f }, 530.0f, i == 1);
-        }
+        DrawGlow(window, { env.caveEndX + 20.0f, 340.0f }, 420.0f, 210.0f, Color(120, 165, 190, 120));
     }
 
     for (const MovingPlatform& p : env.movingPlatforms)
-        DrawIcePlatform(window, p.position, p.size, true, env.time, textures);
+        DrawIcePlatform(window, p.position, p.size, textures);
 
     for (const Hazard& h : env.hazards)
     {
         if (h.position.x > camRight || h.position.x + h.size.x < camLeft) continue;
+        if (h.isFalling && env.caveHidden) continue;
         if (h.isFalling) DrawFallingCrystal(window, h, env.time, textures);
         else DrawSpikes(window, h, textures);
     }
@@ -2072,12 +2158,16 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     for (const Checkpoint& c : env.checkpoints)  DrawCheckpoint(window, c, env.time, textures);
     for (const ShipPart& p : env.parts)          DrawShipPart(window, p, env.time);
 
+    // From outside the cave is inside a snowy mountain, with the igloo at its foot
+    if (env.caveHidden && textures.snowMountain.loaded && camRight > env.caveStartX - 140.0f && camLeft < env.caveEndX + 210.0f)
+        DrawArtBox(window, textures.snowMountain, { env.caveStartX - 140.0f, -260.0f }, { 3300.0f, 764.0f });
+
     // Level 3 ending: fire wall + the friend who made it
     if (env.fireWallOn)
     {
         DrawFireWall(window, env.fireWallX, 460.0f, env.time);
         if (!env.outroDrawsFriend)
-            DrawFriend(window, { env.fireWallX + 70.0f, 460.0f }, FRIEND_RIDE_SCALE);
+            DrawFriend(window, { env.fireWallX + 95.0f, 460.0f }, FRIEND_RIDE_SCALE, 255, false, env.time, 1.6f, true);   // (it faces the beast)
     }
 
     for (const ChaseWall& c : env.chasers)
@@ -2088,24 +2178,12 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     DrawSnowfall(window, env, camLeft);
     window.setView(camera);
 
-    // Debug hitboxes (press H)
-    if (showHitboxes)
-    {
-        Color hit(0, 255, 120, 70), danger(255, 0, 0, 90);
-        for (const SolidBlock& b : env.solidBlocks) DrawBox(window, b.position, b.size, hit, 1.0f, Color::Green);
-        for (const MovingPlatform& p : env.movingPlatforms) DrawBox(window, p.position, p.size, hit, 1.0f, Color::Green);
-        for (const PushableObject& o : env.pushables) DrawBox(window, o.position, o.size, hit, 1.0f, Color::Cyan);
-        for (const Gate& g : env.gates) if (g.isSolid()) DrawBox(window, g.position, g.size, hit, 1.0f, Color::Green);
-        for (const Hazard& h : env.hazards) DrawBox(window, h.position, h.size, danger, 1.0f, Color::Red);
-        for (const ChaseWall& c : env.chasers) if (c.active) DrawBox(window, c.getBounds().position, c.getBounds().size, danger);
-        DrawBox(window, env.exitZone.position, env.exitZone.size, Color(255, 230, 0, 80), 1.0f, Color::Yellow);
-    }
 }
 
-// The warm friend at any position and size (used by the ending cutscene, src/Gameplay/Outro.h)
-void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time)
+// The warm friend at any position and size (used by the menu and the ending)
+void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time, float flapSpeed, bool flip, uint8_t alpha)
 {
-    DrawFriend(window, feet, scale, 255, false, time);
+    DrawFriend(window, feet, scale, alpha, false, time, flapSpeed, flip);
 }
 
 // The ship at any position (used by the opening cutscene, src/Gameplay/Intro.h)
@@ -2125,28 +2203,31 @@ static float IglooWidth(const LevelEnvironment& env)
 bool UpdateIglooDoor(LevelEnvironment& env, const FloatRect& playerBounds, float dt, Vector2f& teleportTo)
 {
     if (!env.hasIgloo) return false;
-    const float FADE_TIME = 0.4f;
+    const float CLOSE_TIME = 0.85f, DARK_TIME = 0.15f, OPEN_TIME = 0.95f;   // slow and soft
     float px = playerBounds.position.x + playerBounds.size.x * 0.5f;
-    float doorX = env.iglooFeet.x + IglooWidth(env) * 0.14f;   // the door is on the left of the picture
+    float doorX = env.iglooFeet.x + IglooWidth(env) * 0.135f;   // the door is on the left of the picture
 
     if (env.doorStage == 0)
     {
-        bool atDoor = px > doorX && px < env.iglooFeet.x + IglooWidth(env) && playerBounds.position.y + playerBounds.size.y > env.iglooFeet.y - 40.0f;
+        // (the picture is wide: stop before the place he comes out at, or the door would catch him again)
+        float doorEnd = min(env.iglooFeet.x + IglooWidth(env), env.iglooExit.x - 10.0f);
+        bool atDoor = px > doorX && px < doorEnd && playerBounds.position.y + playerBounds.size.y > env.iglooFeet.y - 40.0f;
         if (atDoor) env.doorStage = 1;
         return false;
     }
     if (env.doorStage == 1)
     {
-        env.doorFade = min(1.0f, env.doorFade + dt / FADE_TIME);
-        if (env.doorFade >= 1.0f)
+        env.doorFade += dt / CLOSE_TIME;   // (a little past 1 = a moment of dark)
+        if (env.doorFade >= 1.0f + DARK_TIME / CLOSE_TIME)
         {
             env.doorStage = 2;
+            env.doorFade = 1.0f;
             teleportTo = { env.iglooExit.x, env.iglooExit.y - PRINCE_H - 1.0f };
             return true;
         }
         return false;
     }
-    env.doorFade = max(0.0f, env.doorFade - dt / FADE_TIME);
+    env.doorFade = max(0.0f, env.doorFade - dt / OPEN_TIME);
     if (env.doorFade <= 0.0f) env.doorStage = 0;
     return false;
 }
@@ -2165,6 +2246,16 @@ void DrawEnvironmentForeground(RenderTarget& window, const View& camera, const L
 {
     if (!env.hasIgloo) return;
     window.setView(camera);
+    if (!env.caveHidden)
+    {
+        // Inside: the way he came in is a small opening full of daylight, at the left edge of the cave
+        if (camera.getCenter().x - camera.getSize().x * 0.5f < env.iglooExit.x + 200.0f)
+        {
+            DrawGlow(window, { env.iglooExit.x - 24.0f, env.iglooExit.y - 46.0f }, 150.0f, 130.0f, Color(170, 215, 255, 190));
+            DrawGlow(window, { env.iglooExit.x - 24.0f, env.iglooExit.y - 40.0f }, 52.0f, 74.0f, Color(235, 248, 255, 230));
+        }
+        return;   // (the igloo itself is outside)
+    }
     const ArtImage& igloo = textures.igloo;
     Vector2u t = igloo.loaded ? igloo.texture.getSize() : Vector2u(414, 305);
     float width = env.iglooHeight * t.x / (float)t.y;

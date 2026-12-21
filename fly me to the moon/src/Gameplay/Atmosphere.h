@@ -19,7 +19,7 @@ using namespace std;
 //   - a colour grade + vignette for each zone, blended smoothly as the camera moves
 //     (morning outside, deep blue in the cave, crisp among the giant mountains, a cold dusk in Level 3,
 //     warm near the friend's fire wall, tighter and colder while the giant chases you)
-//   - frost creeping in from the screen edges when the prince is hurt or low on HP
+//   - frost creeping in from the screen edges when the prince is hurt
 //   - weather: big soft snowflakes close to the camera, wind gusts, sun shafts outside
 //   - light: warm pools around lit lanterns, a flare when one lights up, glowing motes in the cave
 //   - life: the prince's breath in the cold air, footprints in the snow, glints on the ice
@@ -306,8 +306,7 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 	if (a.lastHp >= 0 && hp < a.lastHp) a.hitFrost = 1;
 	a.lastHp = hp;
 	a.hitFrost = max(0.f, a.hitFrost - dt / HIT_FROST_FADE);
-	float lowHp = (hp <= 1) ? 0.55f : (hp == 2) ? 0.18f : 0.f;
-	float frostTarget = max(lowHp, a.hitFrost);
+	float frostTarget = a.hitFrost;   // (one HP: there is no "low on HP" state any more)
 	a.frost += (frostTarget - a.frost) * min(1.f, dt * (frostTarget > a.frost ? 8.f : 1.5f));
 
 	// Wind gusts now and then (outside only: they push the near snow)
@@ -513,14 +512,14 @@ static void DrawAtmosphereWorld(RenderTarget& target, const Atmosphere& a, const
 	float left = camera.getCenter().x - camera.getSize().x / 2 - 250;
 	float right = left + camera.getSize().x + 500;
 
-	// Warm light around the lit lanterns: a glow in the air and a pool on the ground
+	// Blue light around the lit lanterns: a glow in the air and a pool on the ground
 	for (const Checkpoint& c : env.checkpoints)
 	{
 		if (!c.isLit || c.position.x < left || c.position.x > right) continue;
 		float flicker = 0.88f + 0.12f * sinf(a.time * 9 + c.position.x) * sinf(a.time * 3.7f + c.position.x * 0.3f);
 		Vector2f lamp = LanternFlame(c);
-		DrawSoftLight(target, lamp, LANTERN_LIGHT_RADIUS * flicker, LANTERN_LIGHT_RADIUS * flicker, Color(255, 185, 105, 60));
-		DrawSoftLight(target, { lamp.x, c.position.y }, 130 * flicker, 24, Color(255, 190, 110, 50));
+		DrawSoftLight(target, lamp, LANTERN_LIGHT_RADIUS * flicker, LANTERN_LIGHT_RADIUS * flicker, Color(70, 165, 255, IsInCave(env, FloatRect(c.position, { 1, 1 })) ? 60 : 22));   // (soft against the bright sky)
+		DrawSoftLight(target, { lamp.x, c.position.y }, 130 * flicker, 24, Color(80, 170, 255, 40));
 	}
 
 	// A lantern just lit: a ring of light and a bright flash
@@ -528,13 +527,13 @@ static void DrawAtmosphereWorld(RenderTarget& target, const Atmosphere& a, const
 	{
 		float k = f.age / 1.4f;
 		float fade = 1 - k;
-		DrawSoftLight(target, f.position, 60 + 240 * k, 60 + 240 * k, Color(255, 220, 150, (uint8_t)(120 * fade * fade)));
+		DrawSoftLight(target, f.position, 60 + 240 * k, 60 + 240 * k, Color(110, 200, 255, (uint8_t)(120 * fade * fade)));
 		CircleShape ring(20 + 150 * (1 - (1 - k) * (1 - k)));
 		ring.setOrigin({ ring.getRadius(), ring.getRadius() });
 		ring.setPosition(f.position);
 		ring.setFillColor(Color::Transparent);
 		ring.setOutlineThickness(3 * fade + 1);
-		ring.setOutlineColor(Color(255, 225, 160, (uint8_t)(200 * fade)));
+		ring.setOutlineColor(Color(130, 215, 255, (uint8_t)(220 * fade)));
 		target.draw(ring, BlendAdd);
 	}
 
@@ -659,6 +658,7 @@ static void DrawAtmospherePost(RenderTarget& target, Atmosphere& a)
 	if (a.shaderState == 0)
 		a.shaderState = (Shader::isAvailable() && a.shader.loadFromMemory(ATMOSPHERE_SHADER, Shader::Type::Fragment)) ? 1 : 2;
 	Sprite picture(a.scene.getTexture());
+	picture.setScale({ (float)WIDTH / a.scene.getSize().x, (float)HEIGHT / a.scene.getSize().y });   // (drawn at window size)
 	if (a.shaderState == 1)
 	{
 		const AtmosphereLook& l = a.look;
@@ -745,20 +745,15 @@ static void DrawAtmosphereScreen(RenderTarget& target, const Atmosphere& a)
 		DrawSoftLight(target, moon, 300 * glowUp, 300 * glowUp, Color(255, 235, 200, (uint8_t)(55 * o)));
 		DrawSoftLight(target, moon, 140 * glowUp, 140 * glowUp, Color(255, 240, 215, (uint8_t)(80 * o)));
 		float radius = 52 + 8 * a.liftoff;
-		CircleShape disc(radius);
-		disc.setOrigin({ radius, radius });
-		disc.setPosition(moon);
-		disc.setFillColor(Color(255, 247, 226, (uint8_t)(235 * o)));
-		target.draw(disc);
-		const float craters[3][3] = { { -18, -12, 11 }, { 16, 10, 14 }, { -6, 22, 7 } };
-		for (int i = 0; i < 3; i++)
+		if (game.hasMoonArt)
 		{
-			float r = craters[i][2] * radius / 52;
-			CircleShape crater(r);
-			crater.setOrigin({ r, r });
-			crater.setPosition(moon + Vector2f(craters[i][0], craters[i][1]) * (radius / 52));
-			crater.setFillColor(Color(238, 224, 196, (uint8_t)(200 * o)));
-			target.draw(crater);
+			Sprite disc(game.moonArt);
+			Vector2u t = game.moonArt.getSize();
+			disc.setOrigin({ t.x / 2.f, t.y / 2.f });
+			disc.setScale({ radius * 2 / t.x, radius * 2 / t.x });
+			disc.setPosition(moon);
+			disc.setColor(Color(255, 247, 226, (uint8_t)(245 * o)));
+			target.draw(disc);
 		}
 	}
 

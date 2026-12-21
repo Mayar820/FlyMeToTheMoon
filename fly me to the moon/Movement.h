@@ -21,8 +21,8 @@ struct Player
 
     // ---- Animation / interaction state (ported from the animation branch) ----
     float facing = 1.f;
-    int   hp = 3;
-    int   maxHp = 3;
+    int   hp = 1;                            // one hit and he is back at the last lantern
+    int   maxHp = 1;
     float invulnTimer = 0.f;                 // seconds of invincibility (also drives the flash)
     float stunTimer = 0.f;                   // input is ignored briefly after a hit so knockback works
     bool  isDying = false;                   // playing the death animation, respawn when deathTimer ends
