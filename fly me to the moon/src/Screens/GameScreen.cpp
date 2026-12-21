@@ -288,7 +288,7 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 // smooth = false snaps the camera straight to the player
 static void FollowPlayer(float deltaTime, bool smooth = true)
 {
-	float halfWidth = camera.getSize().x / 2;
+	float halfWidth = VIEW_HEIGHT * WIDTH / HEIGHT / 2;   // (of the normal view, not the zoomed one)
 	float targetX = player.shape.getPosition().x + 120;
 	if (smooth)
 		cameraX += (targetX - cameraX) * min(1.f, deltaTime * 6);
@@ -298,6 +298,18 @@ static void FollowPlayer(float deltaTime, bool smooth = true)
 	cameraX = max(cameraX, GetIglooCameraMinLeft(env, playerX) + halfWidth);   // inside the cave: the outside stays hidden
 	cameraX = max(halfWidth, min(cameraX, WORLD_END - halfWidth));
 	camera.setCenter({ cameraX, VIEW_HEIGHT / 2 });
+
+	// Going through the igloo: the camera moves in on the prince while it gets dark, and back out inside the cave
+	const Vector2f fullView(VIEW_HEIGHT * WIDTH / HEIGHT, VIEW_HEIGHT);
+	float close = min(1.f, env.doorFade);
+	close = close * close * (3 - 2 * close);
+	Vector2f prince = player.shape.getPosition() + Vector2f(PRINCE_W / 2, PRINCE_H / 2);
+	Vector2f view = fullView * (1 - 0.42f * close);
+	Vector2f center = Vector2f(cameraX, VIEW_HEIGHT / 2) + (prince - Vector2f(cameraX, VIEW_HEIGHT / 2)) * close;
+	center.y = min(center.y, VIEW_HEIGHT - view.y / 2);
+	center.x = max(center.x, GetIglooCameraMinLeft(env, prince.x) + view.x / 2);
+	camera.setSize(view);
+	camera.setCenter(center);
 }
 
 void StartGameScreen()
@@ -582,11 +594,17 @@ void UpdateGameScreen(float deltaTime)
 				}
 				if (env.doorStage == 1)   // he keeps walking in through the door while the screen goes dark
 				{
-					player.shape.move({ 110.f * FIXED_STEP, 0.f });
+					player.shape.move({ 34.f * FIXED_STEP, 0.f });
 					player.facing = 1;
 					player.isWalking = true;
 				}
-				if (!env.gameCompleted && env.doorStage != 1)
+				if (env.doorStage == 2 && env.doorFade > 0.45f)   // and comes out of the light inside the cave
+				{
+					player.shape.move({ 80.f * FIXED_STEP, 0.f });
+					player.facing = 1;
+					player.isWalking = true;
+				}
+				else if (!env.gameCompleted && env.doorStage != 1)
 					UpdatePlayer(player, env, game.audio, FIXED_STEP);
 				UpdateEnvironmentForPlayer(env, player.shape.getGlobalBounds());   // lanterns, parts, level changes
 				UpdateCreatures(creatures, env, hud, player.shape.getGlobalBounds(),
@@ -745,6 +763,7 @@ static void DrawWorld(RenderTarget& target)
 {
 	target.clear(env.skyColor);
 	DrawEnvironment(target, camera, env, textures);
+	DrawEnvironmentForeground(target, camera, env, textures, player.shape.getGlobalBounds());   // the igloo, behind the prince
 	target.setView(camera);
 	DrawAtmosphereGround(target, atmosphere);   // footprints, under the prince
 	DrawAtmosphereBehind(target, atmosphere);   // the ending's stardust, behind the friend and the ship
@@ -782,7 +801,13 @@ static void DrawWorld(RenderTarget& target)
 	{
 		if (playerArtLoaded)
 		{
+			// Going in through the igloo's door he disappears into its dark, and he comes out of the light inside
+			Color before = playerSprite->getColor(), now = before;
+			if (env.doorStage == 1) now.a = (uint8_t)(before.a * max(0.f, 1 - env.doorFade / 0.6f));
+			if (env.doorStage == 2) now.a = (uint8_t)(before.a * min(1.f, max(0.f, (1 - env.doorFade) / 0.25f)));
+			playerSprite->setColor(now);
 			target.draw(*playerSprite);
+			playerSprite->setColor(before);
 		}
 		else
 		{
@@ -790,35 +815,68 @@ static void DrawWorld(RenderTarget& target)
 		}
 	}
 
-	DrawEnvironmentForeground(target, camera, env, textures, player.shape.getGlobalBounds());   // the igloo door
 	DrawAtmosphereWorld(target, atmosphere, env, camera);   // lantern light, cave motes, breath, ice glints
 	DrawJuiceWorld(target, juice);                          // puffs, shards, sparks, rays, rings
 	DrawTextFx(target, true);   // the animated words that live in the world (next to the giant, the prince...)
+}
+
+// Walking into the igloo: the dark closes around the prince like a soft circle, then opens again in the cave
+static void DrawIglooDark(RenderTarget& target)
+{
+	float close = min(1.f, env.doorFade);
+	close = close * close * (3 - 2 * close);
+	const Color DARK(8, 10, 26);
+	Vector2f prince = player.shape.getPosition() + Vector2f(PRINCE_W / 2, PRINCE_H / 2);
+	Vector2f corner = camera.getCenter() - camera.getSize() / 2.f;
+	Vector2f c = (prince - corner) * (WIDTH / camera.getSize().x);
+
+	const float SOFT = 260;                             // width of the soft edge
+	float hole = (1 - close) * 1500 - SOFT;             // radius of the clear middle (below 0: all dark)
+	float radii[3] = { max(0.f, hole), max(0.f, hole + SOFT), 3000 };
+	float middle = hole < 0 ? min(1.f, -hole / SOFT) : 0;   // the middle itself goes dark at the end
+	Color inner(DARK.r, DARK.g, DARK.b, (uint8_t)(255 * middle));
+
+	VertexArray fan(PrimitiveType::TriangleFan);
+	fan.append(Vertex{ c, inner });
+	const int STEPS = 72;
+	auto at = [&](int i, float r) { float a = i * 6.2831853f / STEPS; return c + Vector2f(cos(a), sin(a)) * r; };
+	for (int i = 0; i <= STEPS; i++) fan.append(Vertex{ at(i, radii[0]), inner });
+	target.draw(fan);
+	for (int ring = 0; ring < 2; ring++)
+	{
+		VertexArray strip(PrimitiveType::TriangleStrip);
+		for (int i = 0; i <= STEPS; i++)
+		{
+			strip.append(Vertex{ at(i, radii[ring]), ring == 0 ? inner : DARK });
+			strip.append(Vertex{ at(i, radii[ring + 1]), DARK });
+		}
+		target.draw(strip);
+	}
 }
 
 void DrawGameScreen(RenderTarget& target)
 {
 	// World, seen through the camera. In the intro's slow motion it is drawn off-screen first, then greyed.
 	bool grey = IsIntroPlaying(intro) && intro.gray > 0.01f;
-	if (grey && !sceneTextureReady)
-		sceneTextureReady = sceneTexture.resize({ WIDTH, HEIGHT });
+	if (grey && sceneTexture.getSize() != target.getSize())
+		sceneTextureReady = sceneTexture.resize(target.getSize());   // as sharp as the window
 	if (grey && sceneTextureReady)
 	{
 		DrawWorld(sceneTexture);
 		sceneTexture.display();
-		target.setView(target.getDefaultView());
+		target.setView(UiView());
 		DrawGreyScene(target, sceneTexture, intro.gray);
 	}
 	else
 	{
 		// The world is drawn off-screen, then put on the screen with the mood of the place (Atmosphere.h)
-		if (!atmosphere.sceneReady)
-			atmosphere.sceneReady = atmosphere.scene.resize({ WIDTH, HEIGHT });
+		if (atmosphere.scene.getSize() != target.getSize())
+			atmosphere.sceneReady = atmosphere.scene.resize(target.getSize());
 		if (atmosphere.sceneReady)
 		{
 			DrawWorld(atmosphere.scene);
 			atmosphere.scene.display();
-			target.setView(target.getDefaultView());
+			target.setView(UiView());
 			DrawAtmospherePost(target, atmosphere);
 		}
 		else
@@ -826,18 +884,11 @@ void DrawGameScreen(RenderTarget& target)
 	}
 
 	// HUD and panel in screen pixels
-	target.setView(target.getDefaultView());
+	target.setView(UiView());
 	DrawAtmosphereScreen(target, atmosphere);   // sun shafts, near snow, wind
 	DrawJuiceScreen(target, juice);             // flash
 
-	// Walking into the igloo: the screen fades to black (over the snow too), then opens again inside the cave
-	if (env.doorFade > 0.f)
-	{
-		target.setView(target.getDefaultView());
-		RectangleShape black({ (float)WIDTH, (float)HEIGHT });
-		black.setFillColor(Color(0, 0, 0, (uint8_t)(255 * env.doorFade)));
-		target.draw(black);
-	}
+	if (env.doorFade > 0.f) DrawIglooDark(target);   // walking into the igloo (over the snow too)
 	bool introPlaying = IsIntroPlaying(intro);
 	if (introPlaying)
 	{

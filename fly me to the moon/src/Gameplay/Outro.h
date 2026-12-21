@@ -56,7 +56,7 @@ const float REPAIR_TIME = 6.6f;          // (with a moment to be happy about it)
 const float GOODBYE_TIME = 7.4f;
 const float GOODBYE_WALK = 6.0f;         // when he walks to the ship
 const float LIFTOFF_TIME = 4.2f;
-const float SPACE_TIME = 5.2f;           // across the stars
+const float SPACE_TIME = 11.0f;          // across the stars, past three planets
 const float HOME_AGAIN_TIME = 9.0f;      // landing on the moon, THE END
 const float THE_END_AT = 5.0f;
 
@@ -323,7 +323,6 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 			outro.princeFrom = outro.princePos;
 			outro.friendFrom = outro.friendFeet;
 			hud.hintTimeLeft = 0;
-			StartEndSong(game.audio);   // EndSong only starts once the player presses Space
 			StartShot(outro, SHOT_TAKEOFF);
 		}
 	}
@@ -338,7 +337,11 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 			outro.princePos = LerpPoint(outro.princeFrom, RiderPos(outro.friendFeet), h);
 			outro.princePos.y -= sin(h * 3.14159f) * 70;
 		}
-		else outro.riding = true;
+		else
+		{
+			if (!outro.riding) StartEndSong(game.audio);   // "Fly Me To The Moon" starts as he lands on his friend's back
+			outro.riding = true;
+		}
 
 		if (t >= 0.45f && t < 0.85f) outro.friendPulse = -0.08f * sin((t - 0.45f) / 0.4f * 3.14159f);   // crouch
 		if (t >= 0.85f)
@@ -539,6 +542,42 @@ static void DrawOutroWorld(RenderTarget& target, const Outro& outro)
 		outro.friendLooksLeft);
 }
 
+// The three planets drift by, each at its own distance: the far one slowly, the near one fast (parallax)
+static void DrawOutroPlanets(RenderTarget& target, float t, float time)
+{
+	struct Planet { const char* file; float size, y, passesAt, speed, turn; };
+	const Planet PLANETS[3] = {   // far to near. passesAt = when it is in the middle of the picture
+		{ "assets/environment/planet_ring.png", 330, 190, 6.3f, 150, -8 },
+		{ "assets/environment/planet_red.png", 235, 560, 2.7f, 230, 14 },
+		{ "assets/environment/planet_bands.png", 460, 300, 4.7f, 330, 6 },
+	};
+	static Texture art[3];
+	static bool tried = false, ok[3] = { false, false, false };
+	if (!tried)
+	{
+		tried = true;
+		for (int i = 0; i < 3; i++)
+		{
+			ok[i] = art[i].loadFromFile(PLANETS[i].file);
+			art[i].setSmooth(true);
+			(void)art[i].generateMipmap();
+		}
+	}
+	for (int i = 0; i < 3; i++)
+	{
+		if (!ok[i]) continue;
+		const Planet& p = PLANETS[i];
+		Vector2u size = art[i].getSize();
+		float k = p.size / size.x;
+		Sprite s(art[i]);
+		s.setOrigin({ size.x / 2.f, size.y / 2.f });
+		s.setScale({ k, k });
+		s.setPosition({ WIDTH / 2.f + (p.passesAt - t) * p.speed, p.y + sin(time * 0.6f + i) * 8 });
+		s.setRotation(degrees((t - p.passesAt) * p.turn * 0.35f));
+		target.draw(s);
+	}
+}
+
 // Across the stars, then home on the little moon (covers the whole screen)
 static void DrawOutroSpace(RenderTarget& target, const Outro& outro)
 {
@@ -546,11 +585,16 @@ static void DrawOutroSpace(RenderTarget& target, const Outro& outro)
 	if (outro.shot == SHOT_SPACE)
 	{
 		DrawSpaceSky(target, outro.time, t * 130);
-		float k = Ease(t / SPACE_TIME);
-		DrawHomeMoon(target, { 985 - 40 * k, 215 + 25 * k }, 62 + 46 * k, outro.time);
-		Vector2f p = CurvePoint({ -500, 900 }, { -120, 640 }, { 860, 285 }, { 1100, 180 }, k);
-		p.y += sin(outro.time * 2.4f) * 8;
-		DrawShipPicture(target, p, 210 - 130 * k, 14 - 26 * k, outro.time, 1);   // smaller and smaller, towards home
+		DrawOutroPlanets(target, t, outro.time);
+		const float MOON_AT = 6.4f;          // first the planets, then the moon comes into view
+		float k = Ease((t - MOON_AT) / (SPACE_TIME - MOON_AT));
+		DrawHomeMoon(target, { 1480 - 535 * k, 150 + 90 * k }, 50 + 62 * k, outro.time);
+		// The ship flies in, crosses the picture past the planets, then heads for the moon, smaller and smaller
+		float in = Ease(t / 2.2f);
+		Vector2f p = LerpPoint({ -160, 640 }, { 470, 400 }, in);
+		p = LerpPoint(p, { 905, 262 }, k);
+		p.y += sin(outro.time * 1.7f) * 16 * (1 - k);
+		DrawShipPicture(target, p, 210 - 132 * k, 16 * (1 - in) + 12 * in + sin(outro.time * 1.3f) * 4 - 18 * k, outro.time, 1);
 	}
 	else if (outro.shot == SHOT_HOME || (outro.finished && outro.shot == SHOT_NONE))
 	{
@@ -672,7 +716,7 @@ static void DrawOutroScreen(RenderTarget& target, const Outro& outro)
 		DrawOutroLine(target, outro, "PRINCE|Thank you, my friend. I will never forget you.", 0.2f, 3.2f);
 		DrawOutroLine(target, outro, "FRIEND|You were so tiny, and so brave. Now go... fly to the moon!", 3.4f, GOODBYE_TIME - 0.5f);
 		break;
-	case SHOT_SPACE:   DrawOutroLine(target, outro, "UP, PAST THE STORM AND PAST THE STARS...", 0.6f, SPACE_TIME - 0.4f); break;
+	case SHOT_SPACE:   DrawOutroLine(target, outro, "UP, PAST THE STORM AND PAST THE PLANETS...", 0.8f, SPACE_TIME - 1.4f); break;
 	case SHOT_HOME:    DrawOutroLine(target, outro, "...TO A LITTLE MOON, WHERE THE PRINCE IS NOT SO TINY AT ALL.", 0.9f, THE_END_AT - 0.1f); break;
 	default: break;
 	}

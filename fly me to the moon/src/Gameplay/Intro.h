@@ -965,6 +965,7 @@ static void DrawGreyScene(RenderTarget& target, const RenderTexture& scene, floa
 		state = (Shader::isAvailable() && shader.loadFromMemory(GRAY_SHADER, Shader::Type::Fragment)) ? 1 : 2;
 
 	Sprite picture(scene.getTexture());
+	picture.setScale({ (float)WIDTH / scene.getSize().x, (float)HEIGHT / scene.getSize().y });   // (drawn at window size)
 	if (state == 1)
 	{
 		shader.setUniform("texture", Shader::CurrentTexture);

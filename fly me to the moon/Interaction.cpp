@@ -104,8 +104,8 @@ static bool IsNextToPullable(const Player& player, const LevelEnvironment& env)
 void DrawInteractionUI(sf::RenderTarget& target, const Player& player, const LevelEnvironment& env, const DialogueState& dlg)
 {
     // Screen space: the world view (camera) is left behind.
-    target.setView(target.getDefaultView());
-    const float screenH = static_cast<float>(target.getSize().y);
+    target.setView(UiView());
+    const float screenH = static_cast<float>(HEIGHT);
 
     if (dlg.active && dlg.index >= 0 && dlg.index < static_cast<int>(env.dialogues.size()) &&
         dlg.line < env.dialogues[dlg.index].lines.size())

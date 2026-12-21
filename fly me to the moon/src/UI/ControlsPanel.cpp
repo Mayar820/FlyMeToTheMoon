@@ -139,8 +139,8 @@ static void DrawStage(RenderTarget& target, int card, Vector2f at, Vector2f size
 
 	float floorY = at.y + size.y - 42, mid = at.x + size.x / 2;
 	const float H = 88;
-	Sprite ground(stage.ground, IntRect({ 60, 0 }, { (int)size.x, 46 }));
-	ground.setPosition({ at.x, floorY - 4 });
+	Sprite ground(stage.ground, IntRect({ 60, 4 }, { (int)size.x, 60 }));
+	ground.setPosition({ at.x, floorY - 18 });
 	ground.setColor(Color(255, 255, 255, (uint8_t)(255 * alpha)));
 
 	if (card == 0)   // runs right, then back

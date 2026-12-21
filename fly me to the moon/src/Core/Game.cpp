@@ -2,6 +2,8 @@
 #include "../Screens/TitleScreen.h"
 #include "../Screens/CreditsScreen.h"
 #include "../Screens/GameScreen.h"
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <optional>
 
@@ -70,9 +72,15 @@ static void UpdateScreen(float deltaTime)
 	if (game.screen == CREDITS_SCREEN) UpdateCreditsScreen(deltaTime);
 }
 
+View UiView()
+{
+	return View(FloatRect({ 0, 0 }, { (float)WIDTH, (float)HEIGHT }));
+}
+
 // RenderTarget = a window OR an off-screen image, so the same drawing code works for screenshots
 static void DrawScreen(RenderTarget& target)
 {
+	target.setView(UiView());
 	if (game.screen == TITLE_SCREEN) DrawTitleScreen(target);
 	if (game.screen == GAME_SCREEN) DrawGameScreen(target);
 	if (game.screen == CREDITS_SCREEN) DrawCreditsScreen(target);
@@ -113,13 +121,46 @@ static void LoadAssets()
 // MAIN LOOP
 // ==========================================
 
+// The biggest 16:9 picture that fits in the window, in the middle of it. The canvas gets exactly that size.
+static FloatRect FitPicture(RenderWindow& window, RenderTexture& canvas)
+{
+	Vector2f win(window.getSize());
+	if (win.x < 1 || win.y < 1) win = { (float)WIDTH, (float)HEIGHT };   // minimized
+	float scale = min(win.x / WIDTH, win.y / HEIGHT);
+	Vector2u size(max(1u, (unsigned)(WIDTH * scale + 0.5f)), max(1u, (unsigned)(HEIGHT * scale + 0.5f)));
+	if (canvas.getSize() != size && !canvas.resize(size))
+		cout << "Could not make a " << size.x << " x " << size.y << " picture" << endl;
+	canvas.setSmooth(true);
+	window.setView(View(FloatRect({ 0, 0 }, win)));   // one unit = one window pixel
+	return FloatRect({ floor((win.x - size.x) / 2), floor((win.y - size.y) / 2) }, Vector2f(size));
+}
+
+// Mouse positions arrive in window pixels; the screens expect them in the 1280 x 720 picture
+static Event MouseInPicture(const Event& event, const FloatRect& shown)
+{
+	auto toPicture = [&](Vector2i p)
+	{
+		return Vector2i((int)((p.x - shown.position.x) * WIDTH / shown.size.x), (int)((p.y - shown.position.y) * HEIGHT / shown.size.y));
+	};
+	if (const auto* move = event.getIf<Event::MouseMoved>())
+		return Event::MouseMoved{ toPicture(move->position) };
+	if (const auto* click = event.getIf<Event::MouseButtonPressed>())
+		return Event::MouseButtonPressed{ click->button, toPicture(click->position) };
+	return event;
+}
+
 int RunGame()
 {
 	LoadAssets();
 
 	InitAudio(game.audio);   // loads all music + SFX and starts the menu song
 
-	RenderWindow window(VideoMode({ WIDTH, HEIGHT }), "Fly Me To The Moon", Style::Titlebar | Style::Close);
+	// The window can be resized and maximized. The game keeps its 16:9 shape: the picture is drawn as big as
+	// fits (sharp at every size), with black bars where the window has another shape.
+	RenderWindow window(VideoMode({ WIDTH, HEIGHT }), "Fly Me To The Moon", Style::Default);
+	window.setMinimumSize(Vector2u(640, 360));
+	RenderTexture canvas;
+	FloatRect shown = FitPicture(window, canvas);
 	window.setFramerateLimit(60);
 
 	StartScreen(TITLE_SCREEN);
@@ -131,15 +172,22 @@ int RunGame()
 		{
 			if (event->is<Event::Closed>())
 				window.close();
+			else if (event->is<Event::Resized>())
+				shown = FitPicture(window, canvas);
 			else
-				HandleScreenEvent(*event);
+				HandleScreenEvent(MouseInPicture(*event, shown));
 		}
 
 		float deltaTime = clock.restart().asSeconds();
 		UpdateScreen(deltaTime);
 
+		canvas.clear(Color::Black);
+		DrawScreen(canvas);
+		canvas.display();
 		window.clear(Color::Black);
-		DrawScreen(window);
+		Sprite picture(canvas.getTexture());
+		picture.setPosition(shown.position);
+		window.draw(picture);
 		window.display();
 
 		ApplyScreenChange();

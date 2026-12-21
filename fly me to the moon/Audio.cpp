@@ -264,6 +264,8 @@ void StartGameplayMusic(GameAudio& audio)
     }
 }
 
+static const float END_SONG_STARTS_AT = 7.75f;   // seconds into EndSong.mp3
+
 void StartEndSong(GameAudio& audio)
 {
     // Guard: ignore duplicate calls if the ending state is already active
@@ -274,10 +276,13 @@ void StartEndSong(GameAudio& audio)
 
     if (audio.endSongLoaded)
     {
-        audio.currentEndSongVol = 0.0f;
-        audio.endSongMusic.stop(); // Guarantees playback starts cleanly at 0:00
-        audio.endSongMusic.setVolume(0.0f);
+        // The recording opens with 7 very quiet seconds: start right before the singing, at full volume,
+        // so the song is heard the moment the prince lands on his friend's back.
+        audio.currentEndSongVol = audio.targetEndSongVol;
+        audio.endSongMusic.stop();
+        audio.endSongMusic.setVolume(audio.currentEndSongVol);
         audio.endSongMusic.play();
+        audio.endSongMusic.setPlayingOffset(sf::seconds(END_SONG_STARTS_AT));
     }
 }
 

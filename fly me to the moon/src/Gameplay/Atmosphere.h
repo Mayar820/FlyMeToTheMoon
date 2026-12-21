@@ -518,8 +518,8 @@ static void DrawAtmosphereWorld(RenderTarget& target, const Atmosphere& a, const
 		if (!c.isLit || c.position.x < left || c.position.x > right) continue;
 		float flicker = 0.88f + 0.12f * sinf(a.time * 9 + c.position.x) * sinf(a.time * 3.7f + c.position.x * 0.3f);
 		Vector2f lamp = LanternFlame(c);
-		DrawSoftLight(target, lamp, LANTERN_LIGHT_RADIUS * flicker, LANTERN_LIGHT_RADIUS * flicker, Color(255, 185, 105, 60));
-		DrawSoftLight(target, { lamp.x, c.position.y }, 130 * flicker, 24, Color(255, 190, 110, 50));
+		DrawSoftLight(target, lamp, LANTERN_LIGHT_RADIUS * flicker, LANTERN_LIGHT_RADIUS * flicker, Color(255, 185, 105, IsInCave(env, FloatRect(c.position, { 1, 1 })) ? 60 : 22));   // (soft against the bright sky)
+		DrawSoftLight(target, { lamp.x, c.position.y }, 130 * flicker, 24, Color(255, 190, 110, 40));
 	}
 
 	// A lantern just lit: a ring of light and a bright flash
@@ -658,6 +658,7 @@ static void DrawAtmospherePost(RenderTarget& target, Atmosphere& a)
 	if (a.shaderState == 0)
 		a.shaderState = (Shader::isAvailable() && a.shader.loadFromMemory(ATMOSPHERE_SHADER, Shader::Type::Fragment)) ? 1 : 2;
 	Sprite picture(a.scene.getTexture());
+	picture.setScale({ (float)WIDTH / a.scene.getSize().x, (float)HEIGHT / a.scene.getSize().y });   // (drawn at window size)
 	if (a.shaderState == 1)
 	{
 		const AtmosphereLook& l = a.look;

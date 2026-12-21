@@ -20,14 +20,15 @@ using namespace sf;
 // All environment art lives in assets/environment/ (paths are relative to the .vcxproj folder).
 // If a file is missing the game still runs and draws simple coloured shapes instead.
 const string ENV_ART = "assets/environment/";
-const string SKY_FILE = ENV_ART + "sky.png";              // painted sky (stretched to the window)
+const string SKY_FILE = ENV_ART + "bg_sky.png";           // the final background in 3 layers: sky and clouds,
+const string FAR_PEAKS_FILE = ENV_ART + "bg_far.png";     // the dark peaks far away (each picture + its mirror: no seam)
 const string MOON_FILE = ENV_ART + "moon.png";            // the moon (home): only on the title screen now
 const string PART_FILES[3] = { ENV_ART + "part_crystal.png", ENV_ART + "part_gear.png", ENV_ART + "part_fin.png" };   // ship parts (also the HUD icons)
 const string CLOUD_FILE = ENV_ART + "cloud1.png";         // clouds with a transparent background
 const string CLOUD2_FILE = ENV_ART + "cloud2.png";
-const string MOUNTAINS_FILE = ENV_ART + "mountains.png";  // far mountains (picture + its mirror, so it repeats with no seam)
+const string MOUNTAINS_FILE = ENV_ART + "bg_near.png";    // and the big snowy mountains
 const string GROUND_FILE = ENV_ART + "ground_strip.png";  // painted snow + ice ground (outside)
-const string CAVE_FLOOR_FILE = ENV_ART + "cave_floor.png";// painted snow + dark ice ground (inside the cave)
+const string CAVE_FLOOR_FILE = ENV_ART + "ground_strip.png";// painted snow + dark ice ground (inside the cave)
 const string LAMP_OFF_FILE = ENV_ART + "lamp_off.png";    // checkpoint lantern
 const string LAMP_ON_FILE = ENV_ART + "lamp_on.png";
 const string ROCK_BIG_FILE = ENV_ART + "rock_big.png";    // rocks you climb
@@ -56,6 +57,7 @@ const string CAVE_BACK_FILE = ENV_ART + "cave_back.png";      // cave parallax: 
 const string CAVE_PILLARS_FILE = ENV_ART + "cave_pillars.png";// cave parallax: rock pillars in the middle
 const string CAVE_CEILING_FILE = ENV_ART + "cave_ceiling.png";// stalactites under the cave ceiling
 const string CAVE_ROCK_FILE = ENV_ART + "cave_rock.png";      // purple cave rock (fills ceiling blocks)
+const string CAVE_MOUNDS_FILE = ENV_ART + "cave_mounds.png";  // rocks close to the player
 const string CAVE_EXIT_FILE = ENV_ART + "cave_exit.png";      // the arch where the cave opens to the snow
 const string SNOW_MOUNTAIN_FILE = ENV_ART + "snow_mountain.png"; // what the cave looks like from outside
 const string SHIP_CRASHED_FILE = ENV_ART + "ship_crashed.png";
@@ -130,7 +132,7 @@ struct EnvironmentTextures
     ArtImage platforms[3], bridge, iceWall, iceChunk, iceShard, flame, crate, signpost, crystals, glow;
     ArtImage buttonStar, buttonDust, buttonOrb;
     ArtImage treeTall, treeBranchy, igloo;
-    ArtImage caveBack, cavePillars, caveCeiling, caveRock, caveExit, snowMountain;
+    ArtImage caveBack, cavePillars, caveMounds, farPeaks, caveCeiling, caveRock, caveExit, snowMountain;
     ArtImage shipCrashed, shipRepaired;
     CreatureArt friendArt, friendSick, beast;
 
@@ -313,7 +315,7 @@ struct LevelEnvironment
     float iglooHeight = 230.0f;
     Vector2f iglooExit;          // where he comes out inside the cave (feet)
     int doorStage = 0;           // 0 = nothing, 1 = fading to black (walking in), 2 = fading back in (inside)
-    float doorFade = 0.0f;       // 0 = clear .. 1 = black screen
+    float doorFade = 0.0f;       // 0 = clear .. 1 = dark (the dark closes in around the prince, then opens again)
     float caveEndX = 0.0f;
     bool caveHidden = false;     // seen from outside: a snowy mountain covers the cave
 

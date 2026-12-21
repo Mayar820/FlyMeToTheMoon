@@ -147,7 +147,7 @@ void DrawTitleScreen(RenderTarget& target)
 	bool jumping = hop > 0 && hop < 0.6f;
 	float up = jumping ? sin(hop / 0.6f * 3.14159f) * 38 : 0;
 	DrawPrincePicture(target, { MOON.x - 28, MOON.y - RADIUS + 12 - up }, 132, t, jumping);
-	target.setView(target.getDefaultView());
+	target.setView(UiView());
 	DrawFriendSprite(target, { MOON.x + 150, MOON.y - RADIUS - 2 + sin(t * 1.7f) * 14 }, 2.0f, t, 1.8f, true);
 
 	if (!behind) DrawShipPicture(target, ship, shipWidth, sin(turn) * 10, t, 0.8f);

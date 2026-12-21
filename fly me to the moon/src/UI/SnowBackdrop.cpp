@@ -73,7 +73,7 @@ static void LoadBackdropArt()
 {
 	if (art.tried) return;
 	art.tried = true;
-	art.ok = art.mountains.loadFromFile("assets/environment/mountains.png")
+	art.ok = art.mountains.loadFromFile("assets/environment/bg_near.png")
 		&& art.ground.loadFromFile("assets/environment/ground_strip.png")
 		&& art.tree.loadFromFile("assets/environment/tree_tall.png");
 	for (Texture* t : { &art.mountains, &art.ground, &art.tree })
@@ -96,11 +96,11 @@ static void DrawMountains(RenderTarget& target)
 	}
 	// Two ranges: far and pale, near and dark
 	Color tints[2] = { Color(112, 132, 186), Color(74, 94, 150) };
-	float scales[2] = { 0.78f, 1.15f }, tops[2] = { 330, 390 };
+	float scales[2] = { 0.7f, 1.0f }, tops[2] = { 300, 330 };
 	int shifts[2] = { 300, 1100 };
 	for (int i = 0; i < 2; i++)
 	{
-		Sprite range(art.mountains, IntRect({ shifts[i], 0 }, { (int)(WIDTH / scales[i]) + 1, 460 }));
+		Sprite range(art.mountains, IntRect({ shifts[i], 0 }, { (int)(WIDTH / scales[i]) + 1, 530 }));
 		range.setScale({ scales[i], scales[i] });
 		range.setPosition({ 0, tops[i] });
 		range.setColor(tints[i]);
@@ -117,14 +117,12 @@ static void DrawMountains(RenderTarget& target)
 		tree.setColor(Color(150, 165, 215));
 		target.draw(tree);
 	}
-	for (int i = 0; i < 2; i++)
-	{
-		Sprite ground(art.ground);
-		ground.setScale({ i == 0 ? 1.f : -1.f, 1.f });
-		ground.setPosition({ i == 0 ? 0.f : 960 * 2.f, HEIGHT - 92.f });
-		ground.setColor(Color(170, 186, 232));
-		target.draw(ground);
-	}
+	Sprite ground(art.ground);
+	ground.setScale({ 0.85f, 0.85f });
+	ground.setPosition({ 0, HEIGHT - 110.f });
+	ground.setColor(Color(170, 186, 232));
+	target.draw(ground);
+
 }
 
 void DrawBackdrop(RenderTarget& target, const Backdrop& backdrop)

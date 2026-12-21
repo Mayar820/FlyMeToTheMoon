@@ -57,5 +57,6 @@ extern GameData game;   // the one shared copy is in Game.cpp
 // ==========================================
 
 int RunGame();
+View UiView();   // the 1280 x 720 picture that menus, HUD and cutscenes are drawn in, whatever the window's size
 void ChangeScreen(ScreenType screen);
 void ResetParts();
