@@ -32,24 +32,48 @@ static Color Mix(Color a, Color b, float t)
 
 void DrawMenuButton(RenderTarget& target, const MenuButton& button, const Font& font)
 {
-	float scale = 1 + 0.08f * button.highlight;
+	static Texture plaque;
+	static int state = 0;   // 0 = not tried, 1 = loaded, 2 = missing
+	if (state == 0)
+	{
+		state = plaque.loadFromFile("assets/ui/menu_plaque.png") ? 1 : 2;
+		plaque.setSmooth(true);
+		(void)plaque.generateMipmap();
+	}
+
+	float scale = 1 + 0.07f * button.highlight;
 	Vector2f drawSize = button.size * scale;
 	Vector2f topLeft = button.center - drawSize / 2.f;
 
-	// Shadow, then panel
-	ConvexShape shadow = MakeRoundedRect(topLeft + Vector2f(0, 6), drawSize, 18);
-	shadow.setFillColor(Color(0, 0, 0, 90));
-	target.draw(shadow);
+	if (state == 1)
+	{
+		// The chosen one glows warm behind the ice
+		for (int i = 0; i < 5; i++)
+		{
+			float grow = 5.f + i * 5;
+			ConvexShape glow = MakeRoundedRect(topLeft - Vector2f(grow, grow), drawSize + Vector2f(grow, grow) * 2.f, 24 + grow, 8);
+			glow.setFillColor(Color(255, 176, 84, (uint8_t)(34 * button.highlight)));
+			target.draw(glow);
+		}
+		Sprite ice(plaque);
+		Vector2u t = plaque.getSize();
+		ice.setScale({ drawSize.x / t.x, drawSize.y / t.y });
+		ice.setPosition(topLeft);
+		ice.setColor(Mix(Color(176, 194, 226), Color::White, button.highlight));
+		target.draw(ice);
+	}
+	else
+	{
+		ConvexShape panel = MakeRoundedRect(topLeft, drawSize, 18);
+		panel.setFillColor(Mix(SLATE, BLUE, button.highlight));
+		panel.setOutlineThickness(3);
+		panel.setOutlineColor(Mix(SKY, SNOW, button.highlight));
+		target.draw(panel);
+	}
 
-	ConvexShape panel = MakeRoundedRect(topLeft, drawSize, 18);
-	panel.setFillColor(Mix(SLATE, AMBER, button.highlight));
-	panel.setOutlineThickness(3);
-	panel.setOutlineColor(Mix(SKY, SNOW, button.highlight));
-	target.draw(panel);
-
-	Text text = MakeCenteredText(font, button.label, BUTTON_SIZE, button.center, SNOW);
+	Text text = MakeCenteredText(font, button.label, BUTTON_SIZE - 4, button.center + Vector2f(0, 9), SNOW);
 	text.setScale({ scale, scale });
-	text.setOutlineThickness(2);
-	text.setOutlineColor(Color(0, 0, 0, 80));
+	text.setOutlineThickness(3);
+	text.setOutlineColor(Mix(Color(24, 58, 104), Color(150, 78, 20), button.highlight));
 	target.draw(text);
 }

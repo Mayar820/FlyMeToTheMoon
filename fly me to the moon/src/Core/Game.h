@@ -32,7 +32,7 @@ struct GameData
 	Font titleFont;           // big headings
 	Texture tileAtlas;        // the artists' 64 px tiles (HUD part icons)
 	bool hasTileAtlas = false;
-	Texture partIcons[3];     // the artists' ship-part art (crystal capsule, gear, fin), from Tools.png
+	Texture partIcons[3];     // the artists' ship-part art (crystal capsule, gear, compass), from Tools.png
 	bool hasPartIcon[3] = { false, false, false };
 	Texture moonArt;          // the artists' moon, drawn on the title screen
 	bool hasMoonArt = false;
@@ -44,7 +44,6 @@ struct GameData
 	bool screenChangeRequested = false;   // the switch happens at the end of the frame
 	bool quitRequested = false;
 	bool controlsSeen = false;            // "how to play" shows only the first time Start is pressed
-	bool skipIntro = false;               // debug screenshots start the game without the opening cutscene
 
 	// Gameplay writes these, the HUD only reads them
 	bool collectedParts[PART_COUNT] = {};
@@ -57,6 +56,6 @@ extern GameData game;   // the one shared copy is in Game.cpp
 // HELPER METHODS
 // ==========================================
 
-int RunGame(int argc, char** argv);
+int RunGame();
 void ChangeScreen(ScreenType screen);
 void ResetParts();

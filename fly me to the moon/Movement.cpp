@@ -332,13 +332,11 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
             btn.isPressed = true;
             if (btn.targetId == 2)
                 PlaySummonButtonSound(audio);
-            else
-                PlayButtonSound(audio);
         }
     }
 
     // 6. Falling off the world respawns immediately. Touching spikes / crystals / the
-    //    ice wave / the beast costs 1 HP, with knockback and a short invincibility window.
+    //    ice wave / the beast costs 1 HP (he only has one: back to the last lantern).
     bool hitIceHazard = false;
     for (const Hazard& h : env.hazards)
     {

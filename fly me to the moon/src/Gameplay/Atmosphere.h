@@ -19,7 +19,7 @@ using namespace std;
 //   - a colour grade + vignette for each zone, blended smoothly as the camera moves
 //     (morning outside, deep blue in the cave, crisp among the giant mountains, a cold dusk in Level 3,
 //     warm near the friend's fire wall, tighter and colder while the giant chases you)
-//   - frost creeping in from the screen edges when the prince is hurt or low on HP
+//   - frost creeping in from the screen edges when the prince is hurt
 //   - weather: big soft snowflakes close to the camera, wind gusts, sun shafts outside
 //   - light: warm pools around lit lanterns, a flare when one lights up, glowing motes in the cave
 //   - life: the prince's breath in the cold air, footprints in the snow, glints on the ice
@@ -306,8 +306,7 @@ static void UpdateAtmosphere(Atmosphere& a, const LevelEnvironment& env, const V
 	if (a.lastHp >= 0 && hp < a.lastHp) a.hitFrost = 1;
 	a.lastHp = hp;
 	a.hitFrost = max(0.f, a.hitFrost - dt / HIT_FROST_FADE);
-	float lowHp = (hp <= 1) ? 0.55f : (hp == 2) ? 0.18f : 0.f;
-	float frostTarget = max(lowHp, a.hitFrost);
+	float frostTarget = a.hitFrost;   // (one HP: there is no "low on HP" state any more)
 	a.frost += (frostTarget - a.frost) * min(1.f, dt * (frostTarget > a.frost ? 8.f : 1.5f));
 
 	// Wind gusts now and then (outside only: they push the near snow)
@@ -745,20 +744,15 @@ static void DrawAtmosphereScreen(RenderTarget& target, const Atmosphere& a)
 		DrawSoftLight(target, moon, 300 * glowUp, 300 * glowUp, Color(255, 235, 200, (uint8_t)(55 * o)));
 		DrawSoftLight(target, moon, 140 * glowUp, 140 * glowUp, Color(255, 240, 215, (uint8_t)(80 * o)));
 		float radius = 52 + 8 * a.liftoff;
-		CircleShape disc(radius);
-		disc.setOrigin({ radius, radius });
-		disc.setPosition(moon);
-		disc.setFillColor(Color(255, 247, 226, (uint8_t)(235 * o)));
-		target.draw(disc);
-		const float craters[3][3] = { { -18, -12, 11 }, { 16, 10, 14 }, { -6, 22, 7 } };
-		for (int i = 0; i < 3; i++)
+		if (game.hasMoonArt)
 		{
-			float r = craters[i][2] * radius / 52;
-			CircleShape crater(r);
-			crater.setOrigin({ r, r });
-			crater.setPosition(moon + Vector2f(craters[i][0], craters[i][1]) * (radius / 52));
-			crater.setFillColor(Color(238, 224, 196, (uint8_t)(200 * o)));
-			target.draw(crater);
+			Sprite disc(game.moonArt);
+			Vector2u t = game.moonArt.getSize();
+			disc.setOrigin({ t.x / 2.f, t.y / 2.f });
+			disc.setScale({ radius * 2 / t.x, radius * 2 / t.x });
+			disc.setPosition(moon);
+			disc.setColor(Color(255, 247, 226, (uint8_t)(245 * o)));
+			target.draw(disc);
 		}
 	}
 

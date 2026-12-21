@@ -36,9 +36,19 @@ const string ICICLE1_FILE = ENV_ART + "icicle1.png";      // falling ceiling cry
 const string ICICLE2_FILE = ENV_ART + "icicle2.png";
 const string CAVE_ICICLES_FILE = ENV_ART + "cave_icicles.png"; // where the falling crystals hang from
 const string SPIKES_FILE = ENV_ART + "spikes.png";        // ice spikes (pit crystals)
-const string LEDGE_SMALL_FILE = ENV_ART + "ice_ledge_small.png"; // floating ice platforms
-const string LEDGE_BIG_FILE = ENV_ART + "ice_ledge_big.png";
-const string BUTTON_FILE = ENV_ART + "button.png";        // ice-star button
+const string PLATFORM_FILES[3] = { ENV_ART + "ice_platform_s.png", ENV_ART + "ice_platform_m.png", ENV_ART + "ice_platform_l.png" };   // floating ice, 3 widths
+const string BRIDGE_FILE = ENV_ART + "ice_bridge.png";
+const string ICE_WALL_FILE = ENV_ART + "ice_wall.png";
+const string ICE_CHUNK_FILE = ENV_ART + "ice_chunk.png";  // the ice you pull (off the friend, out of the recess)
+const string ICE_SHARD_FILE = ENV_ART + "ice_shard.png";  // the ice the beast breathes out
+const string FLAME_FILE = ENV_ART + "flame.png";          // the friend's fire
+const string CRATE_FILE = ENV_ART + "crate.png";
+const string SIGNPOST_FILE = ENV_ART + "signpost.png";
+const string CRYSTALS_FILE = ENV_ART + "crystals.png";
+const string GLOW_FILE = ENV_ART + "glow.png";            // a soft round light
+const string BUTTON_STAR_FILE = ENV_ART + "button_star.png";  // ice-star button, in 3 layers so it can move:
+const string BUTTON_DUST_FILE = ENV_ART + "button_dust.png";  // the crystals, the ring of sparkles
+const string BUTTON_ORB_FILE = ENV_ART + "button_orb.png";    // and the ball in the middle
 const string TREE_TALL_FILE = ENV_ART + "tree_tall.png";
 const string TREE_BRANCHY_FILE = ENV_ART + "tree_branchy.png";
 const string IGLOO_FILE = ENV_ART + "igloo.png";
@@ -46,21 +56,23 @@ const string CAVE_BACK_FILE = ENV_ART + "cave_back.png";      // cave parallax: 
 const string CAVE_PILLARS_FILE = ENV_ART + "cave_pillars.png";// cave parallax: rock pillars in the middle
 const string CAVE_CEILING_FILE = ENV_ART + "cave_ceiling.png";// stalactites under the cave ceiling
 const string CAVE_ROCK_FILE = ENV_ART + "cave_rock.png";      // purple cave rock (fills ceiling blocks)
-const string CAVE_MOUTH_FILE = ENV_ART + "cave_mouth.png";    // one big rock pillar: frames the cave entrance and exit
+const string CAVE_EXIT_FILE = ENV_ART + "cave_exit.png";      // the arch where the cave opens to the snow
+const string SNOW_MOUNTAIN_FILE = ENV_ART + "snow_mountain.png"; // what the cave looks like from outside
 const string SHIP_CRASHED_FILE = ENV_ART + "ship_crashed.png";
 const string SHIP_REPAIRED_FILE = ENV_ART + "ship_repaired.png";
-const string FRIEND_FILE = ENV_ART + "friend";            // friend1.png (idle) .. friend4.png (fire breath)
-const string FRIEND_SICK_FILE = ENV_ART + "friend_sick.png";  // the friend while it is pinned
-const string BEAST_FILE = ENV_ART + "beast";              // beast0.png (idle) .. beast3.png (frost breath)
+// Creatures are cut in two pictures (body + wing) with the same size and position, so the wing can flap.
+const string FRIEND_FILE = ENV_ART + "friend";            // friend_body.png, friend_wing.png
+const string FRIEND_SICK_FILE = ENV_ART + "friend_sick";  // the friend while the ice pins it
+const string BEAST_FILE = ENV_ART + "beast";
 
 // ---------- Sizes that set how tiny the prince is ----------
 // "Tiny World, Giant Problems": the prince is small next to everything else.
 // His hitbox (the jump height stays about 100 px, so the levels still work).
-constexpr float PRINCE_W = 21.0f;
-constexpr float PRINCE_H = 27.0f;
-constexpr float PRINCE_DRAW_HEIGHT = 31.0f;   // how tall his sprite is drawn
-const float TREE_SCALE = 1.35f;           // all trees (about 13 to 19 times the prince's height)
-const float FRIEND_SCALE = 2.6f;          // the friend in Level 1 (about 4 times the prince's height)
+constexpr float PRINCE_W = 28.0f;
+constexpr float PRINCE_H = 40.0f;   // (the lowest tunnel is 52 high)
+constexpr float PRINCE_DRAW_HEIGHT = 46.0f;   // how tall his sprite is drawn
+const float TREE_SCALE = 1.35f;           // all trees (about 9 to 13 times the prince's height)
+const float FRIEND_SCALE = 2.6f;          // the friend in Level 1 (about 3 times the prince's height)
 
 // Window / world sizes
 const float SCREEN_W = 800.0f;
@@ -100,6 +112,13 @@ struct ArtImage
     bool loaded = false;
 };
 
+// A creature: the body, and the wing that turns around the shoulder behind it
+struct CreatureArt
+{
+    ArtImage body, wing;
+    bool loaded() const { return body.loaded && wing.loaded; }
+};
+
 // Texture container for the environment art
 struct EnvironmentTextures
 {
@@ -107,13 +126,13 @@ struct EnvironmentTextures
     ArtImage parts[3];   // crystal capsule, gear (nut), fin (compass)
     ArtImage ground, caveFloor;
     ArtImage lampOff, lampOn, rockBig, rockSmall;
-    ArtImage icicle1, icicle2, caveIcicles, spikes, ledgeSmall, ledgeBig, button;
+    ArtImage icicle1, icicle2, caveIcicles, spikes;
+    ArtImage platforms[3], bridge, iceWall, iceChunk, iceShard, flame, crate, signpost, crystals, glow;
+    ArtImage buttonStar, buttonDust, buttonOrb;
     ArtImage treeTall, treeBranchy, igloo;
-    ArtImage caveBack, cavePillars, caveCeiling, caveRock, caveMouth;
+    ArtImage caveBack, cavePillars, caveCeiling, caveRock, caveExit, snowMountain;
     ArtImage shipCrashed, shipRepaired;
-    ArtImage friendFrames[4];   // 0 = idle, 1..3 = breathing fire
-    ArtImage friendSick;
-    ArtImage beastFrames[4];    // 0 = idle, 1..3 = breathing frost
+    CreatureArt friendArt, friendSick, beast;
 
     Font font;              // only for the "LEVEL 2" banner (optional)
     bool hasFont = false;
@@ -184,6 +203,7 @@ struct Button
     Vector2f size;
     int targetId = 0;        // opens every Gate with the same id
     bool isPressed = false;  // stays pressed once stepped on
+    float pressTime = 0.0f;  // seconds since it was pressed (animation only)
 
     FloatRect getBounds() const { return FloatRect(position, size); }
 };
@@ -295,9 +315,10 @@ struct LevelEnvironment
     int doorStage = 0;           // 0 = nothing, 1 = fading to black (walking in), 2 = fading back in (inside)
     float doorFade = 0.0f;       // 0 = clear .. 1 = black screen
     float caveEndX = 0.0f;
+    bool caveHidden = false;     // seen from outside: a snowy mountain covers the cave
 
-    // Level 1 friend: freed when the rock is pushed off its leg (to the right)
-    int friendCrystalIndex = -1;   // index into pushables (the rock on its leg)
+    // Level 1 friend: freed when the ice is pulled off it (to the left)
+    int friendCrystalIndex = -1;   // index into pushables (the ice on its wing)
     float friendCrystalStartX = 0.0f;
     Vector2f friendPos;
     bool friendFreed = false;
@@ -345,7 +366,7 @@ int GetLevelAt(float worldX);
 
 // Drawing
 void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnvironment& env,
-    const EnvironmentTextures& textures, bool showHitboxes = false);
+    const EnvironmentTextures& textures);
 // The igloo door: call every step. Returns true on the one step the prince must be moved to "teleportTo"
 // (the screen is black then). While doorStage != 0 the player should not be steered.
 bool UpdateIglooDoor(LevelEnvironment& env, const FloatRect& playerBounds, float dt, Vector2f& teleportTo);
@@ -353,5 +374,6 @@ float GetIglooCameraMinLeft(const LevelEnvironment& env, float playerX);   // in
 void DrawEnvironmentForeground(RenderTarget& window, const View& camera, const LevelEnvironment& env,
     const EnvironmentTextures& textures, FloatRect playerBounds);   // things in front of the prince (the igloo)
 void DrawEnvironmentOverlay(RenderTarget& window, const LevelEnvironment& env, const EnvironmentTextures& textures); // banner + parts (screen space)
-void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time);   // the (warm) friend, for the ending cutscene
+// The (warm) friend, for the menu and the ending. flapSpeed: 1 = resting, 3 = flying. flip = looks left.
+void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time, float flapSpeed = 1.0f, bool flip = false);
 void DrawShipSprite(RenderTarget& window, Vector2f base, bool crashed, float time);    // the ship, for the opening cutscene

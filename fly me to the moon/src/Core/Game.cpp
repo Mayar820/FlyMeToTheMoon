@@ -109,59 +109,13 @@ static void LoadAssets()
 }
 
 
-// Debug helper: "fly me to the moon.exe" --screenshot <title|credits|controls|game|hud> out.png
-// Renders 1.5 s of one screen off-screen (no window) and saves a PNG.
-static bool SaveScreenshot(const string& name, const string& path)
-{
-	game.skipIntro = true;   // show the screen itself, not the opening cutscene
-	if (name == "title") StartScreen(TITLE_SCREEN);
-	else if (name == "credits") StartScreen(CREDITS_SCREEN);
-	else if (name == "controls") StartScreen(GAME_SCREEN);   // first time in the game: "how to play" is open
-	else if (name == "game")
-	{
-		game.controlsSeen = true;
-		StartScreen(GAME_SCREEN);
-	}
-	else if (name == "hud")   // game screen with two parts already found, to preview the HUD slots
-	{
-		game.controlsSeen = true;
-		ResetParts();
-		game.collectedParts[PART_CRYSTAL] = true;
-		game.collectedParts[PART_GEAR] = true;
-		StartScreen(GAME_SCREEN);
-	}
-	else if (name.rfind("at:", 0) == 0)   // at:<world x>  the game screen with the prince placed at that x
-	{
-		game.controlsSeen = true;
-		StartScreen(GAME_SCREEN);
-		DebugPlacePlayer(stof(name.substr(3)));
-	}
-	else return false;
-
-	RenderTexture canvas({ WIDTH, HEIGHT });
-	for (int frame = 0; frame < 90; frame++)   // 1.5 s of simulated time so animations settle
-	{
-		UpdateScreen(1.f / 60.f);
-		ApplyScreenChange();
-	}
-
-	canvas.clear(Color::Black);
-	DrawScreen(canvas);
-	canvas.display();
-	return canvas.getTexture().copyToImage().saveToFile(path);
-}
-
-
 // ==========================================
 // MAIN LOOP
 // ==========================================
 
-int RunGame(int argc, char** argv)
+int RunGame()
 {
 	LoadAssets();
-
-	if (argc == 4 && string(argv[1]) == "--screenshot")
-		return SaveScreenshot(argv[2], argv[3]) ? 0 : 1;
 
 	InitAudio(game.audio);   // loads all music + SFX and starts the menu song
 

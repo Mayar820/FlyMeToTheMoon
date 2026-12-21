@@ -173,6 +173,8 @@
     <ClInclude Include="src\UI\Hud.h" />
     <ClInclude Include="src\UI\MenuButton.h" />
     <ClInclude Include="src\UI\SnowBackdrop.h" />
+    <ClInclude Include="src\UI\SpaceScene.h" />
+    <ClInclude Include="src\UI\SpeechBox.h" />
     <ClInclude Include="src\UI\UiStyle.h" />
     <ClInclude Include="Animation.h" />
     <ClInclude Include="Interaction.h" />

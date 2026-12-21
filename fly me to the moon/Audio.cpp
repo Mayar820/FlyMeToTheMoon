@@ -209,7 +209,6 @@ void InitAudio(GameAudio& audio)
     LoadSingleSfx(audio.iceDmgBuffer, audio.iceDmgSound, folder + "IceDmg.wav");
     LoadSingleSfx(audio.partCollectBuffer, audio.partCollectSound, folder + "PartCollect.wav");
     LoadSingleSfx(audio.summonButtonBuffer, audio.summonButtonSound, folder + "SummonButton.wav");
-    LoadSingleSfx(audio.buttonBuffer, audio.buttonSound, folder + "button.wav"); // Optional regular gate switch
     LoadSingleSfx(audio.checkpointBuffer, audio.checkpointSound, folder + "Checkpoint.wav");
     LoadSingleSfx(audio.crashBuffer, audio.crashSound, folder + "Crash.wav");
     LoadSingleSfx(audio.friendFreedBuffer, audio.friendFreedSound, folder + "FriendWhenFreed.wav");
@@ -477,15 +476,6 @@ void PlayLandSound(GameAudio& audio, bool onIce)
 
     // Count the landing as one full step beat so the first walking step follows naturally
     audio.stepTimer = audio.stepInterval;
-}
-
-void PlayButtonSound(GameAudio& audio)
-{
-    if (audio.buttonSound.has_value())
-    {
-        audio.buttonSound->setVolume(80.0f);
-        audio.buttonSound->play();
-    }
 }
 
 void PlaySummonButtonSound(GameAudio& audio)

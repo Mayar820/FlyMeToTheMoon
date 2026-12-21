@@ -1,4 +1,6 @@
 #include "Interaction.h"
+#include "src/UI/SpeechBox.h"
+#include <cmath>
 #include <string>
 
 constexpr float InteractReach = 20.f;   // how far outside an object's box the player can still use it
@@ -19,7 +21,15 @@ void HandleInteract(const Player& player, LevelEnvironment& env, DialogueState& 
     // 1) A dialogue is open: F moves to the next line, then closes it.
     if (dlg.active)
     {
+        // F while the letters still appear shows the whole line first
+        if (dlg.index >= 0 && dlg.index < static_cast<int>(env.dialogues.size()) && dlg.line < env.dialogues[dlg.index].lines.size() &&
+            dlg.time < SpeechTypingTime(env.dialogues[dlg.index].lines[dlg.line]))
+        {
+            dlg.time = 60.f;
+            return;
+        }
         ++dlg.line;
+        dlg.time = 0.f;
         if (dlg.index < 0 || dlg.index >= static_cast<int>(env.dialogues.size()) ||
             dlg.line >= env.dialogues[dlg.index].lines.size())
         {
@@ -57,6 +67,7 @@ void HandleInteract(const Player& player, LevelEnvironment& env, DialogueState& 
         dlg.active = true;
         dlg.index = i;
         dlg.line = 0;
+        dlg.time = 0.f;
         return;
     }
 }
@@ -74,58 +85,39 @@ bool IsNearInteractable(const Player& player, const LevelEnvironment& env)
     return false;
 }
 
-void DrawInteractionUI(sf::RenderTarget& target, const sf::Font& font, const Player& player,
-    const LevelEnvironment& env, const DialogueState& dlg)
+// The ice or crate he could pull from where he stands, if any
+static bool IsNextToPullable(const Player& player, const LevelEnvironment& env)
+{
+    sf::FloatRect reach = player.shape.getGlobalBounds();
+    reach.position.x -= 14.f;
+    reach.size.x += 28.f;
+    for (int i = 0; i < static_cast<int>(env.pushables.size()); ++i)
+    {
+        const PushableObject& o = env.pushables[i];
+        if (!o.canPull || std::abs(o.position.x - o.startPos.x) > 70.f) continue;   // pulled already: he knows
+        sf::FloatRect box = o.getBounds();
+        if (reach.position.y + reach.size.y > box.position.y + 4.f && reach.findIntersection(box)) return true;
+    }
+    return false;
+}
+
+void DrawInteractionUI(sf::RenderTarget& target, const Player& player, const LevelEnvironment& env, const DialogueState& dlg)
 {
     // Screen space: the world view (camera) is left behind.
     target.setView(target.getDefaultView());
+    const float screenH = static_cast<float>(target.getSize().y);
 
-    const sf::Vector2u size = target.getSize();
-    const float screenW = static_cast<float>(size.x);
-    const float screenH = static_cast<float>(size.y);
-
-    // ---- HP readout, below the top-left part slots of the HUD ----
-    sf::Text hpText(font, "HP: " + std::to_string(player.hp) + "/" + std::to_string(player.maxHp), 20);
-    hpText.setPosition({ 20.f, 98.f });
-    hpText.setFillColor(sf::Color::White);
-    hpText.setOutlineThickness(2.f);
-    hpText.setOutlineColor(sf::Color::Black);
-    target.draw(hpText);
-
-    // ---- Dialogue box (bottom) ----
     if (dlg.active && dlg.index >= 0 && dlg.index < static_cast<int>(env.dialogues.size()) &&
         dlg.line < env.dialogues[dlg.index].lines.size())
     {
-        const float boxW = screenW - 80.f;
-        const float boxH = 110.f;
-        sf::RectangleShape box({ boxW, boxH });
-        box.setPosition({ 40.f, screenH - boxH - 40.f });
-        box.setFillColor(sf::Color(10, 15, 35, 225));
-        box.setOutlineThickness(3.f);
-        box.setOutlineColor(sf::Color(140, 220, 250));
-        target.draw(box);
-
-        sf::Text line(font, env.dialogues[dlg.index].lines[dlg.line], 22);
-        line.setPosition({ 60.f, screenH - boxH - 18.f });
-        line.setFillColor(sf::Color::White);
-        target.draw(line);
-
-        sf::Text hint(font, "[F] continue", 16);
-        hint.setPosition({ screenW - 160.f, screenH - 65.f });
-        hint.setFillColor(sf::Color(160, 170, 190));
-        target.draw(hint);
+        DrawSpeechBox(target, env.dialogues[dlg.index].lines[dlg.line], dlg.time, 1.f, screenH - 8.f, true);
         return;
     }
+    if (player.isDying) return;
 
-    // ---- "Press F" prompt (only when something is in reach) ----
-    if (IsNearInteractable(player, env))
-    {
-        sf::Text prompt(font, "Press F", 22);
-        const sf::FloatRect tb = prompt.getLocalBounds();
-        prompt.setPosition({ screenW / 2.f - tb.size.x / 2.f, screenH - 72.f });
-        prompt.setFillColor(sf::Color(255, 240, 150));
-        prompt.setOutlineThickness(2.f);
-        prompt.setOutlineColor(sf::Color::Black);
-        target.draw(prompt);
-    }
+    // Keys that do something here
+    if (IsNextToPullable(player, env))
+        DrawKeyHint(target, "E", player.isPushingOrPulling ? "PULL!" : "HOLD, AND WALK AWAY TO PULL", screenH - 62.f, env.time);
+    else if (IsNearInteractable(player, env))
+        DrawKeyHint(target, "F", "TALK", screenH - 62.f, env.time);
 }

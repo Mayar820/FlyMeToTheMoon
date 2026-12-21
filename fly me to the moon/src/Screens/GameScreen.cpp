@@ -3,6 +3,7 @@
 #include "../Core/Controls.h"
 #include "../UI/Hud.h"
 #include "../UI/ControlsPanel.h"
+#include "../UI/SpeechBox.h"         // the look of everything that is said
 #include "../../Environment.h"   // the team's levels
 #include "../../Movement.h"      // the team's player
 #include "../../Animation.h"     // player sprite animation (ported from the animation branch)
@@ -33,7 +34,6 @@ const float MAX_FRAME = 0.05f;          // no huge catch-up after a pause or a w
 const float ENDING_DELAY = 3.5f;        // seconds on "all parts" before the credits
 
 static const char* LEVEL_NAMES[3] = { "LEVEL 1 - CRASH SITE", "LEVEL 2 - GIANT MOUNTAINS", "LEVEL 3 - THE CHASE" };
-static const char* PART_NAMES[3] = { "THE POWER CRYSTAL", "THE GEAR", "THE TAIL FIN" };
 
 // ==========================================
 // THIS SCREEN'S DATA
@@ -45,7 +45,6 @@ static bool texturesLoaded = false;
 static Player player;
 static View camera;
 static float accumulator = 0;
-static bool showHitboxes = false;
 
 static Hud hud;
 static Creatures creatures;
@@ -74,6 +73,38 @@ static bool playerArtLoaded = false;
 
 static DialogueState dialogue;               // open dialogue, if any
 
+
+// ---- Short lines during play (they never stop the player, unlike the F dialogues) ----
+static string sayLine;
+static float sayTime = 0, sayLength = 0;
+static bool trappedSaid = false;
+
+static void Say(const string& line, float seconds)
+{
+	sayLine = line;
+	sayTime = 0;
+	sayLength = seconds;
+}
+
+// The story, told where it happens
+static void WatchWorldForStory()
+{
+	static bool freed = false, fire = false;
+	if (env.friendFreed && !freed)
+		Say("FRIEND|I'm free! Thank you, tiny prince! If you are ever in trouble, call me!", 4.6f);
+	freed = env.friendFreed;
+
+	// Between the last jumps and the ice wall there is no way out
+	float x = player.shape.getPosition().x;
+	if (!trappedSaid && !env.fireWallOn && env.levelNumber == 3 && x > env.fireWallX - 20)
+	{
+		Say("PRINCE|A wall of ice! I'm trapped... That star! Friend, I need you!", 4.6f);
+		trappedSaid = true;
+	}
+	if (env.fireWallOn && !fire)
+		Say("FRIEND|Stay away from my friend, you big snowball!", 3.6f);
+	fire = env.fireWallOn;
+}
 
 // ---- Sounds that come from what happens in the level (lanterns, parts, the friend, the giant) ----
 static vector<bool> checkpointWasLit;
@@ -246,6 +277,8 @@ static void StartLevel(int levelNumber, bool keepHudParts = false)
 	endingTimer = -1;
 	shownLevel = levelNumber;
 	dialogue = DialogueState{};
+	sayLength = 0;
+	trappedSaid = false;
 	game.levelName = LEVEL_NAMES[levelNumber - 1];
 	for (int i = 0; i < PART_COUNT && i < (int)env.parts.size(); i++)
 		game.collectedParts[i] = env.parts[i].collected || (keepHudParts && game.collectedParts[i]);
@@ -311,7 +344,6 @@ void StartGameScreen()
 
 	float viewWidth = VIEW_HEIGHT * WIDTH / HEIGHT;
 	camera = View(FloatRect({ 0, 0 }, { viewWidth, VIEW_HEIGHT }));
-	showHitboxes = false;
 	if (env.gameCompleted)   // playing again after the ending: empty slots
 		ResetParts();
 	StartLevel(1, true);
@@ -323,23 +355,10 @@ void StartGameScreen()
 
 	// The opening cutscene plays every time Start is pressed (Esc skips it).
 	// The menu song keeps playing through it; the gameplay music starts when it ends.
-	bool playIntro = !game.skipIntro;
-	if (playIntro)
-	{
-		StartIntro(intro, env, LEVEL_NAMES[0]);
-		StartMenuMusic(game.audio);
-	}
+	StartIntro(intro, env, LEVEL_NAMES[0]);
+	StartMenuMusic(game.audio);
 
-	if (!game.controlsSeen)
-	{
-		if (playIntro)
-			controlsAfterIntro = true;   // "how to play" comes right after the intro
-		else
-		{
-			ShowControlsPanel(howToPlay);
-			game.controlsSeen = true;
-		}
-	}
+	controlsAfterIntro = !game.controlsSeen;   // "how to play" comes right after the intro, the first time
 }
 
 // The intro just ended (or was skipped): hand the game to the player
@@ -383,19 +402,9 @@ void HandleGameEvent(const Event& event)
 	if (!key)
 		return;
 
-	// During the intro: jump = jump out of the wreck, Esc = skip the intro, N = next narrator + start the intro again
+	// During the intro: jump = jump out of the wreck, Esc = skip the intro
 	if (IsIntroPlaying(intro))
 	{
-		if (NARRATOR_SWITCH && key->code == KEY_NEXT_NARRATOR)
-		{
-			StopNarration();
-			RestoreMusicVolume(intro);
-			NextNarrator();
-			StartLevel(1);   // a fresh Level 1 (the crashed ship back in place)...
-			ResetHud(hud);
-			StartIntro(intro, env, LEVEL_NAMES[0]);   // ...and the intro from the beginning, with the new voice
-			return;
-		}
 		if (key->code == KEY_JUMP || key->code == Keyboard::Key::W || key->code == Keyboard::Key::Up)
 			intro.spacePressed = true;
 		if (key->code == Keyboard::Key::Escape)
@@ -418,37 +427,13 @@ void HandleGameEvent(const Event& event)
 		return;
 	}
 
-	if (key->code == Keyboard::Key::Escape) ChangeScreen(TITLE_SCREEN);
+	if (key->code == KEY_MENU) ChangeScreen(TITLE_SCREEN);
 
 	// F: advance dialogue or interact with a lever / ship part / dialogue zone.
-	if (key->code == Keyboard::Key::F)
+	if (key->code == Keyboard::Key::F && (dialogue.active || IsNearInteractable(player, env)))
 	{
-		if (dialogue.active || IsNearInteractable(player, env))
-		{
-			HandleInteract(player, env, dialogue);
-		}
-		return;
-	}
-
-	// Test the ending: the end of Level 3 with the big button already pressed (walk right to the fin)
-	if (key->code == Keyboard::Key::Num4)
-	{
-		StartLevel(3);
-		for (Button& b : env.buttons)
-			if (b.targetId == env.fireButtonId) b.isPressed = true;
-		player.shape.setPosition({ env.fireWallX + 300, LevelGroundY(env, env.fireWallX + 300) - 60 });
-	}
-
-	// The team's debug keys
-	if (key->code == Keyboard::Key::Num1) StartLevel(1);
-	if (key->code == Keyboard::Key::Num2) StartLevel(2);
-	if (key->code == Keyboard::Key::Num3) StartLevel(3);
-	if (key->code == Keyboard::Key::H) showHitboxes = !showHitboxes;
-	if (key->code == Keyboard::Key::R)
-	{
-		InitPlayer(player, env.spawnPoint);
-		OnPlayerRespawn(env);
-		dialogue = DialogueState{};
+		HandleInteract(player, env, dialogue);
+		sayLength = 0;
 	}
 }
 
@@ -490,14 +475,18 @@ static void UpdatePlayerAnimation(float deltaTime)
 
 	const float scale = PLAYER_DRAW_HEIGHT / frameHeight;
 
-	playerSprite->setScale({ flip * scale, scale });
+	// Standing still he breathes; in the air he stretches a little with his speed
+	static float breath = 0;
+	breath += deltaTime;
+	float stretch = 0;
+	if (clip == "idle") stretch = 0.018f * sin(breath * 3.2f);
+	if (clip == "jump" || clip == "fall") stretch = min(0.06f, fabs(player.velocity.y) / 9000.f);
+	playerSprite->setScale({ flip * scale * (1 - stretch * 0.6f), scale * (1 + stretch) });
 
 
 	// Tip over during the death animation, then lie still until the respawn.
 	if (player.isDying)
 	{
-		const float elapsed = PlayerDeathTime - player.deathTimer;
-		const float t = min(1.f, max(0.f, elapsed / 0.25f));
 
 		playerSprite->setRotation(degrees(0.f));
 
@@ -532,6 +521,8 @@ static void SyncPartsAndLevel()
 		{
 			game.collectedParts[i] = true;
 			WordGotIt(PrinceOnScreen(), i);   // GOT IT! over the prince, then into the part's slot
+			if (i == PART_CRYSTAL) Say("PRINCE|The power crystal! One down, two to go.", 3.4f);
+			if (i == PART_GEAR) Say("PRINCE|The gear! Now only the compass is missing.", 3.4f);
 		}
 	}
 
@@ -558,6 +549,8 @@ void UpdateGameScreen(float deltaTime)
 	if (!howToPlay.visible)
 	{
 		player.inputLocked = dialogue.active;   // no walking while a dialogue box is open
+		dialogue.time += deltaTime;
+		sayTime += deltaTime;
 		accumulator += min(deltaTime, MAX_FRAME) * JuiceTimeScale(juice);   // stops for a hit, slows for a pickup (Juice.h)
 		while (accumulator >= FIXED_STEP)
 		{
@@ -574,7 +567,9 @@ void UpdateGameScreen(float deltaTime)
 			else if (IsOutroPlaying(outro))
 			{
 				UpdateOutro(outro, env, hud, FIXED_STEP);   // the ending moves the prince, the friend and the camera
+				env.caveHidden = true;                      // seen from the sky, the cave is inside its mountain
 				player.shape.setPosition(outro.princePos);
+				if (outro.riding) player.facing = outro.friendLooksLeft ? -1.f : 1.f;
 			}
 			else
 			{
@@ -601,6 +596,7 @@ void UpdateGameScreen(float deltaTime)
 					cameraX + camera.getSize().x / 2, FIXED_STEP);    // pickups, shattering crystals, gates, the rock, fire
 				UpdateCalmBeforeHunt(intro, env, player.shape.getGlobalBounds(), FIXED_STEP);   // after the intro: a calm moment, then the hunt
 				WatchWorldForTextFx(FIXED_STEP);                     // OUCH! / BRRR / KRIK / FWOOSH
+				WatchWorldForStory();                                // what the prince and the friend say
 				WatchWorldForAudio();                                // lantern, part, friend and giant sounds
 				if (ShouldStartOutro(outro, env))
 				{
@@ -748,7 +744,7 @@ void UpdateGameScreen(float deltaTime)
 static void DrawWorld(RenderTarget& target)
 {
 	target.clear(env.skyColor);
-	DrawEnvironment(target, camera, env, textures, showHitboxes);
+	DrawEnvironment(target, camera, env, textures);
 	target.setView(camera);
 	DrawAtmosphereGround(target, atmosphere);   // footprints, under the prince
 	DrawAtmosphereBehind(target, atmosphere);   // the ending's stardust, behind the friend and the ship
@@ -787,12 +783,6 @@ static void DrawWorld(RenderTarget& target)
 		if (playerArtLoaded)
 		{
 			target.draw(*playerSprite);
-			if (showHitboxes)   // debug: see-through hitbox on top of the sprite
-			{
-				RectangleShape debugBox = player.shape;
-				debugBox.setFillColor(Color(255, 220, 90, 60));
-				target.draw(debugBox);
-			}
 		}
 		else
 		{
@@ -855,25 +845,22 @@ void DrawGameScreen(RenderTarget& target)
 		DrawIntroStorm(target, intro);   // snow streaks
 		DrawIntroBars(target, intro);    // cinema bars + storybook line
 	}
-	if (IsOutroPlaying(outro) || outro.finished) DrawOutroBars(target, outro);
-	if (!introPlaying || !intro.hideHud) DrawHud(target, hud);
+	bool endingPlaying = IsOutroPlaying(outro) || outro.finished;
+	if (endingPlaying)
+	{
+		DrawOutroSpace(target, outro);   // the stars and the moon at the very end
+		DrawOutroBars(target, outro);
+	}
+	bool hudHidden = (introPlaying && intro.hideHud) || (endingPlaying && (outro.shot == SHOT_NONE || outro.shot >= SHOT_GOODBYE));
+	if (!hudHidden) DrawHud(target, hud);
 	if (introPlaying) DrawIntroScreen(target, intro);
 	if (IsOutroPlaying(outro) || outro.finished) DrawOutroScreen(target, outro);
 	DrawTextFx(target, false);   // the animated words placed on the screen (intro)
-	if (!IsOutroPlaying(outro) && !outro.finished && !introPlaying)   // no HP / prompts during the cutscenes
-		DrawInteractionUI(target, game.uiFont, player, env, dialogue);
+	if (!endingPlaying && !introPlaying)   // no prompts during the cutscenes
+	{
+		bool saying = sayTime < sayLength && !dialogue.active;
+		if (saying) DrawSpeechBox(target, sayLine, sayTime, min(1.f, (sayLength - sayTime) / 0.3f), HEIGHT - 8.f);
+		else DrawInteractionUI(target, player, env, dialogue);
+	}
 	DrawControlsPanel(target, howToPlay, game.uiFont, game.titleFont);
-}
-
-// Debug (screenshots): put the prince at world x, on top of the highest floor under him
-void DebugPlacePlayer(float worldX)
-{
-	StartLevel(GetLevelAt(worldX));
-	float top = 600;
-	for (const SolidBlock& b : env.solidBlocks)
-		if (b.type != BlockType::CaveWall && worldX >= b.position.x && worldX <= b.position.x + b.size.x)
-			top = min(top, b.position.y);
-	player.shape.setPosition({ worldX, top - player.shape.getSize().y - 1 });
-	env.spawnPoint = player.shape.getPosition();
-	FollowPlayer(0, false);
 }

@@ -6,7 +6,7 @@
 using namespace std;
 using namespace sf;
 
-// A menu button: rounded slate panel with white text; when selected it turns amber and grows a little.
+// A menu button: a plaque of ice with snow on top; when selected it glows warm and grows a little.
 // The menu decides which button is selected and what pressing it does.
 
 struct MenuButton

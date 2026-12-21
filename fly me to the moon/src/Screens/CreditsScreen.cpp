@@ -1,6 +1,7 @@
 #include "CreditsScreen.h"
 #include "../Core/Game.h"
 #include "../UI/SnowBackdrop.h"
+#include "../UI/SpaceScene.h"
 #include "../UI/UiStyle.h"
 #include <cmath>
 #include <cstdlib>
@@ -105,36 +106,7 @@ static void DrawMoonAndStars(RenderTarget& target)
 		target.draw(dot);
 	}
 
-	// Big moon on the right, with a soft pulsing halo (three fading rings)
-	Vector2f moonCenter = { WIDTH - 170.f, 150 };
-	const float MOON_RADIUS = 92;
-	float pulse = 1 + 0.03f * sin(creditsTime * 1.2f);
-	for (int ring = 3; ring >= 1; ring--)
-	{
-		float radius = MOON_RADIUS * (1 + 0.22f * ring) * pulse;
-		CircleShape halo(radius, 60);
-		halo.setOrigin({ radius, radius });
-		halo.setPosition(moonCenter);
-		halo.setFillColor(Color(255, 226, 170, (uint8_t)(9 * (4 - ring))));
-		target.draw(halo);
-	}
-
-	CircleShape moon(MOON_RADIUS, 60);
-	moon.setOrigin({ MOON_RADIUS, MOON_RADIUS });
-	moon.setPosition(moonCenter);
-	moon.setFillColor(Color(250, 236, 200));
-	target.draw(moon);
-
-	// A few soft craters so it reads as the moon, not a lamp: { x offset, y offset, radius }
-	float craters[4][3] = { { -28, -20, 16 }, { 22, 18, 22 }, { 30, -34, 9 }, { -18, 40, 11 } };
-	for (int i = 0; i < 4; i++)
-	{
-		CircleShape crater(craters[i][2]);
-		crater.setOrigin({ craters[i][2], craters[i][2] });
-		crater.setPosition(moonCenter + Vector2f(craters[i][0], craters[i][1]));
-		crater.setFillColor(Color(226, 206, 168));
-		target.draw(crater);
-	}
+	DrawHomeMoon(target, { WIDTH - 165.f, 140 }, 92, creditsTime);
 }
 
 static void DrawHeader(RenderTarget& target)

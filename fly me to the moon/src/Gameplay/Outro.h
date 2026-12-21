@@ -7,6 +7,8 @@
 #include "../../Environment.h"   // the team's levels: the friend, the fire wall, the ships
 #include "../Core/Game.h"
 #include "../UI/Hud.h"
+#include "../UI/SpaceScene.h"   // the stars and the moon at the very end
+#include "../UI/SpeechBox.h"    // what the prince and the friend say
 #include "WordMoments.h"   // WHOOSH / KA-CHUNK / VROOM words
 #include "LevelAnchors.h"  // the ground, the fire wall and what to fly over, read from the level (no fixed positions)
 
@@ -24,7 +26,8 @@ using namespace std;
 //   ENDING_BACK_TO_CRASH_SITE  - fly back over the whole journey to the crashed ship in Level 1
 //
 // Only art that already exists or is already planned is used; everything else is camera work and code.
-// Esc skips to the credits. Key 4 (in GameScreen.cpp) jumps straight to the end of Level 3 to test it.
+// Then the ship crosses the stars and lands on the little moon: home, THE END, credits.
+// Esc skips to the credits.
 // Included only by GameScreen.cpp (header-only on purpose: no project file changes needed).
 
 enum OutroEnding { ENDING_SHIP_AT_LEVEL_END, ENDING_BACK_TO_CRASH_SITE };
@@ -40,26 +43,31 @@ const float LETTERBOX_HEIGHT = 70;         // black cinema bars, screen pixels
 const float NORMAL_VIEW_HEIGHT = 600;      // same as GameScreen's VIEW_HEIGHT
 
 // How long each shot lasts (seconds)
-const float QUIET_TIME = 3.2f;
+const float QUIET_TIME = 4.2f;             // the friend comes over and speaks
 const float TAKEOFF_TIME = 2.2f;
-const float FLIGHT_TIME_BACK = 8.5f;       // the long flight back to the crash site
+const float FLIGHT_TIME_BACK = 10.0f;       // the long flight back to the crash site
 const float FLIGHT_TIME_SHORT = 6.0f;      // the loop over Level 3 to the ship at the end
 const float LAND_TIME = 1.8f;
 const float REPAIR_FIRST_PART = 0.6f;    // when the 1st part leaves its HUD slot
 const float REPAIR_PART_FLIGHT = 0.95f;  // matches PartsMerging.wav build-up (0.0s -> 0.95s)
 const float REPAIR_PART_GAP = 1.15f;     // spacing between parts so each clip finishes cleanly
 const float REPAIR_COMPLETE_TIME = 4.2f; // when the ship snaps into RepairedShip after part 3 lands
-const float REPAIR_TIME = 5.0f;
-const float GOODBYE_TIME = 3.4f;
-const float LIFTOFF_TIME = 4.6f;
+const float REPAIR_TIME = 6.6f;          // (with a moment to be happy about it)
+const float GOODBYE_TIME = 7.4f;
+const float GOODBYE_WALK = 6.0f;         // when he walks to the ship
+const float LIFTOFF_TIME = 4.2f;
+const float SPACE_TIME = 5.2f;           // across the stars
+const float HOME_AGAIN_TIME = 9.0f;      // landing on the moon, THE END
+const float THE_END_AT = 5.0f;
 
 // ==========================================
 // DATA
 // ==========================================
 
-enum OutroShot { SHOT_NONE, SHOT_QUIET, SHOT_JUMP_ON, SHOT_TAKEOFF, SHOT_FLIGHT, SHOT_LAND, SHOT_REPAIR, SHOT_GOODBYE, SHOT_LIFTOFF };
+enum OutroShot { SHOT_NONE, SHOT_QUIET, SHOT_JUMP_ON, SHOT_TAKEOFF, SHOT_FLIGHT, SHOT_LAND, SHOT_REPAIR, SHOT_GOODBYE, SHOT_LIFTOFF,
+	SHOT_SPACE, SHOT_HOME };
 
-const int TRAIL_LENGTH = 28;
+const int TRAIL_LENGTH = 90;
 const int MAX_PATH_POINTS = 8;
 
 struct Outro
@@ -79,6 +87,7 @@ struct Outro
 	Vector2f princePos;
 	Vector2f princeFrom;
 	bool riding = false;
+	bool friendLooksLeft = false;
 	float princeAlpha = 1;
 
 	// The ship (an entry in the level's decoration list)
@@ -145,7 +154,8 @@ static Vector2f PathPoint(const Outro& outro, float t)   // t in 0..1 along the 
 // Where the prince sits when riding (on top of the friend's back)
 static Vector2f RiderPos(Vector2f friendFeet)
 {
-	return { friendFeet.x - PRINCE_W / 2, friendFeet.y - 51 * FRIEND_RIDE_SCALE - (PRINCE_H - 8) };
+	// (it flies to the left, so its back is on the right of its feet)
+	return { friendFeet.x + 12 - PRINCE_W / 2, friendFeet.y - 41 * FRIEND_RIDE_SCALE - (PRINCE_H - 6) };
 }
 
 static float ViewWidth(float viewHeight)
@@ -279,10 +289,6 @@ static void StartOutro(Outro& outro, LevelEnvironment& env, Hud& hud, Vector2f p
 		game.collectedParts[i] = true;
 
 	StartShot(outro, SHOT_QUIET);
-	if (outroEnding == ENDING_BACK_TO_CRASH_SITE)
-		ShowHint(hud, "ALL 3 PARTS!  BUT THE SHIP IS BACK AT THE CRASH SITE...", QUIET_TIME);
-	else
-		ShowHint(hud, "ALL 3 PARTS!  NOW TO THE SHIP...", QUIET_TIME);
 }
 
 // ==========================================
@@ -312,7 +318,6 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	{
 		// Wait for the player to jump on (the friend wiggles)
 		outro.friendPulse = 0.04f * sin(outro.time * 8);
-		if (hud.hintTimeLeft < 0.5f) ShowHint(hud, "JUMP ON YOUR FRIEND!  PRESS SPACE", 1.5f);
 		if (outro.jumpPressed)
 		{
 			outro.princeFrom = outro.princePos;
@@ -326,6 +331,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	{
 		// 0 - 0.45 s: the prince hops onto its back. Then it crouches, and leaps into the sky.
 		outro.friendPulse = 0;
+		outro.friendLooksLeft = LandingSide() > 0;   // it turns towards the way home
 		if (t < 0.45f)
 		{
 			float h = t / 0.45f;
@@ -372,7 +378,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	else if (outro.shot == SHOT_LAND)
 	{
 		// Glide down next to the ship; the prince hops off
-		Vector2f to = { outro.shipFeet.x + LandingSide() * 200, outro.shipFeet.y };
+		Vector2f to = { outro.shipFeet.x + LandingSide() * 275, outro.shipFeet.y };
 		outro.friendFeet = LerpPoint(outro.friendFrom, to, Ease(t / (LAND_TIME - 0.4f)));
 		if (t >= LAND_TIME - 0.4f)
 		{
@@ -410,18 +416,20 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 			if (outro.shipIndex >= 0) env.decor[outro.shipIndex].type = DecorType::RepairedShip;
 			PlayShipRepairedSound(game.audio);
 		}
-		if (t >= REPAIR_TIME) StartShot(outro, SHOT_GOODBYE);
+		if (outro.shipRepaired && t < REPAIR_COMPLETE_TIME + 1.2f)   // two happy jumps
+			outro.princePos.y = PrinceByShip(outro).y - fabs(sin((t - REPAIR_COMPLETE_TIME) * 3.14159f / 0.6f)) * 34;
+		if (t >= REPAIR_TIME) { outro.princePos = PrinceByShip(outro); StartShot(outro, SHOT_GOODBYE); }
 	}
 	else if (outro.shot == SHOT_GOODBYE)
 	{
 		// A close two-shot that holds still; the prince jumps for joy, then walks into the ship
 		Vector2f standAt = PrinceByShip(outro);
 		MoveCamera(outro, { (outro.friendFeet.x + outro.shipFeet.x) / 2, outro.shipFeet.y - 100 }, 430, t / 1.0f);
-		if (t < 1.2f) outro.princePos.y = standAt.y - fabs(sin(t * 3.14159f / 0.6f)) * 30;   // two happy jumps
-		outro.friendPulse = 0.05f * max(0.f, sin(t * 5));
-		if (t >= 2.2f)
+		outro.princePos.y = standAt.y;
+		if (t > 3.6f && t < 4.8f) outro.friendPulse = 0.07f * fabs(sin(t * 8));   // the friend bounces while it speaks
+		if (t >= GOODBYE_WALK)
 		{
-			float walk = (t - 2.2f) / (GOODBYE_TIME - 2.2f);
+			float walk = (t - GOODBYE_WALK) / (GOODBYE_TIME - GOODBYE_WALK);
 			outro.princePos.x = standAt.x - LandingSide() * 90 * walk;   // walks into the ship
 			outro.princeAlpha = 1 - walk;
 		}
@@ -443,12 +451,25 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 		if (outro.shipIndex >= 0) env.decor[outro.shipIndex].position = shipNow;
 		MoveCamera(outro, { outro.shipFeet.x + LandingSide() * 60, shipNow.y - 120 }, 600, t / LIFTOFF_TIME);
 		outro.fade = clamp((t - (LIFTOFF_TIME - 1.0f)) / 1.0f, 0.f, 1.f);
-		if (t >= LIFTOFF_TIME)
+		if (t < 2.6f) outro.friendPulse = 0.06f * fabs(sin(t * 6));   // jumps to wave goodbye
+		if (t >= LIFTOFF_TIME) StartShot(outro, SHOT_SPACE);
+	}
+	else if (outro.shot == SHOT_SPACE)
+	{
+		outro.fade = max(1 - t / 0.7f, 1 - (SPACE_TIME - t) / 0.5f);
+		if (t >= SPACE_TIME) StartShot(outro, SHOT_HOME);
+	}
+	else if (outro.shot == SHOT_HOME)
+	{
+		outro.fade = max(1 - t / 0.6f, 1 - (HOME_AGAIN_TIME - t) / 1.2f);
+		if (t >= HOME_AGAIN_TIME)
 		{
+			outro.fade = 1;
 			outro.shot = SHOT_NONE;
 			outro.finished = true;
 		}
 	}
+	outro.fade = clamp(outro.fade, 0.f, 1.f);
 
 	// The animated prince rides on the friend's back: keep his box in sync with the rider seat.
 	// (GameScreen draws the player sprite at princePos, so walking and riding use the same code.)
@@ -457,7 +478,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 
 	// Glow trail while flying
 	outro.trailTimer += dt;
-	if (outro.riding && outro.trailTimer > 0.03f)
+	if (outro.riding && outro.trailTimer > 0.008f)
 	{
 		outro.trailTimer = 0;
 		for (int i = TRAIL_LENGTH - 1; i > 0; i--) outro.trail[i] = outro.trail[i - 1];
@@ -489,10 +510,10 @@ static void DrawOutroWorld(RenderTarget& target, const Outro& outro)
 	for (int i = 0; i < outro.trailCount; i++)
 	{
 		float k = 1 - i / (float)TRAIL_LENGTH;
-		CircleShape glow(30 * k + 6);
+		CircleShape glow(34 * k + 4);
 		glow.setOrigin({ glow.getRadius(), glow.getRadius() });
 		glow.setPosition(outro.trail[i]);
-		glow.setFillColor(Color((uint8_t)(70 * k), (uint8_t)(38 * k), (uint8_t)(10 * k)));
+		glow.setFillColor(Color((uint8_t)(20 * k), (uint8_t)(11 * k), (uint8_t)(3 * k)));
 		target.draw(glow, BlendAdd);
 	}
 
@@ -513,7 +534,58 @@ static void DrawOutroWorld(RenderTarget& target, const Outro& outro)
 	}
 
 	// The friend (the animated prince is drawn on top by GameScreen)
-	DrawFriendSprite(target, outro.friendFeet, FRIEND_RIDE_SCALE * (1 + outro.friendPulse), outro.time);
+	bool flying = outro.shot == SHOT_TAKEOFF || outro.shot == SHOT_FLIGHT || outro.shot == SHOT_LAND;
+	DrawFriendSprite(target, outro.friendFeet, FRIEND_RIDE_SCALE * (1 + outro.friendPulse), outro.time, flying ? 3.f : 1.3f,
+		outro.friendLooksLeft);
+}
+
+// Across the stars, then home on the little moon (covers the whole screen)
+static void DrawOutroSpace(RenderTarget& target, const Outro& outro)
+{
+	float t = outro.shotTime;
+	if (outro.shot == SHOT_SPACE)
+	{
+		DrawSpaceSky(target, outro.time, t * 130);
+		float k = Ease(t / SPACE_TIME);
+		DrawHomeMoon(target, { 985 - 40 * k, 215 + 25 * k }, 62 + 46 * k, outro.time);
+		Vector2f p = CurvePoint({ -500, 900 }, { -120, 640 }, { 860, 285 }, { 1100, 180 }, k);
+		p.y += sin(outro.time * 2.4f) * 8;
+		DrawShipPicture(target, p, 210 - 130 * k, 14 - 26 * k, outro.time, 1);   // smaller and smaller, towards home
+	}
+	else if (outro.shot == SHOT_HOME || (outro.finished && outro.shot == SHOT_NONE))
+	{
+		const Vector2f MOON = { 640, 660 };
+		const float R = 300;
+		DrawSpaceSky(target, outro.time);
+		DrawHomeMoon(target, MOON, R, outro.time);
+
+		// The ship settles on the moon, the prince hops out: here he is not tiny at all
+		float land = Ease(t / 2.0f);
+		Vector2f parked = { MOON.x - 128, MOON.y - R - 20 };
+		Vector2f ship = LerpPoint({ -60, 40 }, parked, land);
+		ship.y -= sin(land * 3.14159f) * 60;
+		DrawShipPicture(target, ship, 190, 12 * (1 - land), outro.time, 1 - land);
+		if (t > 2.4f)
+		{
+			float hop = clamp((t - 2.4f) / 0.5f, 0.f, 1.f);
+			Vector2f feet = LerpPoint(parked + Vector2f(10, -10), { MOON.x + 62, MOON.y - R + 14 }, hop);
+			feet.y -= sin(hop * 3.14159f) * 90;
+			float joy = clamp((t - 3.4f) / 1.2f, 0.f, 1.f);
+			float up = joy < 1 ? fabs(sin(joy * 3.14159f * 2)) * 42 : 0;
+			feet.y -= up;
+			DrawPrincePicture(target, feet, 70 + 78 * hop, outro.time, (hop > 0 && hop < 1) || up > 4, false, min(1.f, hop * 3));
+		}
+
+		// THE END
+		float in = clamp((t - THE_END_AT) / 0.9f, 0.f, 1.f);
+		if (in > 0)
+		{
+			Text end = MakeCenteredText(game.titleFont, "THE END", 92, { WIDTH / 2.f, 168 - 14 * (1 - in) }, Faded(SNOW, in));
+			end.setOutlineThickness(6);
+			end.setOutlineColor(Faded(Color(52, 86, 150), in));
+			target.draw(end);
+		}
+	}
 }
 
 // Black cinema bars (screen pixels). Drawn before the HUD, so hints stay readable on top of them.
@@ -526,15 +598,33 @@ static void DrawOutroBars(RenderTarget& target, const Outro& outro)
 	RectangleShape bottom = top;
 	bottom.setPosition({ 0, HEIGHT - bar });
 	target.draw(bottom);
+	if (outro.shot != SHOT_NONE && outro.shot != SHOT_JUMP_ON)
+		target.draw(MakeCenteredText(game.uiFont, "ESC  SKIP", 16, { WIDTH - 70.f, HEIGHT - bar / 2 }, Color(200, 205, 220, 150)));
+}
+
+// Something said (with a speaker) or told (without) between two moments of the shot
+static void DrawOutroLine(RenderTarget& target, const Outro& outro, const string& line, float from, float to)
+{
+	float t = outro.shotTime - from;
+	if (t < 0 || outro.shotTime > to) return;
+	float alpha = min(1.f, (to - outro.shotTime) / 0.3f);
+	if (!SpeechSpeaker(line).empty())
+	{
+		DrawSpeechBox(target, line, t, alpha, HEIGHT - LETTERBOX_HEIGHT - 16);
+		return;
+	}
+	Text told = MakeCenteredText(game.uiFont, line, 30, { WIDTH / 2.f, HEIGHT - 105.f }, Faded(Color(246, 240, 225), alpha * min(1.f, t / 0.5f)));
+	told.setOutlineThickness(3);
+	told.setOutlineColor(Faded(Color(10, 12, 25, 220), alpha * min(1.f, t / 0.5f)));
+	target.draw(told);
 }
 
 // On the screen, after the HUD: the parts flying into the ship, and the fade
 static void DrawOutroScreen(RenderTarget& target, const Outro& outro)
 {
 	// Parts flying from the HUD slots into the ship
-	if (outro.shot == SHOT_REPAIR && game.hasTileAtlas)
+	if (outro.shot == SHOT_REPAIR)
 	{
-		const int PART_TILES[3] = { 25, 24, 26 };   // power crystal, gear, tail fin (atlas cells)
 		Vector2f shipScreen = WorldToScreen(outro, { outro.shipFeet.x, outro.shipFeet.y - 45 });
 		for (int i = 0; i < PART_COUNT; i++)
 		{
@@ -544,9 +634,13 @@ static void DrawOutroScreen(RenderTarget& target, const Outro& outro)
 			{
 				Vector2f p = LerpPoint(HudSlotCenter(i), shipScreen, Ease(k));
 				p.y -= sin(k * 3.14159f) * 120;
-				Sprite icon(game.tileAtlas, IntRect({ (PART_TILES[i] % 8) * 64, (PART_TILES[i] / 8) * 64 }, { 64, 64 }));
-				icon.setOrigin({ 32, 32 });
-				icon.setScale({ 0.9f + 0.4f * sin(k * 3.14159f), 0.9f + 0.4f * sin(k * 3.14159f) });
+				if (!game.hasPartIcon[i]) continue;
+				Sprite icon(game.partIcons[i]);
+				Vector2u pt = game.partIcons[i].getSize();
+				float fit = 60 * (0.9f + 0.5f * sin(k * 3.14159f)) / max(pt.x, pt.y);
+				icon.setOrigin({ pt.x / 2.f, pt.y / 2.f });
+				icon.setScale({ fit, fit });
+				icon.setRotation(degrees(k * 360));
 				icon.setPosition(p);
 				target.draw(icon);
 			}
@@ -560,6 +654,27 @@ static void DrawOutroScreen(RenderTarget& target, const Outro& outro)
 				target.draw(flash, BlendAdd);
 			}
 		}
+	}
+
+	switch (outro.shot)
+	{
+	case SHOT_QUIET:   DrawOutroLine(target, outro, "FRIEND|You found all three parts! But your ship is far, far behind us...", 0.4f, QUIET_TIME); break;
+	case SHOT_JUMP_ON:
+		DrawSpeechBox(target, "FRIEND|You saved me, now I will carry you. Hop on!", outro.shotTime, 1, HEIGHT - LETTERBOX_HEIGHT - 16);
+		if (outro.shotTime > 1.0f) DrawKeyHint(target, "SPACE", "JUMP ON", 128, outro.time);
+		break;
+	case SHOT_FLIGHT:
+		DrawOutroLine(target, outro, "OVER THE GIANT MOUNTAINS THEY FLEW...", 0.8f, outro.flightTime * 0.47f);
+		DrawOutroLine(target, outro, "...BACK TO WHERE IT ALL BEGAN.", outro.flightTime * 0.54f, outro.flightTime - 0.2f);
+		break;
+	case SHOT_REPAIR:  DrawOutroLine(target, outro, "PRINCE|It works! We fixed it!", REPAIR_COMPLETE_TIME + 0.3f, REPAIR_TIME); break;
+	case SHOT_GOODBYE:
+		DrawOutroLine(target, outro, "PRINCE|Thank you, my friend. I will never forget you.", 0.2f, 3.2f);
+		DrawOutroLine(target, outro, "FRIEND|You were so tiny, and so brave. Now go... fly to the moon!", 3.4f, GOODBYE_TIME - 0.5f);
+		break;
+	case SHOT_SPACE:   DrawOutroLine(target, outro, "UP, PAST THE STORM AND PAST THE STARS...", 0.6f, SPACE_TIME - 0.4f); break;
+	case SHOT_HOME:    DrawOutroLine(target, outro, "...TO A LITTLE MOON, WHERE THE PRINCE IS NOT SO TINY AT ALL.", 0.9f, THE_END_AT - 0.1f); break;
+	default: break;
 	}
 
 	// Fade to black at the very end
