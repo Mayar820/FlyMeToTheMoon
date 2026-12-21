@@ -288,14 +288,11 @@ static void BuildLevel1(LevelEnvironment& env)
         { "LITTLE CREATURE|Please... help me! This ice has my wing, and it is so cold...",
           "PRINCE|Hold on, little one. I will pull it off!" } });
 
-    // (10) The friend's ice shard is stuck in a recess under the exit ledge: PULL it out, use it as a step.
-    //      Ledge top is 130 px above the floor (too high), shard top to ledge is only 72.
-    AddBlock(env, o + 4640.0f, 370.0f, 70.0f, 70.0f, BlockType::CaveWall);      // overhang (bottom at y 440)
-    AddGround(env, o + 4710.0f, 370.0f, 990.0f);                                 // exit ledge (to x 5700)
-    AddPushable(env, o + 4655.0f, 500.0f, 45.0f, 58.0f, PushStyle::Crystal, true);
+    // (10) The exit ledge is 130 px above the floor (too high): a rock in front of it is the step up.
+    AddBlock(env, o + 4560.0f, 440.0f, 80.0f, 60.0f, BlockType::HeavyRock);     // step (top 60 above the floor)
+    AddGround(env, o + 4640.0f, 370.0f, 1060.0f);                                // exit ledge (to x 5700)
 
-    // (11) Sign -> Level 2 (out of the cave). The next lantern is at the start of Level 2.
-    AddDecor(env, o + 5150.0f, 370.0f, DecorType::Signpost);
+    // (11) Out of the cave. The next lantern is at the start of Level 2.
     AddTree(env, o + 5000.0f, 370.0f, DecorType::TreeBranchy, 0.95f);
     AddTree(env, o + 5330.0f, 370.0f, DecorType::TreeTall, 1.1f, true);
 }
@@ -325,7 +322,6 @@ static void BuildLevel2(LevelEnvironment& env)
 
     // (7) Far cliff with PART 2 (gear) - visible high on the right
     AddGround(env, o + 2350.0f, 230.0f, 750.0f);
-    AddSpikesOnFloor(env, o + 2560.0f, 230.0f, 50.0f);                            // (7b) hop over the ice spikes
     env.parts.push_back({ { o + 2700.0f, 195.0f }, PartType::Gear });
     AddTree(env, o + 2520.0f, 230.0f, DecorType::TreeBranchy, 1.3f);
     AddTree(env, o + 2900.0f, 230.0f, DecorType::TreeTall, 1.4f, true);
