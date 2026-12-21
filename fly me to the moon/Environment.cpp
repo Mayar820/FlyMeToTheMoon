@@ -2202,7 +2202,9 @@ bool UpdateIglooDoor(LevelEnvironment& env, const FloatRect& playerBounds, float
 
     if (env.doorStage == 0)
     {
-        bool atDoor = px > doorX && px < env.iglooFeet.x + IglooWidth(env) && playerBounds.position.y + playerBounds.size.y > env.iglooFeet.y - 40.0f;
+        // (the picture is wide: stop before the place he comes out at, or the door would catch him again)
+        float doorEnd = min(env.iglooFeet.x + IglooWidth(env), env.iglooExit.x - 10.0f);
+        bool atDoor = px > doorX && px < doorEnd && playerBounds.position.y + playerBounds.size.y > env.iglooFeet.y - 40.0f;
         if (atDoor) env.doorStage = 1;
         return false;
     }
