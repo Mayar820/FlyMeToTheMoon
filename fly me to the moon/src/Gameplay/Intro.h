@@ -21,7 +21,7 @@ using namespace std;
 //   the moon -> the ship flies off -> a storm -> it crashes at the start of Level 1 -> the 3 parts fly away
 //   -> zoom out (tiny in a giant world) -> glowing eyes in the snow -> the ice wave comes:
 //   SLOW MOTION + GREY: "PRESS SPACE TO JUMP OUT!"  In time = he escapes, a calm moment to look around
-//   (HUNT_DELAY), then the giant starts the hunt. Too late = frozen, try again.
+//   (until he walks past the first lantern, HUNT_STARTS_AFTER_X), then the giant starts the hunt. Too late = frozen, try again.
 // Only art that already exists is used; everything else is camera work and code.
 // Esc skips it. Included only by GameScreen.cpp (header-only on purpose: no project file changes needed).
 
@@ -59,6 +59,7 @@ static int narratorChoice = 0;           // <- which narrator plays (see above).
 const float NARRATION_MUSIC_VOLUME = 30; // the menu song gets quieter while the narrator speaks
 
 // After the crash the prince gets a calm moment to look around before the giant starts the hunt
+const float HUNT_STARTS_AFTER_X = 420.f;   // the hunt starts when he walks past the first lantern (x 300) by this much
 const float HUNT_DELAY = 3.5f;           // seconds (team feedback: 2 to 5)
 
 const float JUMP_WINDOW = 3.0f;          // real seconds to press Space before the wave hits
@@ -358,7 +359,9 @@ static void UpdateCalmBeforeHunt(Intro& intro, LevelEnvironment& env, const Floa
 			WordHuh(prince);   // a small HUH? over his head
 			intro.calmWordShown = true;
 		}
-		intro.huntDelay -= dt;
+		// The giant waits until he walks on past the first lantern, so there is time to read at the ship
+		if (prince.position.x + prince.size.x / 2 > HUNT_STARTS_AFTER_X)
+			intro.huntDelay = 0;
 		if (intro.huntDelay <= 0)
 		{
 			wave->triggerX = -1e9f;   // start right now, wherever the prince is (the giant roars: "RUN!")
