@@ -472,7 +472,7 @@ static void UpdatePlayerAnimation(float deltaTime)
 		clip = "interact";
 
 	else if (!player.isGrounded && !outroPlaying) clip = (player.velocity.y < 0.f) ? "jump" : "fall";
-	else if (moving && !outroPlaying)             clip = "run";
+	else if (outroPlaying ? outro.princeWalks : moving) clip = "run";
 
 	animator->play(clip);
 	animator->update(deltaTime);
@@ -587,6 +587,7 @@ void UpdateGameScreen(float deltaTime)
 				env.caveHidden = true;                      // seen from the sky, the cave is inside its mountain
 				player.shape.setPosition(outro.princePos);
 				if (outro.riding) player.facing = outro.friendLooksLeft ? -1.f : 1.f;
+				else if (outro.princeFacing != 0) player.facing = outro.princeFacing;
 			}
 			else
 			{

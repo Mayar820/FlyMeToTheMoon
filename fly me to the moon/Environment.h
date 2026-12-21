@@ -378,5 +378,5 @@ void DrawEnvironmentForeground(RenderTarget& window, const View& camera, const L
     const EnvironmentTextures& textures, FloatRect playerBounds);   // things in front of the prince (the igloo)
 void DrawEnvironmentOverlay(RenderTarget& window, const LevelEnvironment& env, const EnvironmentTextures& textures); // banner + parts (screen space)
 // The (warm) friend, for the menu and the ending. flapSpeed: 1 = resting, 3 = flying. flip = looks left.
-void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time, float flapSpeed = 1.0f, bool flip = false);
+void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time, float flapSpeed = 1.0f, bool flip = false, uint8_t alpha = 255);
 void DrawShipSprite(RenderTarget& window, Vector2f base, bool crashed, float time);    // the ship, for the opening cutscene

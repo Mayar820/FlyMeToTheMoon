@@ -2040,7 +2040,9 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
             break;
         }
         case DecorType::Signpost:       DrawSignpost(window, d.position, textures); break;
-        case DecorType::Friend:         DrawFriend(window, d.position, d.scale, 220, false, env.time); break;
+        case DecorType::Friend:
+            if (!env.outroDrawsFriend) DrawFriend(window, d.position, d.scale, 220, false, env.time);   // (in the ending it is flying)
+            break;
         case DecorType::CrystalCluster: DrawCrystalCluster(window, d.position, d.scale, env.time, textures); break;
         case DecorType::TreeTall:
             if (textures.treeTall.loaded) DrawArtFeet(window, textures.treeTall, { d.position.x, d.position.y + 14.0f }, 300.0f * d.scale * TREE_SCALE, d.flip);
@@ -2179,9 +2181,9 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
 }
 
 // The warm friend at any position and size (used by the menu and the ending)
-void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time, float flapSpeed, bool flip)
+void DrawFriendSprite(RenderTarget& window, Vector2f feet, float scale, float time, float flapSpeed, bool flip, uint8_t alpha)
 {
-    DrawFriend(window, feet, scale, 255, false, time, flapSpeed, flip);
+    DrawFriend(window, feet, scale, alpha, false, time, flapSpeed, flip);
 }
 
 // The ship at any position (used by the opening cutscene, src/Gameplay/Intro.h)

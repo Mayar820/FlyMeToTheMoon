@@ -9,6 +9,7 @@
 #include "../UI/Hud.h"
 #include "../UI/SpaceScene.h"   // the stars and the moon at the very end
 #include "../UI/SpeechBox.h"    // what the prince and the friend say
+#include "OutroStars.h"    // the constellations, the gift lantern, the two little worlds
 #include "WordMoments.h"   // WHOOSH / KA-CHUNK / VROOM words
 #include "LevelAnchors.h"  // the ground, the fire wall and what to fly over, read from the level (no fixed positions)
 
@@ -26,7 +27,9 @@ using namespace std;
 //   ENDING_BACK_TO_CRASH_SITE  - fly back over the whole journey to the crashed ship in Level 1
 //
 // Only art that already exists or is already planned is used; everything else is camera work and code.
-// Then the ship crosses the stars and lands on the little moon: home, THE END, credits.
+// On the way the night comes, and the stars draw their story (OutroStars.h). Before he leaves, the prince gives
+// his friend a lantern. Then the ship crosses the stars and lands on the little moon: home. At night the friend
+// lights the lantern on its own planet, and the two of them look at each other. THE END, credits.
 // Esc skips to the credits.
 // Included only by GameScreen.cpp (header-only on purpose: no project file changes needed).
 
@@ -53,19 +56,27 @@ const float REPAIR_PART_FLIGHT = 0.95f;  // matches PartsMerging.wav build-up (0
 const float REPAIR_PART_GAP = 1.15f;     // spacing between parts so each clip finishes cleanly
 const float REPAIR_COMPLETE_TIME = 4.2f; // when the ship snaps into RepairedShip after part 3 lands
 const float REPAIR_TIME = 6.6f;          // (with a moment to be happy about it)
-const float GOODBYE_TIME = 7.4f;
-const float GOODBYE_WALK = 6.0f;         // when he walks to the ship
+const float GOODBYE_TIME = 19.4f;
+const float GIFT_WALK = 3.4f;            // when he walks up to his friend with the lantern
+const float GIFT_GIVE = 7.6f;            // when he hands it over
+const float GIFT_LIGHT = 8.7f;           // when it lights up
+const float GIFT_HUG = 12.6f;            // one last hug
+const float GOODBYE_WALK = 17.6f;        // when he walks to the ship
+const float FLIGHT_STARS_AT = 5.6f;      // the night with the constellations is here in the flight
 const float LIFTOFF_TIME = 4.2f;
 const float SPACE_TIME = 11.0f;          // across the stars, past three planets
-const float HOME_AGAIN_TIME = 9.0f;      // landing on the moon, THE END
-const float THE_END_AT = 5.0f;
+const float HOME_AGAIN_TIME = 6.6f;      // landing on the moon
+const float NIGHT_TIME = 9.0f;           // the friend lights its lantern
+const float NIGHT_LIGHT = 2.4f;
+const float TOGETHER_TIME = 16.0f;       // they look at each other, THE END
+const float THE_END_AT = 10.2f;
 
 // ==========================================
 // DATA
 // ==========================================
 
 enum OutroShot { SHOT_NONE, SHOT_QUIET, SHOT_JUMP_ON, SHOT_TAKEOFF, SHOT_FLIGHT, SHOT_LAND, SHOT_REPAIR, SHOT_GOODBYE, SHOT_LIFTOFF,
-	SHOT_SPACE, SHOT_HOME };
+	SHOT_SPACE, SHOT_HOME, SHOT_NIGHT, SHOT_TOGETHER };
 
 const int TRAIL_LENGTH = 90;
 const int MAX_PATH_POINTS = 8;
@@ -89,6 +100,8 @@ struct Outro
 	bool riding = false;
 	bool friendLooksLeft = false;
 	float princeAlpha = 1;
+	float princeFacing = 0;      // -1 left, 1 right, 0 = as he was
+	bool princeWalks = false;
 
 	// The ship (an entry in the level's decoration list)
 	int shipIndex = -1;
@@ -156,6 +169,27 @@ static Vector2f RiderPos(Vector2f friendFeet)
 {
 	// (it flies to the left, so he sits on its head, behind the crown)
 	return { friendFeet.x - 7 - PRINCE_W / 2, friendFeet.y - 40 * FRIEND_RIDE_SCALE - (PRINCE_H - 6) };
+}
+
+// The night with the constellations is only in the long flight back
+static float StarsTime()
+{
+	return (outroEnding == ENDING_BACK_TO_CRASH_SITE) ? STARS_TIME : 0.f;
+}
+
+// How far into the night the flight is (it fades in before FLIGHT_STARS_AT and out after it), below 0 = not yet
+static float StarsClock(const Outro& outro)
+{
+	if (outro.shot != SHOT_FLIGHT || StarsTime() <= 0) return -1;
+	return outro.shotTime - (FLIGHT_STARS_AT - STARS_FADE);
+}
+
+// The flight's own clock: it stands still while the night covers the picture
+static float FlightClock(const Outro& outro)
+{
+	if (StarsTime() <= 0) return outro.shotTime;
+	float covered = StarsTime() - 2 * STARS_FADE;
+	return outro.shotTime - clamp(outro.shotTime - FLIGHT_STARS_AT, 0.f, covered);
 }
 
 static float ViewWidth(float viewHeight)
@@ -361,7 +395,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	else if (outro.shot == SHOT_FLIGHT)
 	{
 		// The hero shot: zoom out wide, the world passes below
-		float k = t / outro.flightTime;
+		float k = FlightClock(outro) / outro.flightTime;
 		outro.friendFeet = PathPoint(outro, Ease(k));
 		outro.friendFeet.y += sin(outro.time * 2.5f) * 12;   // gentle up and down
 
@@ -372,7 +406,7 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 		float centerY = min(outro.friendFeet.y + height * 0.12f, below - height / 2);   // never show below the ground
 		outro.cameraCenter = { outro.friendFeet.x + lead * zoomOut, centerY };
 		outro.viewHeight = height;
-		if (t >= outro.flightTime)
+		if (k >= 1)
 		{
 			outro.friendFrom = outro.friendFeet;
 			StartShot(outro, SHOT_LAND);
@@ -425,16 +459,34 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	}
 	else if (outro.shot == SHOT_GOODBYE)
 	{
-		// A close two-shot that holds still; the prince jumps for joy, then walks into the ship
+		// A close two-shot that holds still. The prince gives his friend a lantern, they hug, he walks into the ship
 		Vector2f standAt = PrinceByShip(outro);
-		MoveCamera(outro, { (outro.friendFeet.x + outro.shipFeet.x) / 2, outro.shipFeet.y - 100 }, 430, t / 1.0f);
+		float side = LandingSide();
+		float nearX = outro.friendFeet.x - side * 92 - PRINCE_W / 2, hugX = outro.friendFeet.x - side * 68 - PRINCE_W / 2;
+		float closer = Ease((t - GIFT_WALK) / 1.0f), hug = Ease((t - GIFT_HUG) / 0.6f);
+		outro.princePos.x = standAt.x + (nearX - standAt.x) * closer + (hugX - nearX) * hug;
 		outro.princePos.y = standAt.y;
-		if (t > 3.6f && t < 4.8f) outro.friendPulse = 0.07f * fabs(sin(t * 8));   // the friend bounces while it speaks
+		outro.princeFacing = (t < GOODBYE_WALK) ? side : -side;
+		outro.princeWalks = (closer > 0 && closer < 1) || (hug > 0 && hug < 1) || t >= GOODBYE_WALK;
+
+		// First wide enough for all three, then in on the two friends, then back for the ship
+		Vector2f wide = { (outro.friendFeet.x + outro.shipFeet.x) / 2, outro.shipFeet.y - 82 };
+		Vector2f close = { outro.friendFeet.x - side * 50, outro.shipFeet.y - 58 };
+		float in = Ease((t - GIFT_WALK) / 1.6f) * (1 - Ease((t - GIFT_HUG - 1.9f) / 1.8f));
+		MoveCamera(outro, wide, 430, t / 1.0f);
+		outro.cameraCenter = LerpPoint(outro.cameraCenter, close, in);
+		outro.viewHeight += (330 - outro.viewHeight) * in;
+
+		if (t >= GIFT_LIGHT && t - dt < GIFT_LIGHT) PlayCheckpointSound(game.audio);   // the lantern lights up
+		outro.friendPulse = 0;
+		if (t > GIFT_LIGHT && t < GIFT_LIGHT + 1.6f) outro.friendPulse = 0.05f * fabs(sin(t * 8));   // it is so happy
+		if (t > GIFT_HUG + 0.5f && t < GIFT_HUG + 1.9f) outro.friendPulse = -0.03f * sin((t - GIFT_HUG - 0.5f) / 1.4f * 3.14159f);   // squeezed
+		if (t > 14.8f && t < 16.0f) outro.friendPulse = 0.05f * fabs(sin(t * 8));   // the friend bounces while it speaks
 		if (t >= GOODBYE_WALK)
 		{
 			float walk = (t - GOODBYE_WALK) / (GOODBYE_TIME - GOODBYE_WALK);
-			outro.princePos.x = standAt.x - LandingSide() * 90 * walk;   // walks into the ship
-			outro.princeAlpha = 1 - walk;
+			outro.princePos.x = hugX + (standAt.x - side * 90 - hugX) * walk;   // walks into the ship
+			outro.princeAlpha = clamp((1 - walk) / 0.3f, 0.f, 1.f);
 		}
 		if (t >= GOODBYE_TIME) StartShot(outro, SHOT_LIFTOFF);
 	}
@@ -464,8 +516,23 @@ static void UpdateOutro(Outro& outro, LevelEnvironment& env, Hud& hud, float dt)
 	}
 	else if (outro.shot == SHOT_HOME)
 	{
-		outro.fade = max(1 - t / 0.6f, 1 - (HOME_AGAIN_TIME - t) / 1.2f);
+		outro.fade = max(1 - t / 0.6f, 1 - (HOME_AGAIN_TIME - t) / 0.7f);
 		if (t >= HOME_AGAIN_TIME)
+		{
+			outro.fade = 1;
+			StartShot(outro, SHOT_NIGHT);
+		}
+	}
+	else if (outro.shot == SHOT_NIGHT)
+	{
+		outro.fade = max(1 - t / 0.9f, 1 - (NIGHT_TIME - t) / 0.7f);
+		if (t >= NIGHT_LIGHT && t - dt < NIGHT_LIGHT) PlayCheckpointSound(game.audio);
+		if (t >= NIGHT_TIME) StartShot(outro, SHOT_TOGETHER);
+	}
+	else if (outro.shot == SHOT_TOGETHER)
+	{
+		outro.fade = max(1 - t / 0.9f, 1 - (TOGETHER_TIME - t) / 1.4f);
+		if (t >= TOGETHER_TIME)
 		{
 			outro.fade = 1;
 			outro.shot = SHOT_NONE;
@@ -505,6 +572,41 @@ static View GetOutroCamera(const Outro& outro)
 // DRAWING
 // ==========================================
 
+// The gift: first in the prince's hands, then the friend holds it (world position of its ring)
+static void DrawOutroGift(RenderTarget& target, const Outro& outro)
+{
+	const float SIZE = 33;
+	float t = outro.shotTime, side = LandingSide();
+	Vector2f kept = outro.friendFeet + Vector2f(-side * 34, -56);
+	if (outro.shot == SHOT_LIFTOFF) { DrawGiftLantern(target, kept, SIZE, 1, outro.time); return; }
+	if (outro.shot != SHOT_GOODBYE || t < GIFT_WALK) return;
+
+	Vector2f held = outro.princePos + Vector2f(PRINCE_W / 2 + side * 19, 4);
+	float give = Ease((t - GIFT_GIVE) / 0.8f), light = Ease((t - GIFT_LIGHT) / 0.5f);
+	Vector2f hook = LerpPoint(held, kept, give);
+	hook.y -= sin(give * 3.14159f) * 14;
+	DrawGiftLantern(target, hook, SIZE * min(1.f, (t - GIFT_WALK) / 0.3f), light, outro.time);
+
+	float flash = (t - GIFT_LIGHT) / 1.1f;   // a ring of light as it lights up
+	if (flash > 0 && flash < 1)
+	{
+		CircleShape ring(10 + 95 * (1 - (1 - flash) * (1 - flash)), 60);
+		ring.setOrigin({ ring.getRadius(), ring.getRadius() });
+		ring.setPosition(hook + Vector2f(0, SIZE * 0.5f));
+		ring.setFillColor(Color::Transparent);
+		ring.setOutlineThickness(2);
+		ring.setOutlineColor(Color(130, 215, 255, (uint8_t)(220 * (1 - flash))));
+		target.draw(ring);
+	}
+	for (int i = 0; i < 5; i++)   // little hearts while they hug
+	{
+		float u = (t - GIFT_HUG - 0.5f - i * 0.28f) / 1.7f;
+		if (u <= 0 || u >= 1) continue;
+		Vector2f p = { outro.friendFeet.x - side * (48 - i * 12) + sin(u * 6 + i * 2) * 6, outro.friendFeet.y - 105 - u * 62 };
+		DrawHeart(target, p, 9 + (i % 3) * 3, Color(255, 120, 150, (uint8_t)(235 * min(1.f, (1 - u) * 2.5f))));
+	}
+}
+
 // In the world (camera view): glow trail, the friend and ship effects.
 // The prince himself is the animated sprite, drawn by GameScreen on top.
 static void DrawOutroWorld(RenderTarget& target, const Outro& outro)
@@ -540,6 +642,7 @@ static void DrawOutroWorld(RenderTarget& target, const Outro& outro)
 	bool flying = outro.shot == SHOT_TAKEOFF || outro.shot == SHOT_FLIGHT || outro.shot == SHOT_LAND;
 	DrawFriendSprite(target, outro.friendFeet, FRIEND_RIDE_SCALE * (1 + outro.friendPulse), outro.time, flying ? 3.f : 1.3f,
 		outro.friendLooksLeft);
+	DrawOutroGift(target, outro);
 }
 
 // The three planets drift by, each at its own distance: the far one slowly, the near one fast (parallax)
@@ -582,6 +685,8 @@ static void DrawOutroPlanets(RenderTarget& target, float t, float time)
 static void DrawOutroSpace(RenderTarget& target, const Outro& outro)
 {
 	float t = outro.shotTime;
+	if (StarsClock(outro) > 0)   // the night in the middle of the flight
+		DrawStarRide(target, StarsClock(outro), outro.time, WorldToScreen(outro, outro.friendFeet), HEIGHT / outro.viewHeight);
 	if (outro.shot == SHOT_SPACE)
 	{
 		DrawSpaceSky(target, outro.time, t * 130);
@@ -596,7 +701,7 @@ static void DrawOutroSpace(RenderTarget& target, const Outro& outro)
 		p.y += sin(outro.time * 1.7f) * 16 * (1 - k);
 		DrawShipPicture(target, p, 210 - 132 * k, 16 * (1 - in) + 12 * in + sin(outro.time * 1.3f) * 4 - 18 * k, outro.time, 1);
 	}
-	else if (outro.shot == SHOT_HOME || (outro.finished && outro.shot == SHOT_NONE))
+	else if (outro.shot == SHOT_HOME)
 	{
 		const Vector2f MOON = { 640, 660 };
 		const float R = 300;
@@ -619,12 +724,16 @@ static void DrawOutroSpace(RenderTarget& target, const Outro& outro)
 			feet.y -= up;
 			DrawPrincePicture(target, feet, 70 + 78 * hop, outro.time, (hop > 0 && hop < 1) || up > 4, false, min(1.f, hop * 3));
 		}
-
-		// THE END
+	}
+	else if (outro.shot == SHOT_NIGHT)
+		DrawFriendsNight(target, t, outro.time, NIGHT_LIGHT);
+	else if (outro.shot == SHOT_TOGETHER || (outro.finished && outro.shot == SHOT_NONE))
+	{
+		DrawTwoWorlds(target, t, outro.time);
 		float in = clamp((t - THE_END_AT) / 0.9f, 0.f, 1.f);
 		if (in > 0)
 		{
-			Text end = MakeCenteredText(game.titleFont, "THE END", 92, { WIDTH / 2.f, 168 - 14 * (1 - in) }, Faded(SNOW, in));
+			Text end = MakeCenteredText(game.titleFont, "THE END", 92, { WIDTH / 2.f, 150 - 14 * (1 - in) }, Faded(SNOW, in));
 			end.setOutlineThickness(6);
 			end.setOutlineColor(Faded(Color(52, 86, 150), in));
 			target.draw(end);
@@ -708,16 +817,34 @@ static void DrawOutroScreen(RenderTarget& target, const Outro& outro)
 		if (outro.shotTime > 1.0f) DrawKeyHint(target, "SPACE", "JUMP ON", 128, outro.time);
 		break;
 	case SHOT_FLIGHT:
-		DrawOutroLine(target, outro, "OVER THE GIANT MOUNTAINS THEY FLEW...", 0.8f, outro.flightTime * 0.47f);
-		DrawOutroLine(target, outro, "...BACK TO WHERE IT ALL BEGAN.", outro.flightTime * 0.54f, outro.flightTime - 0.2f);
+		DrawOutroLine(target, outro, "OVER THE GIANT MOUNTAINS THEY FLEW...", 0.8f, 4.3f);
+		if (StarsTime() > 0)
+		{
+			const float NIGHT = FLIGHT_STARS_AT - STARS_FADE;   // the night starts here
+			DrawOutroLine(target, outro, "FRIEND|Hold on tight, tiny prince... and look up!", NIGHT + 0.9f, NIGHT + 4.4f);
+			DrawOutroLine(target, outro, "PRINCE|A ship! Like mine, the night I fell.", NIGHT + 5.2f, NIGHT + 8.8f);
+			DrawOutroLine(target, outro, "PRINCE|And a lantern... like the ones that lit my way in the dark.", NIGHT + 11.4f, NIGHT + 15.4f);
+			DrawOutroLine(target, outro, "FRIEND|And that one, tiny prince... that one is us.", NIGHT + 18.8f, NIGHT + 23.2f);
+		}
+		DrawOutroLine(target, outro, "...BACK TO WHERE IT ALL BEGAN.", outro.flightTime + StarsTime() - 2 * STARS_FADE - 2.7f, outro.flightTime + StarsTime() - 2 * STARS_FADE - 0.1f);
 		break;
 	case SHOT_REPAIR:  DrawOutroLine(target, outro, "PRINCE|It works! We fixed it!", REPAIR_COMPLETE_TIME + 0.3f, REPAIR_TIME); break;
 	case SHOT_GOODBYE:
 		DrawOutroLine(target, outro, "PRINCE|Thank you, my friend. I will never forget you.", 0.2f, 3.2f);
-		DrawOutroLine(target, outro, "FRIEND|You were so tiny, and so brave. Now go... fly to the moon!", 3.4f, GOODBYE_TIME - 0.5f);
+		DrawOutroLine(target, outro, "FRIEND|You were so tiny, and so brave. Now go... fly to the moon!", 14.6f, GOODBYE_WALK + 0.2f);
+		DrawOutroLine(target, outro, "PRINCE|This is for you. Lanterns like this one always led me home.", GIFT_WALK + 0.4f, GIFT_GIVE);
+		DrawOutroLine(target, outro, "FRIEND|I will light it every night. Then you can always find me.", GIFT_LIGHT + 0.3f, GIFT_HUG);
 		break;
 	case SHOT_SPACE:   DrawOutroLine(target, outro, "UP, PAST THE STORM AND PAST THE PLANETS...", 0.8f, SPACE_TIME - 1.4f); break;
-	case SHOT_HOME:    DrawOutroLine(target, outro, "...TO A LITTLE MOON, WHERE THE PRINCE IS NOT SO TINY AT ALL.", 0.9f, THE_END_AT - 0.1f); break;
+	case SHOT_HOME:    DrawOutroLine(target, outro, "...TO A LITTLE MOON, WHERE THE PRINCE IS NOT SO TINY AT ALL.", 0.9f, HOME_AGAIN_TIME - 0.5f); break;
+	case SHOT_NIGHT:
+		DrawOutroLine(target, outro, "AND FAR AWAY, ON A WORLD OF SNOW, A LANTERN LIGHTS UP...", 0.8f, 4.8f);
+		DrawOutroLine(target, outro, "FRIEND|Good night, tiny prince.", 5.2f, NIGHT_TIME - 0.6f);
+		break;
+	case SHOT_TOGETHER:
+		DrawOutroLine(target, outro, "EVERY NIGHT THEY LOOK UP, EACH FROM THEIR OWN LITTLE WORLD...", 0.9f, 5.2f);
+		DrawOutroLine(target, outro, "...AND SEE EACH OTHER SHINE.", 5.8f, 9.8f);
+		break;
 	default: break;
 	}
 

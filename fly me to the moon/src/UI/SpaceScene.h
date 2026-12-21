@@ -47,9 +47,9 @@ inline float SpaceHash(int n)
 inline Color SpaceColor(Color c, float alpha) { return Faded(c, alpha); }
 
 // Night sky and twinkling stars. scroll = how far the stars have rushed by.
-inline void DrawSpaceSky(RenderTarget& target, float time, float scroll = 0)
+inline void DrawSpaceSky(RenderTarget& target, float time, float scroll = 0, float alpha = 1)
 {
-	target.draw(MakeVerticalGradient({ (float)WIDTH, (float)HEIGHT }, Color(8, 10, 26), Color(38, 50, 92)));
+	target.draw(MakeVerticalGradient({ (float)WIDTH, (float)HEIGHT }, Faded(Color(8, 10, 26), alpha), Faded(Color(38, 50, 92), alpha)));
 	for (int i = 0; i < 170; i++)
 	{
 		float speed = 0.4f + SpaceHash(i * 7) * 0.8f;
@@ -59,7 +59,7 @@ inline void DrawSpaceSky(RenderTarget& target, float time, float scroll = 0)
 		CircleShape star(r);
 		star.setOrigin({ r, r });
 		star.setPosition({ WIDTH - x, SpaceHash(i * 3) * HEIGHT });
-		star.setFillColor(Color(255, 252, 240, (uint8_t)(230 * twinkle)));
+		star.setFillColor(Color(255, 252, 240, (uint8_t)(230 * twinkle * alpha)));
 		target.draw(star);
 	}
 }
