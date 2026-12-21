@@ -1925,29 +1925,6 @@ static void DrawCaveBeams(RenderTarget& window, float camLeft, float parallax, f
     }
 }
 
-// Mid-distance pine forest silhouettes (parallax 0.45). Taller in Level 2.
-static void DrawForestLayer(RenderTarget& window, const EnvironmentTextures& textures, float camLeft, float giantness)
-{
-    // Far-away trees between the mountains and the play area (small and pale = far)
-    float shelfTop = 495.0f;
-    const float parallax = 0.3f;
-    const float spacing = 230.0f;
-    float shifted = camLeft * parallax;
-    int first = (int)floor(shifted / spacing) - 2;
-    for (int i = first; i < first + (int)(viewW / spacing) + 5; i++)
-    {
-        if (Hash01(i * 13) < 0.35f) continue;   // gaps between the trees
-        float x = i * spacing - shifted + Hash01(i) * 60.0f;
-        float h = (190.0f + Hash01(i * 5) * 90.0f) * (1.0f + giantness * 0.4f);   // even far trees dwarf the prince
-        const ArtImage& tree = (Hash01(i * 3) < 0.5f) ? textures.treeTall : textures.treeBranchy;
-        if (tree.loaded)
-            DrawArtFeet(window, tree, { x, shelfTop + 30.0f }, h, Hash01(i * 17) < 0.5f, Color(175, 195, 225, 230));
-        else
-            DrawTriangle(window, { x - h * 0.3f, shelfTop + 30.0f }, { x + h * 0.3f, shelfTop + 30.0f }, { x, shelfTop + 30.0f - h },
-                Color(150, 170, 200));
-    }
-}
-
 static void DrawSnowfall(RenderTarget& window, const LevelEnvironment& env, float camLeft)
 {
     for (int i = 0; i < 80; i++)
@@ -1998,7 +1975,6 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
     // (no moon in the game sky: the moon is only on the title screen)
     DrawClouds(window, textures, camLeft, env.time);
     DrawMountains(window, textures, camLeft, giant);
-    (void)DrawForestLayer;   // (the far tree row looked like trees floating in the air: not drawn any more)
 
     // Inside the cave the sky is hidden by the artists' cave parallax: the far wall, then rock pillars
     // (only on the part of the screen where the cave is)

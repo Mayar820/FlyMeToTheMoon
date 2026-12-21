@@ -95,13 +95,16 @@ void UpdateTitleScreen(float deltaTime)
 // The title's two lines, left-aligned, letter after letter dropping in
 static void DrawTitleLine(RenderTarget& target, const string& words, unsigned size, Vector2f at, float delay)
 {
-	Text whole(game.titleFont, words, size);
+	float penX = 0;   // where the next letter goes, measured from the font
 	for (int i = 0; i < (int)words.size(); i++)
 	{
+		if (i > 0) penX += game.titleFont.getKerning((char32_t)words[i - 1], (char32_t)words[i], size);
+		float letterX = penX;
+		penX += game.titleFont.getGlyph((char32_t)words[i], size, false).advance;
 		if (words[i] == ' ') continue;
 		float in = EaseOutCubic((titleTime - delay - i * 0.045f) / 0.5f);
 		if (in <= 0) continue;
-		Vector2f p = whole.findCharacterPos(i) + at;
+		Vector2f p = at + Vector2f(letterX, 0);
 		p.y += -34 * (1 - in) + sin(titleTime * 1.4f + p.x * 0.006f) * 4;
 		Text letter(game.titleFont, string(1, words[i]), size);
 		letter.setPosition(p + Vector2f(0, 7));                  // a deep blue shadow
