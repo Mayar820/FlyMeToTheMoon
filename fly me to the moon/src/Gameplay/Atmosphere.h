@@ -512,14 +512,14 @@ static void DrawAtmosphereWorld(RenderTarget& target, const Atmosphere& a, const
 	float left = camera.getCenter().x - camera.getSize().x / 2 - 250;
 	float right = left + camera.getSize().x + 500;
 
-	// Warm light around the lit lanterns: a glow in the air and a pool on the ground
+	// Blue light around the lit lanterns: a glow in the air and a pool on the ground
 	for (const Checkpoint& c : env.checkpoints)
 	{
 		if (!c.isLit || c.position.x < left || c.position.x > right) continue;
 		float flicker = 0.88f + 0.12f * sinf(a.time * 9 + c.position.x) * sinf(a.time * 3.7f + c.position.x * 0.3f);
 		Vector2f lamp = LanternFlame(c);
-		DrawSoftLight(target, lamp, LANTERN_LIGHT_RADIUS * flicker, LANTERN_LIGHT_RADIUS * flicker, Color(255, 185, 105, IsInCave(env, FloatRect(c.position, { 1, 1 })) ? 60 : 22));   // (soft against the bright sky)
-		DrawSoftLight(target, { lamp.x, c.position.y }, 130 * flicker, 24, Color(255, 190, 110, 40));
+		DrawSoftLight(target, lamp, LANTERN_LIGHT_RADIUS * flicker, LANTERN_LIGHT_RADIUS * flicker, Color(70, 165, 255, IsInCave(env, FloatRect(c.position, { 1, 1 })) ? 60 : 22));   // (soft against the bright sky)
+		DrawSoftLight(target, { lamp.x, c.position.y }, 130 * flicker, 24, Color(80, 170, 255, 40));
 	}
 
 	// A lantern just lit: a ring of light and a bright flash
@@ -527,13 +527,13 @@ static void DrawAtmosphereWorld(RenderTarget& target, const Atmosphere& a, const
 	{
 		float k = f.age / 1.4f;
 		float fade = 1 - k;
-		DrawSoftLight(target, f.position, 60 + 240 * k, 60 + 240 * k, Color(255, 220, 150, (uint8_t)(120 * fade * fade)));
+		DrawSoftLight(target, f.position, 60 + 240 * k, 60 + 240 * k, Color(110, 200, 255, (uint8_t)(120 * fade * fade)));
 		CircleShape ring(20 + 150 * (1 - (1 - k) * (1 - k)));
 		ring.setOrigin({ ring.getRadius(), ring.getRadius() });
 		ring.setPosition(f.position);
 		ring.setFillColor(Color::Transparent);
 		ring.setOutlineThickness(3 * fade + 1);
-		ring.setOutlineColor(Color(255, 225, 160, (uint8_t)(200 * fade)));
+		ring.setOutlineColor(Color(130, 215, 255, (uint8_t)(220 * fade)));
 		target.draw(ring, BlendAdd);
 	}
 

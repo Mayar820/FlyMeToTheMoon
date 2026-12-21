@@ -1390,17 +1390,17 @@ static void DrawCheckpoint(RenderTarget& window, const Checkpoint& c, float time
     const ArtImage& lamp = c.isLit ? textures.lampOn : textures.lampOff;
     if (lamp.loaded)
     {
-        // Lit = warm gold, the only warm light in the blue world. (Painted glow, not added light: added light
+        // Lit = strong electric blue, deeper than the sky. (Painted glow, not added light: added light
         // disappears on the bright sky and snow.)
         float flicker = 0.9f + 0.1f * sin(time * 9.0f + b.x);
         if (c.isLit)
         {
-            DrawGlow(window, { b.x, b.y - 92.0f }, 105.0f * flicker, 105.0f * flicker, Color(255, 176, 70, 150), false);
-            DrawGlow(window, { b.x, b.y - 2.0f }, 95.0f * flicker, 13.0f, Color(255, 190, 95, 150), false);   // on the snow
+            DrawGlow(window, { b.x, b.y - 92.0f }, 115.0f * flicker, 115.0f * flicker, Color(0, 110, 255, 215), false);
+            DrawGlow(window, { b.x, b.y - 2.0f }, 100.0f * flicker, 14.0f, Color(20, 130, 255, 190), false);   // on the snow
         }
         DrawArtFeet(window, lamp, { b.x, b.y + 3.0f }, 112.0f);
         if (c.isLit)
-            DrawGlow(window, { b.x, b.y - 92.0f }, 34.0f * flicker, 34.0f * flicker, Color(255, 215, 130, 150));
+            DrawGlow(window, { b.x, b.y - 92.0f }, 36.0f * flicker, 36.0f * flicker, Color(120, 220, 255, 170));
         return;
     }
     DrawBox(window, { b.x - 3.0f, b.y - 90.0f }, { 6.0f, 90.0f }, Color(70, 55, 55));
