@@ -441,6 +441,11 @@ void HandleGameEvent(const Event& event)
 
 	if (key->code == KEY_MENU) ChangeScreen(TITLE_SCREEN);
 
+	// 1, 2, 3: jump to that level
+	if (key->code == Keyboard::Key::Num1) StartLevel(1);
+	if (key->code == Keyboard::Key::Num2) StartLevel(2);
+	if (key->code == Keyboard::Key::Num3) StartLevel(3);
+
 	// F: advance dialogue or interact with a lever / ship part / dialogue zone.
 	if (key->code == Keyboard::Key::F && (dialogue.active || IsNearInteractable(player, env)))
 	{

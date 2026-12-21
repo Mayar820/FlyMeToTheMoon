@@ -74,7 +74,7 @@ constexpr float PRINCE_W = 28.0f;
 constexpr float PRINCE_H = 40.0f;   // (the lowest tunnel is 52 high)
 constexpr float PRINCE_DRAW_HEIGHT = 46.0f;   // how tall his sprite is drawn
 const float TREE_SCALE = 1.35f;           // all trees (about 9 to 13 times the prince's height)
-const float FRIEND_SCALE = 2.6f;          // the friend in Level 1 (about 3 times the prince's height)
+const float FRIEND_SCALE = 3.1f;          // the friend in Level 1 (more than 3 times the prince's height)
 
 // Window / world sizes
 const float SCREEN_W = 800.0f;
@@ -96,7 +96,7 @@ const Color PAL_SNOW = Color(0xF6, 0xF8, 0xF8); // #F6F8F8 snow
 
 // Size of the friend when it comes back in Level 3 and carries the prince (ride size).
 // Change this one number when the artists' friend sprite arrives.
-const float FRIEND_RIDE_SCALE = 2.2f;
+const float FRIEND_RIDE_SCALE = 2.7f;
 
 // 1. Kinds of static blocks
 enum class BlockType
@@ -233,7 +233,8 @@ struct Checkpoint
     Vector2f position;       // bottom-centre of the lantern post
     bool isLit = false;
 
-    FloatRect getBounds() const { return FloatRect({ position.x - 30.0f, position.y - 120.0f }, { 60.0f, 120.0f }); }
+    // tall: passing over it with a jump lights it too
+    FloatRect getBounds() const { return FloatRect({ position.x - 30.0f, position.y - 260.0f }, { 60.0f, 265.0f }); }
 };
 
 // 8. The three ship parts

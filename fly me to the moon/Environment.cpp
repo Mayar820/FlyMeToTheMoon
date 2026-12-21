@@ -330,8 +330,8 @@ static void BuildLevel2(LevelEnvironment& env)
     AddTree(env, o + 2520.0f, 230.0f, DecorType::TreeBranchy, 1.3f);
     AddTree(env, o + 2900.0f, 230.0f, DecorType::TreeTall, 1.4f, true);
 
-    // Background beat: the friend glimpsed far away
-    AddDecor(env, o + 3020.0f, 230.0f, DecorType::Friend, 0.45f);
+    // The friend waits at the end of the cliff (always bigger than the prince)
+    AddDecor(env, o + 3020.0f, 230.0f, DecorType::Friend, 2.1f);
 }
 
 // ============================================================
@@ -344,7 +344,7 @@ static void BuildLevel3(LevelEnvironment& env)
 
     // Drop down from the mountain cliff onto the run-up ground
     AddGround(env, o + 0.0f, 460.0f, 700.0f);
-    // (no lantern in this level: whoever is caught goes back to the lantern of Level 2)
+    AddCheckpoint(env, o + 120.0f, 460.0f);           // the only lantern of this level: whoever is caught starts the chase again
     AddTrees(env, o + 260.0f, o + 640.0f, 460.0f);
 
     // The ice beast: spawns on the left and moves right at a fixed speed (no AI)
@@ -1390,12 +1390,17 @@ static void DrawCheckpoint(RenderTarget& window, const Checkpoint& c, float time
     const ArtImage& lamp = c.isLit ? textures.lampOn : textures.lampOff;
     if (lamp.loaded)
     {
-        if (c.isLit)   // light around the lamp (added light)
+        // Lit = warm gold, the only warm light in the blue world. (Painted glow, not added light: added light
+        // disappears on the bright sky and snow.)
+        float flicker = 0.9f + 0.1f * sin(time * 9.0f + b.x);
+        if (c.isLit)
         {
-            float flicker = 0.85f + 0.15f * sin(time * 9.0f + b.x);
-            DrawGlow(window, { b.x, b.y - 92.0f }, 70.0f * flicker, 70.0f * flicker, Color(120, 210, 255, 45));
+            DrawGlow(window, { b.x, b.y - 92.0f }, 105.0f * flicker, 105.0f * flicker, Color(255, 176, 70, 150), false);
+            DrawGlow(window, { b.x, b.y - 2.0f }, 95.0f * flicker, 13.0f, Color(255, 190, 95, 150), false);   // on the snow
         }
         DrawArtFeet(window, lamp, { b.x, b.y + 3.0f }, 112.0f);
+        if (c.isLit)
+            DrawGlow(window, { b.x, b.y - 92.0f }, 34.0f * flicker, 34.0f * flicker, Color(255, 215, 130, 150));
         return;
     }
     DrawBox(window, { b.x - 3.0f, b.y - 90.0f }, { 6.0f, 90.0f }, Color(70, 55, 55));
@@ -1834,7 +1839,7 @@ static void DrawSky(RenderTarget& window, const EnvironmentTextures& textures, f
             MixColor(Color(93, 160, 199), Color(170, 226, 254), t));
     }
     if (textures.sky.loaded)
-        DrawParallaxLayer(window, textures.sky, camLeft + time * 160.0f, 0.03f, SCREEN_H / textures.sky.texture.getSize().y, 0.0f, 0.0f, viewW);
+        DrawParallaxLayer(window, textures.sky, camLeft + time * 110.0f, 0.06f, SCREEN_H / textures.sky.texture.getSize().y, 0.0f, 0.0f, viewW);
 }
 
 static void DrawClouds(RenderTarget& window, const EnvironmentTextures& textures, float camLeft, float time)
@@ -1843,7 +1848,7 @@ static void DrawClouds(RenderTarget& window, const EnvironmentTextures& textures
     for (int i = 0; i < 3; i++)
     {
         // distance = speed x time, plus a tiny bit of camera parallax; fmod wraps it around
-        float x = fmod(i * 480.0f - camLeft * (0.03f + i * 0.01f) + time * (8.0f + i * 4.0f), span);
+        float x = fmod(i * 480.0f - camLeft * (0.09f + i * 0.03f) + time * (8.0f + i * 4.0f), span);
         if (x < 0.0f) x += span;
         x -= 450.0f;
         float y = 20.0f + (i % 3) * 50.0f;
@@ -1875,11 +1880,11 @@ static void DrawMountains(RenderTarget& window, const EnvironmentTextures& textu
     // In Level 2 a third, much bigger and closer range fades in: "you are tiny".
     if (textures.mountains.loaded && textures.farPeaks.loaded)
     {
-        DrawParallaxLayer(window, textures.farPeaks, camLeft + 260.0f, 0.07f, 0.80f, 138.0f, 0.0f, viewW);
+        DrawParallaxLayer(window, textures.farPeaks, camLeft + 260.0f, 0.15f, 0.80f, 138.0f, 0.0f, viewW);
         DrawFade(window, 0.0f, 250.0f, viewW, 560.0f, Color(196, 214, 246, 0), Color(196, 214, 246, 190), false);   // air between the ranges
-        DrawParallaxLayer(window, textures.mountains, camLeft, 0.16f, 0.85f, 150.0f, 0.0f, viewW);
+        DrawParallaxLayer(window, textures.mountains, camLeft, 0.34f, 0.85f, 150.0f, 0.0f, viewW);
         if (giantness > 0.01f)
-            DrawParallaxLayer(window, textures.mountains, camLeft + 700.0f, 0.27f, 1.30f, -40.0f, 0.0f, viewW,
+            DrawParallaxLayer(window, textures.mountains, camLeft + 700.0f, 0.55f, 1.30f, -40.0f, 0.0f, viewW,
                 Color(232, 236, 255, (uint8_t)(255 * giantness)));
         DrawFade(window, 0.0f, 380.0f, viewW, SCREEN_H, Color(214, 224, 248, 0), Color(214, 224, 248, 205), false);   // snowy haze at their feet
         return;
@@ -1986,12 +1991,12 @@ void DrawEnvironment(RenderTarget& window, const View& camera, const LevelEnviro
         // Four layers at four distances: the sky (drawn above) shows through the holes of the far wall, then
         // the rock pillars, then the rocks close to the player. Beams of light fall between them.
         const float s = 0.777f;   // the painted floor line sits at the real floor (y 505)
-        DrawParallaxLayer(window, textures.caveBack, camLeft, 0.10f, s, 0.0f, caveX0, caveX1);
-        DrawCaveBeams(window, camLeft, 0.18f, caveX0, caveX1, env.time, 1.0f);
-        DrawParallaxLayer(window, textures.cavePillars, camLeft, 0.30f, s, 0.0f, caveX0, caveX1);
-        DrawCaveBeams(window, camLeft + 500.0f, 0.38f, caveX0, caveX1, env.time + 9.0f, 0.55f);
+        DrawParallaxLayer(window, textures.caveBack, camLeft, 0.18f, s, 0.0f, caveX0, caveX1);
+        DrawCaveBeams(window, camLeft, 0.30f, caveX0, caveX1, env.time, 1.0f);
+        DrawParallaxLayer(window, textures.cavePillars, camLeft, 0.45f, s, 0.0f, caveX0, caveX1);
+        DrawCaveBeams(window, camLeft + 500.0f, 0.55f, caveX0, caveX1, env.time + 9.0f, 0.55f);
         DrawFade(window, caveX0, 330.0f, caveX1, 505.0f, Color(70, 110, 170, 0), Color(70, 110, 170, 120), false);   // cold mist
-        DrawParallaxLayer(window, textures.caveMounds, camLeft, 0.48f, s, 430.0f * s, caveX0, caveX1);
+        DrawParallaxLayer(window, textures.caveMounds, camLeft, 0.70f, s, 430.0f * s, caveX0, caveX1);
         DrawFade(window, caveX0, 0.0f, caveX1, 240.0f, Color(20, 8, 40, 190), Color(20, 8, 40, 0), false);
 
         // Daylight reaches in from the exit: the closer to the snow, the brighter the cave

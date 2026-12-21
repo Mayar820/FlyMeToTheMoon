@@ -154,8 +154,8 @@ static Vector2f PathPoint(const Outro& outro, float t)   // t in 0..1 along the 
 // Where the prince sits when riding (on top of the friend's back)
 static Vector2f RiderPos(Vector2f friendFeet)
 {
-	// (it flies to the left, so its back is on the right of its feet)
-	return { friendFeet.x + 12 - PRINCE_W / 2, friendFeet.y - 41 * FRIEND_RIDE_SCALE - (PRINCE_H - 6) };
+	// (it flies to the left, so he sits on its head, behind the crown)
+	return { friendFeet.x - 7 - PRINCE_W / 2, friendFeet.y - 40 * FRIEND_RIDE_SCALE - (PRINCE_H - 6) };
 }
 
 static float ViewWidth(float viewHeight)
