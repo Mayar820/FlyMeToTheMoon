@@ -4,11 +4,12 @@
 #include "../UI/SpaceScene.h"
 #include "../UI/UiStyle.h"
 #include "../../Environment.h"   // the friend
+#include <algorithm>
 #include <cmath>
 
 // Menu items, in the order they appear on screen
-enum MenuItem { MENU_START, MENU_CREDITS, MENU_QUIT };
-const int MENU_COUNT = 3;
+enum MenuItem { MENU_START, MENU_SETTINGS, MENU_CREDITS, MENU_QUIT };
+const int MENU_COUNT = 4;
 
 // This screen's data ("static" = only this file can see it)
 static EnvironmentTextures menuArt;   // only the friend and the soft glow are used here
@@ -16,6 +17,24 @@ static bool menuArtLoaded = false;
 static MenuButton buttons[MENU_COUNT];
 static int selected = 0;
 static float titleTime = 0;   // drives every movement on this screen
+
+// ---- Settings panel (opens over the menu) ----
+enum SettingsRow { ROW_MUSIC, ROW_SFX, ROW_FULLSCREEN, ROW_BACK };
+const int ROW_COUNT = 4;
+static bool settingsOpen = false;
+static float settingsShown = 0;      // 0 = hidden, 1 = fully open (eased in and out)
+static int settingsRow = 0;
+static int draggingRow = -1;         // the slider being dragged with the mouse (-1 = none)
+static float sfxPreviewWait = 0;     // so dragging the effects slider doesn't play 60 sounds a second
+static MenuButton backButton;
+
+const Vector2f PANEL_POS = { 340, 130 };
+const Vector2f PANEL_SIZE = { 600, 470 };
+const float ROW_Y[ROW_COUNT] = { 270, 345, 420, 525 };   // middle of each row
+const float LABEL_X = 395;
+const float TRACK_X = 610;           // left end of the sliders
+const float TRACK_W = 230;
+const float TRACK_H = 12;
 
 
 static void Select(int index)
@@ -25,8 +44,232 @@ static void Select(int index)
 		buttons[i].selected = (i == selected);
 }
 
+// ---------- Settings ----------
+
+static void SelectRow(int row)
+{
+	settingsRow = (row + ROW_COUNT) % ROW_COUNT;
+	backButton.selected = (settingsRow == ROW_BACK);
+}
+
+static void OpenSettings()
+{
+	settingsOpen = true;
+	draggingRow = -1;
+	SelectRow(ROW_MUSIC);
+}
+
+static void CloseSettings()
+{
+	settingsOpen = false;
+	draggingRow = -1;
+	SaveSettings();
+}
+
+static float SliderValue(int row)
+{
+	return row == ROW_MUSIC ? game.audio.musicVolume : game.audio.sfxVolume;
+}
+
+// value01: 0 = silent, 1 = full. Kept in steps of 5.
+static void SetSlider(int row, float value01)
+{
+	value01 = clamp(round(value01 * 20) / 20.f, 0.f, 1.f);
+	if (row == ROW_MUSIC)
+		SetMusicVolume(game.audio, value01);   // the menu song changes while you listen
+	else if (row == ROW_SFX && value01 != game.audio.sfxVolume)
+	{
+		SetSfxVolume(game.audio, value01);
+		if (sfxPreviewWait <= 0)               // a small chime, so you hear the new loudness
+		{
+			PlayCheckpointSound(game.audio);
+			sfxPreviewWait = 0.22f;
+		}
+	}
+}
+
+static void ToggleFullscreen()
+{
+	game.fullscreen = !game.fullscreen;
+	game.windowModeChanged = true;   // Game.cpp makes the new window at the end of this frame
+	SaveSettings();
+}
+
+static FloatRect SliderArea(int row)   // a little bigger than the track, so it is easy to grab
+{
+	return FloatRect({ TRACK_X - 14, ROW_Y[row] - 24 }, { TRACK_W + 28, 48 });
+}
+
+static FloatRect RowArea(int row)
+{
+	return FloatRect({ PANEL_POS.x + 24, ROW_Y[row] - 32 }, { PANEL_SIZE.x - 48, 64 });
+}
+
+static void HandleSettingsEvent(const Event& event)
+{
+	if (const auto* key = event.getIf<Event::KeyPressed>())
+	{
+		Keyboard::Key k = key->code;
+		if (k == Keyboard::Key::Up || k == Keyboard::Key::W) SelectRow(settingsRow - 1);
+		else if (k == Keyboard::Key::Down || k == Keyboard::Key::S) SelectRow(settingsRow + 1);
+		else if (k == Keyboard::Key::Left || k == Keyboard::Key::Right || k == Keyboard::Key::A || k == Keyboard::Key::D)
+		{
+			float step = (k == Keyboard::Key::Left || k == Keyboard::Key::A) ? -0.1f : 0.1f;
+			if (settingsRow == ROW_MUSIC || settingsRow == ROW_SFX) SetSlider(settingsRow, SliderValue(settingsRow) + step);
+			else if (settingsRow == ROW_FULLSCREEN) ToggleFullscreen();
+		}
+		else if (k == Keyboard::Key::Enter || k == Keyboard::Key::Space)
+		{
+			if (settingsRow == ROW_FULLSCREEN) ToggleFullscreen();
+			else if (settingsRow == ROW_BACK) CloseSettings();
+		}
+		else if (k == Keyboard::Key::Escape) CloseSettings();
+	}
+	else if (const auto* move = event.getIf<Event::MouseMoved>())
+	{
+		Vector2f mouse((float)move->position.x, (float)move->position.y);
+		if (draggingRow >= 0)
+			SetSlider(draggingRow, (mouse.x - TRACK_X) / TRACK_W);
+		else
+		{
+			for (int r = 0; r < ROW_COUNT - 1; r++)
+				if (RowArea(r).contains(mouse) && r != settingsRow) SelectRow(r);
+			if (IsInsideButton(backButton, mouse) && settingsRow != ROW_BACK) SelectRow(ROW_BACK);
+		}
+	}
+	else if (const auto* click = event.getIf<Event::MouseButtonPressed>())
+	{
+		if (click->button != Mouse::Button::Left) return;
+		Vector2f mouse((float)click->position.x, (float)click->position.y);
+		for (int r : { ROW_MUSIC, ROW_SFX })
+		{
+			if (SliderArea(r).contains(mouse))
+			{
+				SelectRow(r);
+				draggingRow = r;
+				SetSlider(r, (mouse.x - TRACK_X) / TRACK_W);
+			}
+		}
+		if (RowArea(ROW_FULLSCREEN).contains(mouse)) ToggleFullscreen();
+		else if (IsInsideButton(backButton, mouse)) CloseSettings();
+		else if (!FloatRect(PANEL_POS, PANEL_SIZE).contains(mouse)) CloseSettings();   // click outside = close
+	}
+	else if (const auto* release = event.getIf<Event::MouseButtonReleased>())
+	{
+		if (release->button == Mouse::Button::Left && draggingRow >= 0)
+		{
+			draggingRow = -1;
+			SaveSettings();
+		}
+	}
+}
+
+// Text whose left end is at x and whose middle is at y
+static void DrawLeftText(RenderTarget& target, const string& words, unsigned size, Vector2f leftMiddle, Color color)
+{
+	Text text(game.uiFont, words, size);
+	FloatRect b = text.getLocalBounds();
+	text.setOrigin({ b.position.x, b.position.y + b.size.y / 2 });
+	text.setPosition(leftMiddle);
+	text.setFillColor(color);
+	target.draw(text);
+}
+
+static void DrawSlider(RenderTarget& target, float y, float value01, bool selected, float a)
+{
+	ConvexShape track = MakeRoundedRect({ TRACK_X, y - TRACK_H / 2 }, { TRACK_W, TRACK_H }, TRACK_H / 2);
+	track.setFillColor(Faded(NAVY, a));
+	track.setOutlineThickness(2);
+	track.setOutlineColor(Faded(SLATE, a));
+	target.draw(track);
+	if (value01 > 0.01f)
+	{
+		ConvexShape fill = MakeRoundedRect({ TRACK_X, y - TRACK_H / 2 }, { max(TRACK_H, TRACK_W * value01), TRACK_H }, TRACK_H / 2);
+		fill.setFillColor(Faded(selected ? AMBER : SKY, a));
+		target.draw(fill);
+	}
+	float knobR = selected ? 15.f : 13.f;
+	CircleShape knob(knobR);
+	knob.setOrigin({ knobR, knobR });
+	knob.setPosition({ TRACK_X + TRACK_W * value01, y });
+	knob.setFillColor(Faded(SNOW, a));
+	knob.setOutlineThickness(3);
+	knob.setOutlineColor(Faded(selected ? AMBER : SKY, a));
+	target.draw(knob);
+	target.draw(MakeCenteredText(game.uiFont, to_string((int)round(value01 * 100)), SMALL_SIZE + 2, { TRACK_X + TRACK_W + 52, y }, Faded(SNOW, a)));
+}
+
+static void DrawSwitch(RenderTarget& target, float y, bool on, bool selected, float a)
+{
+	const Vector2f size = { 92, 40 };
+	const Vector2f pos = { TRACK_X, y - size.y / 2 };
+	ConvexShape back = MakeRoundedRect(pos, size, size.y / 2);
+	back.setFillColor(Faded(on ? (selected ? AMBER : BLUE) : NAVY, a));
+	back.setOutlineThickness(2);
+	back.setOutlineColor(Faded(selected ? AMBER : SLATE, a));
+	target.draw(back);
+	CircleShape knob(15);
+	knob.setOrigin({ 15, 15 });
+	knob.setPosition({ on ? pos.x + size.x - 20 : pos.x + 20, y });
+	knob.setFillColor(Faded(SNOW, a));
+	target.draw(knob);
+	DrawLeftText(target, on ? "ON" : "OFF", SMALL_SIZE + 2, { pos.x + size.x + 22, y }, Faded(SNOW, a));
+}
+
+static void DrawSettings(RenderTarget& target)
+{
+	float a = EaseOutCubic(settingsShown);
+	if (a <= 0.01f) return;
+
+	RectangleShape dim({ (float)WIDTH, (float)HEIGHT });
+	dim.setFillColor(Color(6, 8, 24, (uint8_t)(160 * a)));
+	target.draw(dim);
+
+	// The panel rises a little as it opens; everything inside moves with it
+	View view = UiView();
+	view.move({ 0, -(1 - a) * 30 });
+	target.setView(view);
+
+	ConvexShape panel = MakeRoundedRect(PANEL_POS, PANEL_SIZE, 26);
+	panel.setFillColor(Faded(Color(28, 36, 66, 240), a));
+	panel.setOutlineThickness(3);
+	panel.setOutlineColor(Faded(SKY, a));
+	target.draw(panel);
+
+	Text title = MakeCenteredText(game.titleFont, "SETTINGS", HEADING_SIZE + 8, { PANEL_POS.x + PANEL_SIZE.x / 2, 185 }, Faded(SNOW, a));
+	title.setOutlineThickness(4);
+	title.setOutlineColor(Faded(Color(52, 86, 150), a));
+	target.draw(title);
+
+	const char* labels[3] = { "MUSIC", "SOUND EFFECTS", "FULLSCREEN" };
+	for (int r = 0; r < 3; r++)
+	{
+		bool sel = (settingsRow == r);
+		if (sel)
+		{
+			ConvexShape glow = MakeRoundedRect(RowArea(r).position, RowArea(r).size, 16);
+			glow.setFillColor(Faded(Color(69, 137, 192, 60), a));
+			target.draw(glow);
+		}
+		DrawLeftText(target, labels[r], SMALL_SIZE + 4, { LABEL_X, ROW_Y[r] }, Faded(sel ? AMBER : SNOW, a));
+		if (r == ROW_FULLSCREEN) DrawSwitch(target, ROW_Y[r], game.fullscreen, sel, a);
+		else DrawSlider(target, ROW_Y[r], SliderValue(r), sel, a);
+	}
+
+	if (a > 0.6f) DrawMenuButton(target, backButton, game.uiFont);
+
+	target.draw(MakeCenteredText(game.uiFont, "ARROWS  TO CHANGE     ESC  TO GO BACK", 15, { PANEL_POS.x + PANEL_SIZE.x / 2, 578 }, Faded(Color(150, 168, 205), a)));
+	target.setView(UiView());
+}
+
+
 static void Press(int item)
 {
+	if (item == MENU_SETTINGS)
+	{
+		OpenSettings();
+		return;
+	}
 	if (item == MENU_START)
 	{
 		ResetParts();
@@ -46,15 +289,25 @@ void StartTitleScreen()
 	}
 	titleTime = 0;
 
-	const char* labels[MENU_COUNT] = { "START", "CREDITS", "QUIT" };
+	const char* labels[MENU_COUNT] = { "START", "SETTINGS", "CREDITS", "QUIT" };
 	for (int i = 0; i < MENU_COUNT; i++)
-		buttons[i] = CreateMenuButton(labels[i], { 258, 432.f + i * 88 }, { 330, 78 });
+		buttons[i] = CreateMenuButton(labels[i], { 258, 404.f + i * 74 }, { 320, 64 });
+	backButton = CreateMenuButton("BACK", { PANEL_POS.x + PANEL_SIZE.x / 2, ROW_Y[ROW_BACK] }, { 240, 60 });
 
+	settingsOpen = false;
+	settingsShown = 0;
 	Select(0);
 }
 
 void HandleTitleEvent(const Event& event)
 {
+	if (settingsOpen)
+	{
+		HandleSettingsEvent(event);
+		return;
+	}
+	if (settingsShown > 0.05f) return;   // still closing
+
 	if (const auto* key = event.getIf<Event::KeyPressed>())
 	{
 		if (key->code == Keyboard::Key::Up || key->code == Keyboard::Key::W) Select(selected - 1);
@@ -87,6 +340,11 @@ void UpdateTitleScreen(float deltaTime)
 	titleTime += deltaTime;
 	for (int i = 0; i < MENU_COUNT; i++)
 		UpdateMenuButton(buttons[i], deltaTime);
+
+	// The settings panel opens in 0.3 s and closes in 0.2 s
+	settingsShown = settingsOpen ? min(1.f, settingsShown + deltaTime / 0.3f) : max(0.f, settingsShown - deltaTime / 0.2f);
+	UpdateMenuButton(backButton, deltaTime);
+	sfxPreviewWait -= deltaTime;
 
 	// Fade the menu song in and any gameplay/ending song out while we are on the title.
 	UpdateAudio(game.audio, deltaTime, false, false, false, false);
@@ -181,4 +439,6 @@ void DrawTitleScreen(RenderTarget& target)
 	}
 
 	target.draw(MakeCenteredText(game.uiFont, "ARROWS  TO CHOOSE     ENTER  TO START", 15, { 258, 690 }, Faded(Color(150, 168, 205), late)));
+
+	DrawSettings(target);
 }

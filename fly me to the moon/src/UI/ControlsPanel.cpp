@@ -15,7 +15,7 @@ struct ControlCard
 };
 
 static const ControlCard CARDS[3] = {
-	{ "RUN",         { "A", "D" },           "or the arrow keys" },
+	{ "RUN",         { "<", ">" },           "the left and right arrow keys" },
 	{ "JUMP",        { "SPACE", nullptr },   "over gaps, rocks and spikes" },
 	{ "PUSH, PULL",  { "E", nullptr },       "walk into a rock to push it.\nhold E and walk away to pull" },
 };
@@ -89,6 +89,24 @@ static void DrawKey(RenderTarget& target, const Font& font, const char* label, V
 	face.setOutlineColor(Faded(FROST, alpha));
 	target.draw(face);
 
+	// "<" and ">" are the arrow keys: draw a real arrow instead of a letter
+	const string name = label;
+	if (name == "<" || name == ">")
+	{
+		const float dir = (name == "<") ? -1.f : 1.f;
+		const Vector2f c = topLeft + Vector2f(width, KEY_HEIGHT) / 2.f;
+		ConvexShape head(3);                               // the triangle
+		head.setPoint(0, c + Vector2f(dir * 13, 0));       // tip
+		head.setPoint(1, c + Vector2f(dir * 1, -11));
+		head.setPoint(2, c + Vector2f(dir * 1, 11));
+		head.setFillColor(Faded(NAVY, alpha));
+		target.draw(head);
+		RectangleShape stem({ 14, 10 });                   // the line behind it
+		stem.setPosition({ dir > 0 ? c.x - 12 : c.x - 2, c.y - 5 });
+		stem.setFillColor(Faded(NAVY, alpha));
+		target.draw(stem);
+		return;
+	}
 	target.draw(MakeCenteredText(font, label, SMALL_SIZE + 2, topLeft + Vector2f(width, KEY_HEIGHT) / 2.f, Faded(NAVY, alpha)));
 }
 
