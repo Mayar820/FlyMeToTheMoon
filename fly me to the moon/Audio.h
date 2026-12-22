@@ -15,6 +15,10 @@ struct GameAudio
 {
     MusicState musicState = MusicState::MenuIntro;
 
+    // Player settings (Settings in the main menu), 0 to 1
+    float musicVolume = 1.0f;
+    float sfxVolume = 1.0f;
+
     // --- Menu & Intro song ("Great Fairy Fountain") ---
     sf::Music beginSongMusic;
     bool beginSongLoaded = false;
@@ -164,6 +168,10 @@ struct GameAudio
 };
 
 void InitAudio(GameAudio& audio);
+
+// Settings: 0 = silent, 1 = full volume
+void SetMusicVolume(GameAudio& audio, float volume01);
+void SetSfxVolume(GameAudio& audio, float volume01);
 void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool onIce, bool isDragging,
                  float fireWallIntensity = 0.0f,
                  float frozenFriendIntensity = 0.0f,

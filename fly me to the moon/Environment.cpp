@@ -475,6 +475,9 @@ static bool HitsSolid(const LevelEnvironment& env, const FloatRect& box, int ign
     return false;
 }
 
+// How far the ice on the friend's wing can be pulled (it is free after 40 px)
+const float FRIEND_ICE_PULL_RANGE = 60.0f;
+
 float MovePushable(LevelEnvironment& env, int index, float dx)
 {
     if (index < 0 || index >= (int)env.pushables.size() || dx == 0.0f) return 0.0f;
@@ -489,6 +492,11 @@ float MovePushable(LevelEnvironment& env, int index, float dx)
         float s = min(1.0f, remaining) * step;
         // The ice on the friend's wing only comes off to the left: it can be pulled, not pushed into the friend
         if (index == env.friendCrystalIndex && !env.friendFreed && s > 0.0f) break;
+        // ...and only a short way: it can't be dragged along to the exit, so the player
+        // has to leave it and climb the rock step to go on
+        if (index == env.friendCrystalIndex &&
+            (obj.position.x + s < env.friendCrystalStartX - FRIEND_ICE_PULL_RANGE ||
+             obj.position.x + s > env.friendCrystalStartX)) break;
         FloatRect next({ obj.position.x + s, obj.position.y }, obj.size);
         if (HitsSolid(env, next, index)) break;
         obj.position.x += s;

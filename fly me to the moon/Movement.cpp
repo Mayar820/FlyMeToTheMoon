@@ -147,13 +147,13 @@ void UpdatePlayer(Player& player, LevelEnvironment& env, GameAudio& audio, float
         }
     }
 
-    // 1. Horizontal input (A/D or Left/Right)
+    // 1. Horizontal input (Left/Right arrows only)
     float dir = 0.f;
     if (canAct)
     {
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
             dir -= 1.f;
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
             dir += 1.f;
     }
 

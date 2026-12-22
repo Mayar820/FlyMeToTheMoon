@@ -4,6 +4,26 @@
 #include <ctime>
 #include <iostream>
 
+// The player's settings (0 = silent, 1 = full). Every volume below is multiplied by one of these.
+static float musicScale = 1.0f;   // the three songs
+static float sfxScale = 1.0f;     // everything else: effects, footsteps, wind, loops
+
+void SetMusicVolume(GameAudio& audio, float volume01)
+{
+    musicScale = std::clamp(volume01, 0.0f, 1.0f);
+    audio.musicVolume = musicScale;
+    // Songs that are playing change right away (UpdateAudio also re-applies it every frame)
+    audio.beginSongMusic.setVolume(audio.currentBeginSongVol * musicScale);
+    audio.gameplaySongMusic.setVolume(audio.currentGameplaySongVol * musicScale);
+    audio.endSongMusic.setVolume(audio.currentEndSongVol * musicScale);
+}
+
+void SetSfxVolume(GameAudio& audio, float volume01)
+{
+    sfxScale = std::clamp(volume01, 0.0f, 1.0f);
+    audio.sfxVolume = sfxScale;
+}
+
 // Moves a volume smoothly toward a target without overshooting it
 static float MoveTowards(float current, float target, float maxStep)
 {
@@ -27,7 +47,7 @@ static bool LoadLoopTrack(sf::Music& music, const std::string& path, float start
     if (music.openFromFile(path))
     {
         music.setLooping(true);
-        music.setVolume(startVolume);
+        music.setVolume((startVolume) * sfxScale);
         music.play();
         return true;
     }
@@ -52,7 +72,7 @@ static void LoadLoopingSfx(sf::SoundBuffer& buffer, std::optional<sf::Sound>& so
     {
         sound.emplace(buffer);
         sound->setLooping(true);
-        sound->setVolume(0.0f);
+        sound->setVolume((0.0f) * sfxScale);
     }
     else
     {
@@ -70,7 +90,7 @@ static void UpdateLoopingSfx(std::optional<sf::Sound>& sound, float& currentVol,
     float clamped = std::clamp(intensity, 0.0f, 1.0f);
     float targetVol = clamped * maxVol;
     currentVol = MoveTowards(currentVol, targetVol, fadeSpeed * dt);
-    sound->setVolume(currentVol);
+    sound->setVolume((currentVol) * sfxScale);
 
     if (clamped > 0.01f && sound->getStatus() != sf::Sound::Status::Playing)
         sound->play();
@@ -106,7 +126,7 @@ static void PlayNextVariant(std::optional<sf::Sound> sounds[], int count, int& n
 
     sf::Sound& sound = *sounds[nextIndex];
     sound.setPitch(RandomRange(minPitch, maxPitch));
-    sound.setVolume(volume);
+    sound.setVolume((volume) * sfxScale);
     sound.play();
 
     nextIndex = (nextIndex + 1) % count;
@@ -122,7 +142,7 @@ void InitAudio(GameAudio& audio)
     if (audio.beginSongMusic.openFromFile(folder + "BeginningSong.mp3"))
     {
         audio.beginSongMusic.setLooping(true);
-        audio.beginSongMusic.setVolume(0.0f);
+        audio.beginSongMusic.setVolume((0.0f) * musicScale);
         audio.beginSongLoaded = true;
     }
     else
@@ -134,7 +154,7 @@ void InitAudio(GameAudio& audio)
     if (audio.gameplaySongMusic.openFromFile(folder + "Background.mp3"))
     {
         audio.gameplaySongMusic.setLooping(true);
-        audio.gameplaySongMusic.setVolume(0.0f);
+        audio.gameplaySongMusic.setVolume((0.0f) * musicScale);
         audio.gameplaySongLoaded = true;
     }
     else
@@ -150,7 +170,7 @@ void InitAudio(GameAudio& audio)
     if (audio.endSongMusic.openFromFile(folder + "EndSong.mp3"))
     {
         audio.endSongMusic.setLooping(false);
-        audio.endSongMusic.setVolume(0.0f);
+        audio.endSongMusic.setVolume((0.0f) * musicScale);
         audio.endSongLoaded = true;
     }
     else
@@ -162,7 +182,7 @@ void InitAudio(GameAudio& audio)
     if (audio.friendFlightMusic.openFromFile(folder + "FriendFlight.mp3"))
     {
         audio.friendFlightMusic.setLooping(true);
-        audio.friendFlightMusic.setVolume(0.0f);
+        audio.friendFlightMusic.setVolume((0.0f) * sfxScale);
         audio.friendFlightLoaded = true;
     }
     else
@@ -180,8 +200,8 @@ void InitAudio(GameAudio& audio)
     {
         audio.enemyFlightSounds[0].emplace(audio.enemyFlightBuffer);
         audio.enemyFlightSounds[1].emplace(audio.enemyFlightBuffer);
-        audio.enemyFlightSounds[0]->setVolume(0.0f);
-        audio.enemyFlightSounds[1]->setVolume(0.0f);
+        audio.enemyFlightSounds[0]->setVolume((0.0f) * sfxScale);
+        audio.enemyFlightSounds[1]->setVolume((0.0f) * sfxScale);
     }
     else
     {
@@ -247,7 +267,7 @@ void StartMenuMusic(GameAudio& audio)
     if (audio.beginSongLoaded && audio.beginSongMusic.getStatus() != sf::Music::Status::Playing)
     {
         audio.currentBeginSongVol = 0.0f;
-        audio.beginSongMusic.setVolume(0.0f);
+        audio.beginSongMusic.setVolume((0.0f) * musicScale);
         audio.beginSongMusic.play();
     }
 }
@@ -259,7 +279,7 @@ void StartGameplayMusic(GameAudio& audio)
     if (audio.gameplaySongLoaded && audio.gameplaySongMusic.getStatus() != sf::Music::Status::Playing)
     {
         audio.currentGameplaySongVol = 0.0f;
-        audio.gameplaySongMusic.setVolume(0.0f);
+        audio.gameplaySongMusic.setVolume((0.0f) * musicScale);
         audio.gameplaySongMusic.play();
     }
 }
@@ -280,7 +300,7 @@ void StartEndSong(GameAudio& audio)
         // so the song is heard the moment the prince lands on his friend's back.
         audio.currentEndSongVol = audio.targetEndSongVol;
         audio.endSongMusic.stop();
-        audio.endSongMusic.setVolume(audio.currentEndSongVol);
+        audio.endSongMusic.setVolume((audio.currentEndSongVol) * musicScale);
         audio.endSongMusic.play();
         audio.endSongMusic.setPlayingOffset(sf::seconds(END_SONG_STARTS_AT));
     }
@@ -295,7 +315,7 @@ void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool o
     {
         float targetBegin = (audio.musicState == MusicState::MenuIntro) ? audio.targetBeginSongVol : 0.0f;
         audio.currentBeginSongVol = MoveTowards(audio.currentBeginSongVol, targetBegin, audio.beginSongFadeSpeed * dt);
-        audio.beginSongMusic.setVolume(audio.currentBeginSongVol);
+        audio.beginSongMusic.setVolume((audio.currentBeginSongVol) * musicScale);
 
         if (audio.musicState != MusicState::MenuIntro &&
             audio.currentBeginSongVol <= 0.01f &&
@@ -312,7 +332,7 @@ void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool o
             ? (inCave ? audio.caveGameplaySongVol : audio.outsideGameplaySongVol)
             : 0.0f;
         audio.currentGameplaySongVol = MoveTowards(audio.currentGameplaySongVol, targetGameplay, audio.gameplaySongFadeSpeed * dt);
-        audio.gameplaySongMusic.setVolume(audio.currentGameplaySongVol);
+        audio.gameplaySongMusic.setVolume((audio.currentGameplaySongVol) * musicScale);
 
         if (audio.musicState != MusicState::Gameplay &&
             audio.currentGameplaySongVol <= 0.01f &&
@@ -330,14 +350,14 @@ void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool o
     {
         float targetMid = windActive ? (inCave ? audio.caveMidWindVol : audio.outsideMidWindVol) : 0.0f;
         audio.currentMidWindVol = MoveTowards(audio.currentMidWindVol, targetMid, windStep);
-        audio.midWindMusic.setVolume(audio.currentMidWindVol);
+        audio.midWindMusic.setVolume((audio.currentMidWindVol) * sfxScale);
     }
 
     if (audio.lowWindLoaded)
     {
         float targetLow = windActive ? (inCave ? audio.caveLowWindVol : audio.outsideLowWindVol) : 0.0f;
         audio.currentLowWindVol = MoveTowards(audio.currentLowWindVol, targetLow, windStep);
-        audio.lowWindMusic.setVolume(audio.currentLowWindVol);
+        audio.lowWindMusic.setVolume((audio.currentLowWindVol) * sfxScale);
     }
 
     // 4. Ending song (fades in during Ending, fades out and stops when returning to Menu)
@@ -345,7 +365,7 @@ void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool o
     {
         float targetEnd = (audio.musicState == MusicState::Ending) ? audio.targetEndSongVol : 0.0f;
         audio.currentEndSongVol = MoveTowards(audio.currentEndSongVol, targetEnd, audio.endSongFadeSpeed * dt);
-        audio.endSongMusic.setVolume(audio.currentEndSongVol);
+        audio.endSongMusic.setVolume((audio.currentEndSongVol) * musicScale);
 
         if (audio.musicState != MusicState::Ending &&
             audio.currentEndSongVol <= 0.01f &&
@@ -375,7 +395,7 @@ void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool o
         {
             if (audio.enemyFlightSounds[i]->getStatus() == sf::Sound::Status::Playing)
             {
-                audio.enemyFlightSounds[i]->setVolume(audio.currentEnemyFlightVol);
+                audio.enemyFlightSounds[i]->setVolume((audio.currentEnemyFlightVol) * sfxScale);
                 if (clamped <= 0.01f && audio.currentEnemyFlightVol <= 0.01f)
                     audio.enemyFlightSounds[i]->stop();
             }
@@ -389,7 +409,7 @@ void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool o
                 sf::Sound& flap = *audio.enemyFlightSounds[audio.nextEnemyFlapIndex];
                 float basePitch = 0.96f + clamped * 0.10f; // Slightly higher pitch when close for urgency
                 flap.setPitch(basePitch + RandomRange(-0.03f, 0.03f));
-                flap.setVolume(audio.currentEnemyFlightVol);
+                flap.setVolume((audio.currentEnemyFlightVol) * sfxScale);
                 flap.play();
 
                 audio.nextEnemyFlapIndex = (audio.nextEnemyFlapIndex + 1) % 2;
@@ -416,12 +436,12 @@ void UpdateAudio(GameAudio& audio, float dt, bool inCave, bool isWalking, bool o
         if (clamped > 0.01f && audio.friendFlightMusic.getStatus() != sf::Music::Status::Playing)
         {
             audio.currentFriendFlightVol = 0.0f;
-            audio.friendFlightMusic.setVolume(0.0f);
+            audio.friendFlightMusic.setVolume((0.0f) * sfxScale);
             audio.friendFlightMusic.play();
         }
 
         audio.currentFriendFlightVol = MoveTowards(audio.currentFriendFlightVol, targetVol, fadeSpeed * dt);
-        audio.friendFlightMusic.setVolume(audio.currentFriendFlightVol);
+        audio.friendFlightMusic.setVolume((audio.currentFriendFlightVol) * sfxScale);
 
         if (clamped <= 0.01f && audio.currentFriendFlightVol <= 0.01f &&
             audio.friendFlightMusic.getStatus() == sf::Music::Status::Playing)
@@ -475,7 +495,7 @@ void PlayLandSound(GameAudio& audio, bool onIce)
     if (chosenSound.has_value())
     {
         chosenSound->setPitch(RandomRange(0.95f, 1.05f));
-        chosenSound->setVolume(72.0f);
+        chosenSound->setVolume((72.0f) * sfxScale);
         chosenSound->play();
     }
 
@@ -487,7 +507,7 @@ void PlaySummonButtonSound(GameAudio& audio)
 {
     if (audio.summonButtonSound.has_value())
     {
-        audio.summonButtonSound->setVolume(85.0f);
+        audio.summonButtonSound->setVolume((85.0f) * sfxScale);
         audio.summonButtonSound->play();
     }
 }
@@ -497,7 +517,7 @@ void PlayHitSound(GameAudio& audio)
     if (audio.hitSpikeSound.has_value())
     {
         audio.hitSpikeSound->setPitch(RandomRange(0.96f, 1.04f));
-        audio.hitSpikeSound->setVolume(82.0f);
+        audio.hitSpikeSound->setVolume((82.0f) * sfxScale);
         audio.hitSpikeSound->play();
     }
 }
@@ -507,7 +527,7 @@ void PlayIceDmgSound(GameAudio& audio)
     if (audio.iceDmgSound.has_value())
     {
         audio.iceDmgSound->setPitch(RandomRange(0.96f, 1.04f));
-        audio.iceDmgSound->setVolume(82.0f);
+        audio.iceDmgSound->setVolume((82.0f) * sfxScale);
         audio.iceDmgSound->play();
     }
 }
@@ -516,7 +536,7 @@ void PlayPartCollectSound(GameAudio& audio)
 {
     if (audio.partCollectSound.has_value())
     {
-        audio.partCollectSound->setVolume(100.0f);
+        audio.partCollectSound->setVolume((100.0f) * sfxScale);
         audio.partCollectSound->play();
     }
 }
@@ -525,7 +545,7 @@ void PlayCheckpointSound(GameAudio& audio)
 {
     if (audio.checkpointSound.has_value())
     {
-        audio.checkpointSound->setVolume(82.0f);
+        audio.checkpointSound->setVolume((82.0f) * sfxScale);
         audio.checkpointSound->play();
     }
 }
@@ -534,7 +554,7 @@ void PlayCrashSound(GameAudio& audio)
 {
     if (audio.crashSound.has_value())
     {
-        audio.crashSound->setVolume(88.0f);
+        audio.crashSound->setVolume((88.0f) * sfxScale);
         audio.crashSound->play();
     }
 }
@@ -549,7 +569,7 @@ void PlayFriendFreedSound(GameAudio& audio)
 {
     if (audio.friendFreedSound.has_value())
     {
-        audio.friendFreedSound->setVolume(80.0f);
+        audio.friendFreedSound->setVolume((80.0f) * sfxScale);
         audio.friendFreedSound->play();
     }
 }
@@ -558,7 +578,7 @@ void PlayFriendFlightBeginSound(GameAudio& audio)
 {
     if (audio.friendFlightBeginSound.has_value())
     {
-        audio.friendFlightBeginSound->setVolume(80.0f);
+        audio.friendFlightBeginSound->setVolume((80.0f) * sfxScale);
         audio.friendFlightBeginSound->play();
     }
 }
@@ -567,7 +587,7 @@ void PlayShipSound2(GameAudio& audio)
 {
     if (audio.shipSound2.has_value())
     {
-        audio.shipSound2->setVolume(11.0f);
+        audio.shipSound2->setVolume((11.0f) * sfxScale);
         if (audio.shipSound2->getStatus() != sf::Sound::Status::Playing)
             audio.shipSound2->play();
     }
@@ -580,7 +600,7 @@ void StartAlarmSound(GameAudio& audio)
 
     if (audio.alarmSound.has_value())
     {
-        audio.alarmSound->setVolume(72.0f);
+        audio.alarmSound->setVolume((72.0f) * sfxScale);
         if (audio.alarmSound->getStatus() != sf::Sound::Status::Playing)
             audio.alarmSound->play();
     }
@@ -596,7 +616,7 @@ void PlayShipBreakingSound(GameAudio& audio)
 {
     if (audio.shipBreakingSound.has_value())
     {
-        audio.shipBreakingSound->setVolume(84.0f);
+        audio.shipBreakingSound->setVolume((84.0f) * sfxScale);
         audio.shipBreakingSound->play();
     }
 }
@@ -605,7 +625,7 @@ void PlayShipPartDroppedSound(GameAudio& audio)
 {
     if (audio.shipPartDroppedSound.has_value())
     {
-        audio.shipPartDroppedSound->setVolume(84.0f);
+        audio.shipPartDroppedSound->setVolume((84.0f) * sfxScale);
         audio.shipPartDroppedSound->play();
     }
 }
@@ -621,7 +641,7 @@ void PlayPartGettingLostSound(GameAudio& audio)
 {
     if (audio.partGettingLostSound.has_value())
     {
-        audio.partGettingLostSound->setVolume(80.0f);
+        audio.partGettingLostSound->setVolume((80.0f) * sfxScale);
         audio.partGettingLostSound->play();
     }
 }
@@ -630,7 +650,7 @@ void PlayMonsterAppearanceSound(GameAudio& audio)
 {
     if (audio.monsterAppearanceSound.has_value())
     {
-        audio.monsterAppearanceSound->setVolume(88.0f);
+        audio.monsterAppearanceSound->setVolume((88.0f) * sfxScale);
         audio.monsterAppearanceSound->play();
     }
 }
@@ -639,7 +659,7 @@ void PlayPartsMergingSound(GameAudio& audio)
 {
     if (audio.partsMergingSound.has_value())
     {
-        audio.partsMergingSound->setVolume(100.0f);
+        audio.partsMergingSound->setVolume((100.0f) * sfxScale);
         audio.partsMergingSound->play();
     }
 }
@@ -648,7 +668,7 @@ void PlayShipRepairedSound(GameAudio& audio)
 {
     if (audio.shipRepairedSound.has_value())
     {
-        audio.shipRepairedSound->setVolume(88.0f);
+        audio.shipRepairedSound->setVolume((88.0f) * sfxScale);
         audio.shipRepairedSound->play();
     }
 }
@@ -657,7 +677,7 @@ void PlayLaunchSound(GameAudio& audio)
 {
     if (audio.launchSound.has_value())
     {
-        audio.launchSound->setVolume(86.0f);
+        audio.launchSound->setVolume((86.0f) * sfxScale);
         audio.launchSound->play();
     }
 }
@@ -683,6 +703,6 @@ void StopOutroSfx(GameAudio& audio)
     {
         audio.friendFlightMusic.stop();
         audio.currentFriendFlightVol = 0.0f;
-        audio.friendFlightMusic.setVolume(0.0f);
+        audio.friendFlightMusic.setVolume((0.0f) * sfxScale);
     }
 }
