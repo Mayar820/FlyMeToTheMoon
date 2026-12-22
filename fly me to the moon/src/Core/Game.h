@@ -45,6 +45,10 @@ struct GameData
 	bool quitRequested = false;
 	bool controlsSeen = false;            // "how to play" shows only the first time Start is pressed
 
+	// Settings (main menu > SETTINGS). Saved in settings.txt so they are kept for next time.
+	bool fullscreen = false;
+	bool windowModeChanged = false;       // the window is re-made at the end of the frame
+
 	// Gameplay writes these, the HUD only reads them
 	bool collectedParts[PART_COUNT] = {};
 	string levelName = "LEVEL 1 - CRASH SITE";
@@ -60,3 +64,5 @@ int RunGame();
 View UiView();   // the 1280 x 720 picture that menus, HUD and cutscenes are drawn in, whatever the window's size
 void ChangeScreen(ScreenType screen);
 void ResetParts();
+void LoadSettings();   // music, sound effects and fullscreen from settings.txt (if it exists)
+void SaveSettings();

@@ -5,3 +5,5 @@ x64/
 x86/
 *.user
 *.suo
+# Player settings (volumes, fullscreen), made when the game runs
+settings.txt

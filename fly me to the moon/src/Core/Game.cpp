@@ -4,6 +4,7 @@
 #include "../Screens/GameScreen.h"
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <iostream>
 #include <optional>
 
@@ -11,6 +12,7 @@
 static const char* UI_FONT_PATH = "assets/fonts/Frostmoon.otf";   // our own font (tools/font/trace_specimen.py builds it)
 static const char* TITLE_FONT_PATH = "assets/fonts/Frostmoon.otf";
 static const char* TILE_ATLAS_PATH = "assets/tiles/tiles_atlas.png";
+static const char* SETTINGS_PATH = "settings.txt";
 
 GameData game;
 
@@ -26,6 +28,26 @@ void ResetParts()
 	for (int i = 0; i < PART_COUNT; i++)
 		game.collectedParts[i] = false;
 	game.levelName = "LEVEL 1 - CRASH SITE";
+}
+
+// settings.txt holds three numbers: music volume (0-100), sound effects volume (0-100), fullscreen (0 or 1)
+void LoadSettings()
+{
+	ifstream file(SETTINGS_PATH);
+	int music = 100, sfx = 100, fullscreen = 0;
+	if (file >> music >> sfx >> fullscreen)
+	{
+		SetMusicVolume(game.audio, music / 100.f);
+		SetSfxVolume(game.audio, sfx / 100.f);
+		game.fullscreen = (fullscreen != 0);
+	}
+}
+
+void SaveSettings()
+{
+	ofstream file(SETTINGS_PATH);
+	file << (int)round(game.audio.musicVolume * 100) << " " << (int)round(game.audio.sfxVolume * 100) << " "
+		<< (game.fullscreen ? 1 : 0) << endl;
 }
 
 
@@ -146,7 +168,22 @@ static Event MouseInPicture(const Event& event, const FloatRect& shown)
 		return Event::MouseMoved{ toPicture(move->position) };
 	if (const auto* click = event.getIf<Event::MouseButtonPressed>())
 		return Event::MouseButtonPressed{ click->button, toPicture(click->position) };
+	if (const auto* release = event.getIf<Event::MouseButtonReleased>())
+		return Event::MouseButtonReleased{ release->button, toPicture(release->position) };
 	return event;
+}
+
+// Windowed (resizable, 1280 x 720 to start) or fullscreen at the screen's own size
+static void CreateGameWindow(RenderWindow& window)
+{
+	if (game.fullscreen)
+		window.create(VideoMode::getDesktopMode(), "Fly Me To The Moon", Style::Default, State::Fullscreen);
+	else
+	{
+		window.create(VideoMode({ WIDTH, HEIGHT }), "Fly Me To The Moon", Style::Default);
+		window.setMinimumSize(Vector2u(640, 360));
+	}
+	window.setFramerateLimit(60);
 }
 
 int RunGame()
@@ -154,14 +191,15 @@ int RunGame()
 	LoadAssets();
 
 	InitAudio(game.audio);   // loads all music + SFX and starts the menu song
+	LoadSettings();
 
 	// The window can be resized and maximized. The game keeps its 16:9 shape: the picture is drawn as big as
 	// fits (sharp at every size), with black bars where the window has another shape.
-	RenderWindow window(VideoMode({ WIDTH, HEIGHT }), "Fly Me To The Moon", Style::Default);
-	window.setMinimumSize(Vector2u(640, 360));
+	// (Or fullscreen, if that was chosen in Settings.)
+	RenderWindow window;
+	CreateGameWindow(window);
 	RenderTexture canvas;
 	FloatRect shown = FitPicture(window, canvas);
-	window.setFramerateLimit(60);
 
 	StartScreen(TITLE_SCREEN);
 	Clock clock;
@@ -191,7 +229,15 @@ int RunGame()
 		window.display();
 
 		ApplyScreenChange();
+
+		if (game.windowModeChanged)   // fullscreen was switched on or off in Settings
+		{
+			game.windowModeChanged = false;
+			CreateGameWindow(window);
+			shown = FitPicture(window, canvas);
+		}
 	}
 
+	SaveSettings();
 	return 0;
 }
