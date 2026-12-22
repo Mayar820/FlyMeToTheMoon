@@ -1,5 +1,5 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
   <ItemGroup>
     <Filter Include="Source Files">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
@@ -13,8 +13,47 @@
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
     </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{ab362e9c-0521-493a-9e36-412a5552fe3f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Core">
+      <UniqueIdentifier>{b0058c4b-a4e0-4f99-a114-57729cd7aae0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Screens">
+      <UniqueIdentifier>{62c1c7bc-1c80-41a1-a73c-0711625dde67}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\UI">
+      <UniqueIdentifier>{d67580d5-c819-4318-a015-5951c2c36b87}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Gameplay">
+      <UniqueIdentifier>{b1c9bbc6-4610-42af-8c8e-d9d7c69cbcdd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="assets">
+      <UniqueIdentifier>{caefa871-3d1e-4d0b-aa6e-63ee6dafa7e6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="assets\player">
+      <UniqueIdentifier>{8232912b-585b-4644-8521-1c59148a5483}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="assets\player\hurt_death">
+      <UniqueIdentifier>{4801e02d-bb3d-4023-a1e7-b50ba486cdf0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="assets\player\idle">
+      <UniqueIdentifier>{8a1f0a7b-0061-4b35-93ad-89e117025d6f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="assets\player\interaction">
+      <UniqueIdentifier>{452ee9bf-1268-483b-bd2c-c5f52b2f2ba6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="assets\player\jump">
+      <UniqueIdentifier>{93130fe1-87b4-4c9e-a01f-8948f1cef017}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="assets\player\run">
+      <UniqueIdentifier>{e1e61124-3005-4d28-9f98-fd829b33fa4f}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Audio.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Environment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -24,13 +63,120 @@
     <ClCompile Include="Movement.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\Game.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Screens\CreditsScreen.cpp">
+      <Filter>src\Screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Screens\GameScreen.cpp">
+      <Filter>src\Screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Screens\TitleScreen.cpp">
+      <Filter>src\Screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UI\ControlsPanel.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UI\Hud.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UI\MenuButton.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UI\SnowBackdrop.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UI\UiStyle.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Animation.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Interaction.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Audio.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Environment.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Movement.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\Controls.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Game.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Screens\CreditsScreen.h">
+      <Filter>src\Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Screens\GameScreen.h">
+      <Filter>src\Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Screens\TitleScreen.h">
+      <Filter>src\Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\ControlsPanel.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\Hud.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\MenuButton.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\SnowBackdrop.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\UiStyle.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Animation.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Interaction.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Gameplay\Creatures.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\prince_assets_for_game\assets\player\idle\idle_01.png">
+      <Filter>assets\player\idle</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\idle\idle_02.png">
+      <Filter>assets\player\idle</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\interaction\interact_01.png">
+      <Filter>assets\player\interaction</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\interaction\interact_02.png">
+      <Filter>assets\player\interaction</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\hurt_death\hurt_01.png">
+      <Filter>assets\player\hurt_death</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\hurt_death\death_01.png">
+      <Filter>assets\player\hurt_death</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\jump\jump_02.png">
+      <Filter>assets\player\jump</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\jump\jump_01.png">
+      <Filter>assets\player\jump</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\run\run_02.png">
+      <Filter>assets\player\run</Filter>
+    </Image>
+    <Image Include="..\prince_assets_for_game\assets\player\run\run_01.png">
+      <Filter>assets\player\run</Filter>
+    </Image>
   </ItemGroup>
 </Project>

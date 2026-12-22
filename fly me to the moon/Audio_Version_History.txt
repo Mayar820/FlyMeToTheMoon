@@ -1,0 +1,292 @@
+========================================================================
+FLY ME TO THE MOON - AUDIO SYSTEM FULL VERSION HISTORY & GUIDE
+========================================================================
+
+BIG PICTURE: HOW THE AUDIO SYSTEM FITS INTO THE GAME
+------------------------------------------------------------------------
+Your team's project follows one clean pattern: every game system has a
+struct that holds its data, plus plain functions to set it up and update
+it (Environment.h/.cpp and Movement.h/.cpp).
+
+The audio system matches that exact pattern with Audio.h and Audio.cpp.
+Instead of making your teammates deal with SFML audio classes directly,
+their files just report simple facts (like "the player is inside a cave"
+or "the player jumped") and call one-line functions like:
+  - StartMenuMusic(audio)
+  - StartGameplayMusic(audio)
+  - StartEndSong(audio)
+  - PlayJumpSound(audio)
+  - PlayLandSound(audio, onIce)
+
+SFML gives you two different audio tools, and this project uses both:
+  1. sf::Music (streaming): Reads long files (wind, songs) bit by bit
+     from disk while playing so they barely use any RAM.
+  2. sf::SoundBuffer + sf::Sound (in-memory): Loads short sound effects
+     (jumps, footsteps, landings) completely into RAM at startup so they
+     play with zero delay. Because SFML 3 requires a loaded SoundBuffer
+     the moment an sf::Sound is created, every sf::Sound is wrapped in
+     std::optional so it can stay safely empty if a file is missing.
+
+
+------------------------------------------------------------------------
+VERSION 0: ORIGINAL TEAM CODE (BEFORE AUDIO)
+------------------------------------------------------------------------
+Files: Environment.h, Environment.cpp, Movement.h, Movement.cpp,
+       fly me to the moon.cpp
+
+What existed before we started:
+  - 3 playable levels (Crash Site & Crystal Cave, Giant Mountains,
+    The Chase) with parallax sky/mountains and snow textures.
+  - Player running, jumping, moving platforms, hazards, and buttons.
+  - Level 1 drew a dark cave rectangle from x = 1200 to x = 3250, but
+    only as a visual background; the game logic did not know whether
+    the player was inside a cave.
+  - No audio files, no Main Menu screen, and no Credits screen.
+
+
+------------------------------------------------------------------------
+VERSION 1: BASIC AUDIO FOUNDATION + CAVE DETECTION
+------------------------------------------------------------------------
+Goal: Build Audio.h / Audio.cpp and give the existing code a way to
+      detect caves and fire basic sound events.
+
+What changed in existing files:
+  - Environment.h / Environment.cpp:
+      * Added vector<FloatRect> caveZones to LevelEnvironment.
+      * Cleared env.caveZones inside ClearEnvironment() so Level 1's
+        cave never leaks into Levels 2 or 3.
+      * Added Level 1's cave rectangle (x=1200, y=0, width=2050,
+        height=600) in BuildLevel1().
+      * Added IsInCave(env, playerBounds) using SFML's findIntersection
+        (matching the exact style of IsAtLevelExit).
+  - Movement.h / Movement.cpp:
+      * Passed GameAudio& audio by reference into UpdatePlayer().
+      * Triggered PlayJumpSound(audio) on jump and PlayHitSound(audio)
+        when hitting spikes/crystals or falling off screen.
+      * Fixed a button-spam bug: changed the button check to
+        (!btn.isPressed && ...) so PlayButtonSound(audio) plays ONCE
+        when stepped on instead of 120 times per second.
+  - fly me to the moon.cpp:
+      * Initialized GameAudio audio; InitAudio(audio); at startup.
+      * Called IsInCave(...) and UpdateAudio(audio, frameTime, ...)
+        once per visual frame (outside the 120 Hz physics loop).
+
+How smooth volume fading works (MoveTowards):
+  - Instead of snapping volume instantly from loud to quiet, each frame
+    we nudge currentVolume toward targetVolume by (fadeSpeed * dt).
+  - Multiplying by dt (delta time) ensures the fade takes the exact
+    same number of seconds on both a 60 FPS and a 144 FPS monitor.
+  - std::min (going up) and std::max (going down) act like brakes so
+    the volume stops cleanly right on the target without overshooting
+    or oscillating back and forth.
+
+
+------------------------------------------------------------------------
+VERSION 2: RE-ENGINEERED FOR YOUR EXACT 9 AUDIO FILES
+------------------------------------------------------------------------
+Goal: Match your exact filenames inside assets/audio/ and use real-world
+      acoustics and true surface detection.
+
+Files mapped in assets/audio/:
+  - FieldWind_MidPitch.wav  (sharp whistling outdoor wind)
+  - FieldWind_LowPitch.wav  (deep low-frequency wind rumble)
+  - jump 1.wav / jump 2.wav (alternating jump grunts)
+  - LeftFoot.wav / RightFoot.wav (alternating snow footsteps)
+  - LandOnSnow.wav / LandOnIce.wav (surface-specific landings)
+  - Dragging.wav (rock/crate pushing & pulling loop)
+
+Key upgrades made:
+  1. Two-layer cave wind muffling:
+       In real life, thick rock cave walls block sharp high/mid wind
+       almost completely while low rumbles still bleed through softly.
+       Outside: MidPitch = loud, LowPitch = medium.
+       In cave: MidPitch drops to 5 (nearly gone), LowPitch softens to
+       a gentle rumble.
+  2. True surface detection (Movement.cpp):
+       Changed ResolveVertical() from void to bool so it returns true
+       ONLY when the player lands on TOP of a block (not when bonking a
+       ceiling). UpdatePlayer() now records player.onIce = true on
+       IcePlatform, MovingPlatform, and closed Gates, and false on
+       SnowGround and HeavyRock.
+  3. Accurate landing detection (Movement.cpp):
+       Saves wasGrounded and fallSpeed before gravity runs. Fires
+       PlayLandSound(audio, player.onIce) only when transitioning from
+       air to ground with fallSpeed > 150.f (ignoring micro-bumps).
+  4. Wall-stuck footstep filter (Movement.cpp):
+       Compares X position before and after wall collisions. Holding
+       Left/Right while blocked by a wall or closed gate sets
+       movedHorizontally = false, so fake footsteps never play. Riding
+       still on a moving platform also stays silent.
+  5. Alternating 2-slot arrays + subtle pitch variation:
+       Uses nextIndex = (nextIndex + 1) % count so jump 1/jump 2 and
+       LeftFoot/RightFoot alternate cleanly without cutting off the
+       previous clip, with small random pitch shifts so walking sounds
+       natural instead of robotic.
+  6. Click-free dragging loop (Dragging.wav):
+       Fades volume quickly up when player.isDragging is true and fades
+       to 0 before pausing when false so there is no harsh audio pop.
+       Ready for your teammate to set player.isDragging = true once
+       push/pull physics are implemented.
+
+
+------------------------------------------------------------------------
+VERSION 3: DEDICATED ICE FOOTSTEPS
+------------------------------------------------------------------------
+Goal: Play crisp ice footsteps when walking on ice platforms instead of
+      crunchy snow footsteps.
+
+New files in assets/audio/:
+  - IceLeft.wav
+  - IceRight.wav
+
+What changed:
+  - Audio.h / Audio.cpp:
+      * Split footsteps into two separate 2-slot arrays:
+        snowStepSounds[2] (LeftFoot / RightFoot) and
+        iceStepSounds[2] (IceLeft / IceRight).
+      * Added bool onIce to UpdateAudio(...). When stepTimer reaches 0
+        while walking, it picks iceStepSounds if onIce is true and
+        snowStepSounds if false.
+  - fly me to the moon.cpp:
+      * Passed player.onIce into UpdateAudio(...).
+  - Movement and Environment needed zero edits because player.onIce was
+    already tracked!
+
+
+------------------------------------------------------------------------
+VERSION 4: LANDING-TO-WALKING AUDIO BUG FIX & VOLUME BALANCING
+------------------------------------------------------------------------
+Problem spotted during testing:
+  Landing and immediately walking caused the landing sound and the
+  first walking step to clash and affect each other.
+
+Root causes fixed in Audio.cpp & Audio.h:
+  1. Stopping for even 1 frame after landing used to reset stepTimer
+     from 0.20s down to 0.06s, slamming a footstep straight into the
+     middle of the landing crunch.
+     FIX: stepTimer now always counts down in real time (above the
+     if (isWalking) check), and the else block only raises stepTimer
+     to 0.06s if it is ALREADY below 0.06s—never wiping out a longer
+     landing cooldown.
+  2. Landing pause was too short (0.65 * stepInterval).
+     FIX: PlayLandSound() now sets stepTimer = stepInterval (0.30s),
+     treating the landing itself as one full beat before the next step.
+  3. Combined loudness of wind + landing + footstep was hitting
+     Windows' built-in audio limiter, making sounds duck/muffle each
+     other.
+     FIX: Balanced volumes down slightly to leave clean headroom across
+     all simultaneous tracks.
+
+
+------------------------------------------------------------------------
+VERSION 5: ENDING SONG ("FLY ME TO THE MOON")
+------------------------------------------------------------------------
+Goal: Start Frank Sinatra's "Fly Me to the Moon" when the player accepts
+      the friend monster's offer and jumps onto them, carrying smoothly
+      through the ride back to the ship, takeoff, and credits.
+
+New file in assets/audio/:
+  - EndSong.mp3
+
+What changed:
+  - Pre-opened EndSong.mp3 in InitAudio() with setLooping(false) and
+    volume 0.0f so it starts with zero lag when triggered.
+  - Added StartEndSong(audio) with a double-trigger guard so calling it
+    multiple times never restarts the song from 0:00.
+  - Smoothly crossfades wind down to 0.0f while fading EndSong.mp3 up
+    to 80.0f.
+  - Added temporary test key M in fly me to the moon.cpp to preview the
+    monster-ride handoff anytime.
+
+
+------------------------------------------------------------------------
+VERSION 6: MAIN MENU SONG + FULL GAME LOOP (MENU -> GAME -> CREDITS)
+------------------------------------------------------------------------
+Goal: Play "Great Fairy Fountain" on the Main Menu and Intro, switch to
+      ice-planet audio during gameplay, play "Fly Me to the Moon" at
+      the ending/credits, and return to the Main Menu when credits end.
+
+New file in assets/audio/:
+  - BeginningSong.mp3
+
+What changed:
+  - Replaced separate booleans with a clean 3-mode switch:
+      enum class MusicState { MenuIntro, Gameplay, Ending };
+      Only one music phase is ever active at a time.
+  - Added three clean handoff functions for your UI/story teammates:
+      * StartMenuMusic(audio)      -> loops BeginningSong.mp3
+      * StartGameplayMusic(audio)  -> fades out menu song, fades in
+                                      gameplay audio
+      * StartEndSong(audio)        -> fades out gameplay audio, starts
+                                      EndSong.mp3 from 0:00
+  - Wind tracks now start at volume 0.0f so the Main Menu is pure menu
+    music with no wind noise.
+  - Added lightweight MainMenu, Playing, and Credits states inside
+    fly me to the moon.cpp plus ReturnToMainMenu(...) so when credits
+    finish scrolling (or Enter/Escape is pressed), Level 1 resets,
+    EndSong.mp3 fades out and stops, and BeginningSong.mp3 fades back
+    in automatically.
+
+
+------------------------------------------------------------------------
+VERSION 7 (FINAL): GAMEPLAY BACKGROUND MUSIC ("ICE CAVERN")
+------------------------------------------------------------------------
+Goal: Play "Ice Cavern" (Background.mp3) during gameplay alongside the
+      ice-planet wind, keeping the plain testing keys (1, 2, 3, H, M)
+      simple for team testing until the final build.
+
+New file in assets/audio/:
+  - Background.mp3
+
+What changed:
+  - Audio.h / Audio.cpp:
+      * Added gameplaySongMusic streaming assets/audio/Background.mp3
+        with setLooping(true).
+      * Starts smoothly when StartGameplayMusic(audio) is called.
+      * Balanced to 45.0f outside and 38.0f inside caves so the music
+        stays clear and atmospheric without drowning out your cave wind
+        muffling, snow/ice footsteps, or jump grunts.
+      * Fades smoothly to 0.0f and stops whenever switching to Ending
+        (EndSong.mp3) or returning to MenuIntro (BeginningSong.mp3).
+  - fly me to the moon.cpp:
+      * Kept your plain testing keys (1, 2, 3, H, M) directly in the
+        Playing event block as requested so nothing extra gets in your
+        way during development.
+
+
+------------------------------------------------------------------------
+COMPLETE CHECKLIST OF AUDIO FILES IN assets/audio/
+------------------------------------------------------------------------
+Required files currently wired into Audio.cpp:
+  1.  BeginningSong.mp3       (Main Menu & Intro loop)
+  2.  Background.mp3          (Gameplay loop - Ice Cavern)
+  3.  EndSong.mp3             (Monster ride, takeoff, & Credits)
+  4.  FieldWind_MidPitch.wav  (Sharp outdoor wind layer)
+  5.  FieldWind_LowPitch.wav  (Deep low wind / cave rumble layer)
+  6.  Dragging.wav            (Pushing/pulling rocks & crates loop)
+  7.  jump 1.wav              (Jump grunt 1)
+  8.  jump 2.wav              (Jump grunt 2)
+  9.  LeftFoot.wav            (Snow footstep left)
+  10. RightFoot.wav           (Snow footstep right)
+  11. IceLeft.wav             (Ice footstep left)
+  12. IceRight.wav            (Ice footstep right)
+  13. LandOnSnow.wav          (Landing on snow or rock)
+  14. LandOnIce.wav           (Landing on ice platforms or gates)
+
+Optional future files (already coded, safely skipped if not added yet):
+  15. button.wav              (Stepping on puzzle buttons)
+  16. hit.wav                 (Touching spikes, crystals, or falling)
+  17. level_clear.wav         (Reaching the gold exit zone)
+
+
+------------------------------------------------------------------------
+QUICK TEAM INTEGRATION CHEAT SHEET (FOR MERGING BRANCHES)
+------------------------------------------------------------------------
+When merging with your teammates' UI, story, and movement branches:
+  - Main Menu opens / Credits end:   StartMenuMusic(audio);
+  - Intro ends / Level 1 starts:     StartGameplayMusic(audio);
+  - Player jumps on friend monster:  StartEndSong(audio);
+  - Player pushes/pulls rock/crate:  player.isDragging = true;
+  - Before final submission:         Remove test keys (1, 2, 3, H, M)
+                                     from fly me to the moon.cpp.
+========================================================================

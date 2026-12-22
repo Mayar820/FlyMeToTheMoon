@@ -1,0 +1,548 @@
+{
+  "schemaVersion": 1,
+  "units": "pixels",
+  "origin": "top-left",
+  "alpha": "straight RGBA",
+  "labels": {
+    "roaaar": "ROAAAR",
+    "run": "RUN!",
+    "crack": "CRACK",
+    "snap": "SNAP!",
+    "brrr": "BRRR",
+    "frozen": "FROZEN!",
+    "ouch": "OUCH!",
+    "got_it": "GOT IT!",
+    "click": "CLICK",
+    "ka_chunk": "KA-CHUNK",
+    "whoosh": "WHOOSH",
+    "vroom": "VROOM"
+  },
+  "atlases": {
+    "words": {
+      "file": "atlases/words.png",
+      "width": 2048,
+      "height": 2048
+    },
+    "effects": {
+      "file": "atlases/effects.png",
+      "width": 1024,
+      "height": 1024
+    }
+  },
+  "sprites": {
+    "roaaar": {
+      "file": "sprites/words/roaaar.png",
+      "width": 506,
+      "height": 223,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "ROAAAR",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 4,
+        "y": 4,
+        "w": 506,
+        "h": 223
+      }
+    },
+    "run": {
+      "file": "sprites/words/run.png",
+      "width": 411,
+      "height": 220,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "RUN!",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 1032,
+        "y": 4,
+        "w": 411,
+        "h": 220
+      }
+    },
+    "crack": {
+      "file": "sprites/words/crack.png",
+      "width": 454,
+      "height": 193,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "CRACK",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 1439,
+        "y": 453,
+        "w": 454,
+        "h": 193
+      }
+    },
+    "snap": {
+      "file": "sprites/words/snap.png",
+      "width": 452,
+      "height": 210,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "SNAP!",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 1451,
+        "y": 4,
+        "w": 452,
+        "h": 210
+      }
+    },
+    "brrr": {
+      "file": "sprites/words/brrr.png",
+      "width": 408,
+      "height": 204,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "BRRR",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 924,
+        "y": 235,
+        "w": 408,
+        "h": 204
+      }
+    },
+    "frozen": {
+      "file": "sprites/words/frozen.png",
+      "width": 510,
+      "height": 201,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "FROZEN!",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 1340,
+        "y": 235,
+        "w": 510,
+        "h": 201
+      }
+    },
+    "ouch": {
+      "file": "sprites/words/ouch.png",
+      "width": 435,
+      "height": 196,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "OUCH!",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 996,
+        "y": 453,
+        "w": 435,
+        "h": 196
+      }
+    },
+    "got_it": {
+      "file": "sprites/words/got_it.png",
+      "width": 488,
+      "height": 200,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "GOT IT!",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 4,
+        "y": 453,
+        "w": 488,
+        "h": 200
+      }
+    },
+    "click": {
+      "file": "sprites/words/click.png",
+      "width": 432,
+      "height": 188,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "CLICK",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 928,
+        "y": 661,
+        "w": 432,
+        "h": 188
+      }
+    },
+    "ka_chunk": {
+      "file": "sprites/words/ka_chunk.png",
+      "width": 506,
+      "height": 167,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "KA-CHUNK",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 484,
+        "y": 862,
+        "w": 506,
+        "h": 167
+      }
+    },
+    "whoosh": {
+      "file": "sprites/words/whoosh.png",
+      "width": 472,
+      "height": 171,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "WHOOSH",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 4,
+        "y": 862,
+        "w": 472,
+        "h": 171
+      }
+    },
+    "vroom": {
+      "file": "sprites/words/vroom.png",
+      "width": 466,
+      "height": 175,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "VROOM",
+      "category": "word",
+      "atlas": "words",
+      "rect": {
+        "x": 1368,
+        "y": 661,
+        "w": 466,
+        "h": 175
+      }
+    },
+    "roaaar_power": {
+      "file": "sprites/variants/roaaar_power.png",
+      "width": 506,
+      "height": 223,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "ROAAAR",
+      "category": "variant",
+      "base": "roaaar",
+      "atlas": "words",
+      "rect": {
+        "x": 518,
+        "y": 4,
+        "w": 506,
+        "h": 223
+      }
+    },
+    "got_it_ice": {
+      "file": "sprites/variants/got_it_ice.png",
+      "width": 488,
+      "height": 200,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "text": "GOT IT!",
+      "category": "variant",
+      "base": "got_it",
+      "atlas": "words",
+      "rect": {
+        "x": 500,
+        "y": 453,
+        "w": 488,
+        "h": 200
+      }
+    },
+    "crack_left": {
+      "file": "sprites/fragments/crack_left.png",
+      "width": 454,
+      "height": 193,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fragment",
+      "base": "crack",
+      "atlas": "words",
+      "rect": {
+        "x": 4,
+        "y": 661,
+        "w": 454,
+        "h": 193
+      }
+    },
+    "crack_right": {
+      "file": "sprites/fragments/crack_right.png",
+      "width": 454,
+      "height": 193,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fragment",
+      "base": "crack",
+      "atlas": "words",
+      "rect": {
+        "x": 466,
+        "y": 661,
+        "w": 454,
+        "h": 193
+      }
+    },
+    "snap_left": {
+      "file": "sprites/fragments/snap_left.png",
+      "width": 452,
+      "height": 210,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fragment",
+      "base": "snap",
+      "atlas": "words",
+      "rect": {
+        "x": 4,
+        "y": 235,
+        "w": 452,
+        "h": 210
+      }
+    },
+    "snap_right": {
+      "file": "sprites/fragments/snap_right.png",
+      "width": 452,
+      "height": 210,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fragment",
+      "base": "snap",
+      "atlas": "words",
+      "rect": {
+        "x": 464,
+        "y": 235,
+        "w": 452,
+        "h": 210
+      }
+    },
+    "spark_ice": {
+      "file": "sprites/fx/spark_ice.png",
+      "width": 128,
+      "height": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 4,
+        "y": 500,
+        "w": 128,
+        "h": 128
+      }
+    },
+    "spark_gold": {
+      "file": "sprites/fx/spark_gold.png",
+      "width": 128,
+      "height": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 140,
+        "y": 500,
+        "w": 128,
+        "h": 128
+      }
+    },
+    "ice_shard": {
+      "file": "sprites/fx/ice_shard.png",
+      "width": 96,
+      "height": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 276,
+        "y": 500,
+        "w": 96,
+        "h": 128
+      }
+    },
+    "snow_puff": {
+      "file": "sprites/fx/snow_puff.png",
+      "width": 160,
+      "height": 120,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 516,
+        "y": 500,
+        "w": 160,
+        "h": 120
+      }
+    },
+    "speed_streak": {
+      "file": "sprites/fx/speed_streak.png",
+      "width": 320,
+      "height": 80,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 684,
+        "y": 500,
+        "w": 320,
+        "h": 80
+      }
+    },
+    "arc_ice": {
+      "file": "sprites/fx/arc_ice.png",
+      "width": 384,
+      "height": 240,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 4,
+        "y": 4,
+        "w": 384,
+        "h": 240
+      }
+    },
+    "arc_gold": {
+      "file": "sprites/fx/arc_gold.png",
+      "width": 384,
+      "height": 240,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 396,
+        "y": 4,
+        "w": 384,
+        "h": 240
+      }
+    },
+    "shock_ring": {
+      "file": "sprites/fx/shock_ring.png",
+      "width": 384,
+      "height": 240,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 4,
+        "y": 252,
+        "w": 384,
+        "h": 240
+      }
+    },
+    "snowflake": {
+      "file": "sprites/fx/snowflake.png",
+      "width": 128,
+      "height": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 380,
+        "y": 500,
+        "w": 128,
+        "h": 128
+      }
+    },
+    "soft_glow_ice": {
+      "file": "sprites/fx/soft_glow_ice.png",
+      "width": 256,
+      "height": 160,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 396,
+        "y": 252,
+        "w": 256,
+        "h": 160
+      }
+    },
+    "soft_glow_gold": {
+      "file": "sprites/fx/soft_glow_gold.png",
+      "width": 256,
+      "height": 160,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "category": "fx",
+      "atlas": "effects",
+      "rect": {
+        "x": 660,
+        "y": 252,
+        "w": 256,
+        "h": 160
+      }
+    }
+  },
+  "defaultWidthFraction": 0.3
+}
